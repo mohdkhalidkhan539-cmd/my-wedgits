@@ -13,7 +13,6 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.text.TextPaint
-import android.text.TextUtils
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
 import com.stickerbook.app.R
@@ -92,12 +91,12 @@ object TodoArt {
     // ---- soft colour art that follows the time of day -------------------------------------------------------
 
     private val KEYS: Array<Pair<Float, IntArray>> = arrayOf(
-        0f to intArrayOf(0xFF1D2550.toInt(), 0xFF4B3A86.toInt(), 0xFF1A4E78.toInt(), 0xFF8A6BC4.toInt(), 0xFFB9A6F0.toInt()),     // night
-        5.5f to intArrayOf(0xFFFFB59E.toInt(), 0xFFF58FB0.toInt(), 0xFF9DAEF5.toInt(), 0xFFFFD6A5.toInt(), 0xFFFFF0E2.toInt()),   // dawn
-        9f to intArrayOf(0xFFFFCF86.toInt(), 0xFFFF9F7A.toInt(), 0xFF96C9FF.toInt(), 0xFFFFE7B8.toInt(), 0xFFFFFBF0.toInt()),     // morning
-        13f to intArrayOf(0xFF86C6F7.toInt(), 0xFFB7E4CF.toInt(), 0xFFFFDF95.toInt(), 0xFFA9B8F6.toInt(), 0xFFFFFFFF.toInt()),    // day
-        17.5f to intArrayOf(0xFFFF9E66.toInt(), 0xFFE95C83.toInt(), 0xFFFFC870.toInt(), 0xFFA676DC.toInt(), 0xFFFFE9D2.toInt()),  // golden evening
-        20f to intArrayOf(0xFF5F4AA6.toInt(), 0xFFD9628A.toInt(), 0xFF3B5BB8.toInt(), 0xFFF28F6E.toInt(), 0xFFF6C6E0.toInt()),   // dusk
+        0f to intArrayOf(0xFF1B2152.toInt(), 0xFF4A2F8C.toInt(), 0xFF155A8A.toInt(), 0xFF9A5FD0.toInt(), 0xFFC7B5FF.toInt()),     // night
+        5.5f to intArrayOf(0xFFFF9B85.toInt(), 0xFFF0709A.toInt(), 0xFF8C9CF2.toInt(), 0xFFFFC98F.toInt(), 0xFFFFF1E6.toInt()),   // dawn
+        9f to intArrayOf(0xFFFFB45E.toInt(), 0xFFFF7E6B.toInt(), 0xFF6FB6FF.toInt(), 0xFFFFD98A.toInt(), 0xFFFFF7E8.toInt()),     // morning
+        13f to intArrayOf(0xFF5FB2F2.toInt(), 0xFF7FD3B5.toInt(), 0xFFFFCF6B.toInt(), 0xFFF08FB2.toInt(), 0xFFFFFFFF.toInt()),    // day
+        17.5f to intArrayOf(0xFFFF8A4C.toInt(), 0xFFE2456F.toInt(), 0xFFFFBF55.toInt(), 0xFF9B5FD6.toInt(), 0xFFFFE6CC.toInt()),  // golden evening
+        20f to intArrayOf(0xFF5A3FA8.toInt(), 0xFFD54F84.toInt(), 0xFF2F55B8.toInt(), 0xFFF0805E.toInt(), 0xFFF3BEDD.toInt()),   // dusk
     )
 
     private fun palette(hour: Float): IntArray {
@@ -155,6 +154,10 @@ object TodoArt {
         p.color = 0x0E000000
         for (i in pts.indices step 4) pts[i] += 0.9f
         c.drawPoints(pts, p)
+        // a soft shade along the top, so the white date stays readable on pale colours
+        p.shader = LinearGradient(0f, r.top, 0f, r.top + r.height() * 0.75f, 0x30000000, 0x00000000, Shader.TileMode.CLAMP)
+        c.drawRect(r, p)
+        p.shader = null
     }
 
     // ---- small shapes ---------------------------------------------------------------------------------------
@@ -199,6 +202,17 @@ object TodoArt {
         }
     }
 
+    /** Cuts [t] to fit [width] with an ellipsis (measured directly, so it behaves the same everywhere). */
+    private fun fit(t: String, p: Paint, width: Float): String {
+        if (p.measureText(t) <= width) return t
+        var lo = 0; var hi = t.length
+        while (lo < hi) {
+            val mid = (lo + hi + 1) / 2
+            if (p.measureText(t.substring(0, mid).trimEnd() + "…") <= width) lo = mid else hi = mid - 1
+        }
+        return if (lo == 0) "" else t.substring(0, lo).trimEnd() + "…"
+    }
+
     private fun bestDate(skeleton: String): String {
         val pattern = android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), skeleton)
         return java.text.SimpleDateFormat(pattern, Locale.getDefault()).format(Date())
@@ -234,7 +248,7 @@ object TodoArt {
         val r = 26f
 
         val reg = TodoFonts.regular(ctx); val med = TodoFonts.medium(ctx); val semi = TodoFonts.semibold(ctx)
-        fun tp(size: Float, color: Int, tf: Typeface) = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+        fun tp(size: Float, color: Int, tf: Typeface) = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply {
             textSize = size; this.color = color; typeface = tf
         }
         fun text(t: String, x: Float, cy: Float, p: Paint, align: Paint.Align = Paint.Align.LEFT) {
@@ -261,8 +275,8 @@ object TodoArt {
 
         // frosted glass body: see-through frost (thicker at the bottom), a sheen from the top left
         val body = RectF(card.left, g.glassTop, card.right, card.bottom + 40f)
-        val frostTop = ColorUtils.setAlphaComponent(tintCol, if (dark) 0xC4 else 0xC8)
-        val frostBottom = ColorUtils.setAlphaComponent(tintCol, if (dark) 0xDC else 0xE0)
+        val frostTop = ColorUtils.setAlphaComponent(tintCol, if (dark) 0xB0 else 0xA8)
+        val frostBottom = ColorUtils.setAlphaComponent(tintCol, if (dark) 0xC8 else 0xC4)
         cv.drawRoundRect(body, 22f, 22f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(0f, body.top, 0f, card.bottom, frostTop, frostBottom, Shader.TileMode.CLAMP)
         })
@@ -361,7 +375,7 @@ object TodoArt {
                 list == Lists.ANYTIME -> "Nothing here yet"
                 else -> "Nothing planned for today"
             } + if (tasks.isEmpty() && g.button == null) ". Tap to add." else ""
-            text(TextUtils.ellipsize(msg, pDone, rightEdge - x0, TextUtils.TruncateAt.END).toString(), x0, g.rowsTop + g.rowH / 2f, pDone)
+            text(fit(msg, pDone, rightEdge - x0), x0, g.rowsTop + g.rowH / 2f, pDone)
         }
         shown.forEachIndexed { i, ln ->
             val cy = g.rowsTop + i * g.rowH + g.rowH / 2f
@@ -392,7 +406,7 @@ object TodoArt {
             if (mark) avail -= 10f
             var tag = t.routine
             if (tag) { if (avail - tagW - 7f < 40f) tag = false else avail -= tagW + 7f }
-            val shownTitle = TextUtils.ellipsize(t.title, p, avail, TextUtils.TruncateAt.END).toString()
+            val shownTitle = fit(t.title, p, avail)
             text(shownTitle, textX, cy, p)
             var after = textX + p.measureText(shownTitle)
             if (mark) {
@@ -420,7 +434,7 @@ object TodoArt {
             cv.drawRoundRect(b, 17f, 17f, stroke)
             stroke.shader = null
             val pBtn = tp(13f, ink, semi)
-            text(TextUtils.ellipsize("Add/Edit Task", pBtn, b.width() - 16f, TextUtils.TruncateAt.END).toString(), b.centerX(), b.centerY(), pBtn, Paint.Align.CENTER)
+            text(fit("Add/Edit Task", pBtn, b.width() - 16f), b.centerX(), b.centerY(), pBtn, Paint.Align.CENTER)
         }
         return bmp
     }
