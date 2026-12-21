@@ -87,7 +87,7 @@ object TodoArt {
         val avail = card.height() - PAD * 2
         val x = card.left + PAD
         val y0 = card.top + PAD
-        if (w >= 270f && h >= 150f) {
+        if (w >= 300f && h >= 150f) {
             val colW = if (w >= 330f) 108f else 100f
             val withButton = avail >= 200f
             val bottom = 26f + (if (withButton) 6f + 30f else 0f)
@@ -109,7 +109,8 @@ object TodoArt {
         }
         val headerH = 46f
         val hcy = card.top + headerH / 2f + 1f
-        val dial = RectF(x, hcy - 15f, x + 30f, hcy + 15f)
+        // a narrow card has no room for the little dial beside the title
+        val dial = if (w >= 210f) RectF(x, hcy - 15f, x + 30f, hcy + 15f) else RectF(x, hcy, x, hcy)
         val switch = if (w >= 170f) RectF(card.right - PAD - 66f, hcy - 12f, card.right - PAD, hcy + 12f) else null
         val big = h >= 200f && w >= 150f
         val button = if (big) RectF(x, card.bottom - PAD - 30f, card.right - PAD, card.bottom - PAD) else null
@@ -117,7 +118,7 @@ object TodoArt {
         val bottom = button?.let { it.top - 6f } ?: (card.bottom - 10f)
         val rowH = if (w < 190f) 29f else 32f
         val rows = ((bottom - rowsTop) / rowH).toInt().coerceAtLeast(0)
-        return Geo(w, h, card, false, dial, dial.right + 9f, hcy - 5f, Paint.Align.LEFT, hcy + 9f,
+        return Geo(w, h, card, false, dial, if (dial.width() > 0f) dial.right + 9f else x, hcy - 5f, Paint.Align.LEFT, hcy + 9f,
             switch, button, x, rowsTop, rowH, rows, card.width() >= 200f)
     }
 
@@ -282,11 +283,11 @@ object TodoArt {
         val (frac, big, small) = dialText(list, tasks)
         val dl = g.dial
         if (g.wide) drawDial(cv, ctx, dl.centerX(), dl.centerY(), dl.width(), frac, big, small, hr, p)
-        else drawDial(cv, ctx, dl.centerX(), dl.centerY(), dl.width(), frac ?: 0f, null, null, hr, p)
+        else if (dl.width() > 0f) drawDial(cv, ctx, dl.centerX(), dl.centerY(), dl.width(), frac ?: 0f, null, null, hr, p)
 
         // title and date
         val name = Lists.label(list)
-        val pTitle = tp(if (g.wide) 18f else 16f, p.ink, semi)
+        val pTitle = tp(if (g.wide) 18f else if (g.dial.width() > 0f) 16f else 15f, p.ink, semi)
         val titleMax = if (g.wide) 100f else (g.switch?.left ?: (card.right - PAD)) - g.titleX - 8f
         text(fit(name, pTitle, titleMax), g.titleX, g.titleCy, pTitle, g.titleAlign)
         g.dateCy?.let { dcy ->
