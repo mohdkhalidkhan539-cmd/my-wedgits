@@ -100,7 +100,10 @@ object StepsArt {
                 val cx = card.left + 8f + d / 2f
                 TodoArt.drawDial(cv, ctx, cx, card.centerY(), d, frac, null, null, hr, p)
                 val x = cx + d / 2f + 9f
-                val avail = card.right - 8f - x
+                val walker = ok && cw >= 150f
+                val px = 1.6f
+                val avail = card.right - 8f - x - (if (walker) PixelWalker.width(px) + 8f else 0f)
+                if (walker) PixelWalker.draw(cv, card.right - 8f - PixelWalker.width(px), card.centerY() - PixelWalker.height(px) / 2f - 1f, px, steps, p.ink)
                 val numP = fitted(numText, min(ch * 0.46f, 26f), avail, p.ink)
                 val capP = mono(8.5f, p.mut, 0.08f)
                 val capShown = TodoArt.fit(capText, capP, avail)
@@ -115,7 +118,14 @@ object StepsArt {
                 val dialCy = card.centerY()
                 TodoArt.drawDial(cv, ctx, cx, dialCy, d, frac, if (ok && d >= 64f) "$pct%" else null, null, hr, p)
                 val x = cx + d / 2f + 16f
-                val avail = card.right - PAD - x
+                val walker = ok
+                val px = 2.2f
+                val avail = card.right - PAD - x - (if (walker) PixelWalker.width(px) + 8f else 0f)
+                if (walker) {
+                    val wx = card.right - PAD - PixelWalker.width(px); val wy = card.top + PAD + 2f
+                    PixelWalker.draw(cv, wx, wy, px, steps, p.ink)
+                    PixelWalker.ground(cv, wx - px * 2, wy + PixelWalker.height(px) + px, PixelWalker.width(px) + px * 4, px * 0.8f, p.mut)
+                }
                 val bars = ok && ch >= 160f && week.isNotEmpty()
                 val numP = fitted(numText, 34f, avail, p.ink)
                 val blockH = 10f + 8f + numP.textSize + 8f + 10f
@@ -131,6 +141,7 @@ object StepsArt {
                 val d = min(cw - 2 * PAD, ch - 2 * PAD - 22f - labelH).coerceAtLeast(40f)
                 val cx = card.centerX()
                 TodoArt.drawDial(cv, ctx, cx, card.top + PAD + d / 2f, d, frac, if (ok && d >= 64f) "$pct%" else null, null, hr, p)
+                if (ok && cw - d > 70f) PixelWalker.draw(cv, card.right - PAD - PixelWalker.width(1.6f), card.top + PAD, 1.6f, steps, p.ink)
                 val numP = fitted(numText, 20f, cw - 2 * PAD, p.ink)
                 val ny = card.top + PAD + d + 6f + numP.textSize / 2f
                 text(numText, cx, ny, numP, Paint.Align.CENTER)

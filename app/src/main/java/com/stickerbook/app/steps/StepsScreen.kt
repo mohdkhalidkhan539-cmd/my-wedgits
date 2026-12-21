@@ -123,6 +123,33 @@ fun StepsScreen(
     }
 }
 
+/** The pixel walker on a strip of ground: it stands at today's progress and takes steps while the count is moving. */
+@Composable
+private fun WalkStrip(steps: Int, frac: Float) {
+    var frame by remember { mutableIntStateOf(steps) }
+    var last by remember { mutableIntStateOf(steps) }
+    var moving by remember { mutableStateOf(false) }
+    LaunchedEffect(steps) { if (steps != last) { last = steps; moving = true; kotlinx.coroutines.delay(3500); moving = false } }
+    LaunchedEffect(moving) { while (moving) { frame++; kotlinx.coroutines.delay(180) } }
+    val at by animateFloatAsState(frac, tween(900, easing = FastOutSlowInEasing), label = "walk")
+    val ink = P.ink; val mut = P.mut; val red = P.red
+    Canvas(Modifier.fillMaxWidth().height(48.dp).padding(top = 6.dp)) {
+        drawIntoCanvas { c ->
+            val cv = c.nativeCanvas
+            val px = 3.dp.toPx()
+            val gy = size.height - px
+            PixelWalker.ground(cv, 0f, gy, size.width, px * 0.7f, mut)
+            // the flag at the goal
+            val fx = size.width - px * 3
+            val flag = android.graphics.Paint().apply { color = red }
+            cv.drawRect(fx, gy - px * 9, fx + px * 0.8f, gy, android.graphics.Paint().apply { color = ink })
+            cv.drawRect(fx + px * 0.8f, gy - px * 9, fx + px * 3.6f, gy - px * 6.5f, flag)
+            val x = (size.width - PixelWalker.width(px) - px * 4) * at
+            PixelWalker.draw(cv, x, gy - PixelWalker.height(px) - px * 0.3f, px, frame, ink)
+        }
+    }
+}
+
 @Composable
 private fun DialView(dial: Dp, frac: Float?, big: String, small: String?, scale: Float = 1f) {
     val ctx = LocalContext.current
@@ -209,6 +236,7 @@ private fun Main(ui: StepsUi, onGoal: (Int) -> Unit, onUnit: (String) -> Unit, o
             "${"%.1f".format(ui.distance)} ${ui.unit.uppercase()} · $pct% OF GOAL", style = mono(10, Mut, 0.12f),
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
         )
+        WalkStrip(ui.steps, (ui.steps.toFloat() / ui.goal).coerceIn(0f, 1f))
         if (ui.status == StepStatus.NO_PERMISSION || ui.status == StepStatus.NO_SENSOR) {
             Row(
                 Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(16.dp)).background(Track).padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 6.dp),
