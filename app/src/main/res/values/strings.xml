@@ -3,6 +3,9 @@
     <string name="app_name">Stickerbook</string>
     <string name="widget_name">Sticker</string>
     <string name="widget_description">One sticker from your collection, shuffling on your schedule</string>
+    <string name="steps_app_name">Steps</string>
+    <string name="widget_steps_name">Steps</string>
+    <string name="widget_steps_description">Your steps today against your goal, with the last seven days on bigger sizes. Tap to open Steps.</string>
     <string name="todo_app_name">Tasks</string>
     <string name="widget_todo_name">Tasks</string>
     <string name="widget_todo_description">Your to-do lists, Today, Upcoming and Anytime: tick tasks right on your home screen</string>

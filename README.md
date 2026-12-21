@@ -81,3 +81,7 @@ Resize it however you like. Choose how often it changes in the app: gear › *Ho
 - **Updating from the first version:** your stickers and collections carry over. Open the new project and press ▶ Run, the same way as before.
 - **Fonts:** notes use the Caveat handwriting font (SIL Open Font License, see `CAVEAT-OFL.txt`).
 - **Build errors:** copy the red error text from Android Studio's **Build** window and send it to Claude. It's usually a one-line fix.
+
+## Steps widget
+
+A step counter widget (from 2×1 up) with its own app, opened only from the widget. It reads the phone's step sensor, shows today against a goal on a dial with the last 7 days as bars, and the app adds week/month history and an optional 17:00 nudge. Same Dial look as the others (see `DESIGN.md`).

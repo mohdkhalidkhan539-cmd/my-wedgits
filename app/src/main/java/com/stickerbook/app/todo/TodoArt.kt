@@ -145,7 +145,7 @@ object TodoArt {
      * The dial: a ring that is the whole day with a red dot for "now", and inside it how much you've done.
      * [frac] is null for no progress ring. [big] / [small] are the centre labels.
      */
-    fun drawDial(cv: Canvas, ctx: Context, cx: Float, cy: Float, d: Float, frac: Float?, big: String?, small: String?, hour: Float, p: Pal) {
+    fun drawDial(cv: Canvas, ctx: Context, cx: Float, cy: Float, d: Float, frac: Float?, big: String?, small: String?, hour: Float, p: Pal, bigScale: Float = 1f) {
         val s = d / 200f
         val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE; strokeWidth = 9f * s
@@ -174,7 +174,7 @@ object TodoArt {
         cv.drawCircle(dx, dy, maxOf(2.5f, 6f * s) + rim, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.bg })
         cv.drawCircle(dx, dy, maxOf(2.5f, 6f * s), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.red })
         if (big != null) {
-            val bp = mono(ctx, 0.25f * d, p.ink, -0.04f).apply { textAlign = Paint.Align.CENTER }
+            val bp = mono(ctx, 0.25f * d * bigScale, p.ink, -0.04f).apply { textAlign = Paint.Align.CENTER }
             val hasSmall = small != null && d >= 90f
             val by = if (hasSmall) cy - d * 0.03f else cy
             cv.drawText(big, cx, by - (bp.ascent() + bp.descent()) / 2f, bp)

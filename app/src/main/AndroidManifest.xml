@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- a small tap when you tick a task or switch lists on the Tasks widget -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
 
     <application
         android:allowBackup="true"
@@ -56,6 +58,34 @@
             android:launchMode="singleTask"
             android:theme="@style/Theme.Tasks"
             android:windowSoftInputMode="adjustResize" />
+
+        <!-- Steps: opens only from its widget, in its own task, with no icon of its own -->
+        <activity
+            android:name=".steps.StepsActivity"
+            android:exported="false"
+            android:label="@string/steps_app_name"
+            android:taskAffinity="com.stickerbook.app.steps"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.Tasks" />
+
+        <receiver
+            android:name=".steps.StepsWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_steps_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/steps_widget_info" />
+        </receiver>
+        <receiver android:name=".steps.StepsTickReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <receiver android:name=".steps.StepsNudgeReceiver" android:exported="false" />
 
         <!-- Home screen widget -->
         <receiver
