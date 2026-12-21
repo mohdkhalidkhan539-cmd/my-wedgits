@@ -76,7 +76,7 @@ class PreviewTest {
         TodoStore.save(ctx, sample())
         val all = TodoStore.load(ctx)
         val d = ctx.resources.displayMetrics.density
-        val sizes = listOf(330f to 300f, 250f to 210f, 170f to 150f)
+        val sizes = listOf(330f to 300f, 290f to 160f, 250f to 210f, 170f to 150f)
         val hours = mapOf(Lists.TODAY to 9.5f, Lists.UPCOMING to 17.6f, Lists.ANYTIME to 21.5f)
         for (dark in listOf(false, true)) {
             val gap = 16f

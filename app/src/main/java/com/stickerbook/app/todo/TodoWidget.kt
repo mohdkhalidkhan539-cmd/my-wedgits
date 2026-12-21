@@ -30,12 +30,10 @@ import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.currentState
 import androidx.glance.layout.Box
-import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
-import androidx.glance.layout.Row
-import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.height
+import androidx.glance.layout.padding
 import androidx.glance.layout.width
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
@@ -81,41 +79,26 @@ class TodoWidget : GlanceAppWidget() {
         val root = if (g.button == null) GlanceModifier.fillMaxSize().clickable(open) else GlanceModifier.fillMaxSize()
         Box(root) {
             Image(ImageProvider(art), "To-do list: ${Lists.label(list)}", GlanceModifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
-            Column(GlanceModifier.fillMaxSize()) {
-                var y = 0f
-                g.switch?.let { sw ->
-                    Spacer(GlanceModifier.height((sw.top - 4f - y).coerceAtLeast(0f).dp))
-                    Row {
-                        Spacer(GlanceModifier.width((sw.left - 6f).coerceAtLeast(0f).dp))
-                        Box(GlanceModifier.width((sw.width() + 12f).dp).height((sw.height() + 8f).dp).clickable(actionRunCallback<SwitchList>())) {}
-                    }
-                    y = sw.bottom + 4f
-                }
-                Spacer(GlanceModifier.height((g.rowsTop - y).coerceAtLeast(0f).dp))
-                y = g.rowsTop
-                shown.forEach { ln ->
-                    val t = ln.task
-                    if (t != null) {
-                        Row(GlanceModifier.height(g.rowH.dp)) {
-                            Spacer(GlanceModifier.width(g.card.left.dp))
-                            Box(
-                                GlanceModifier.width(g.card.width().dp).height(g.rowH.dp)
-                                    .clickable(actionRunCallback<ToggleTask>(actionParametersOf(TASK to t.id))),
-                            ) {}
-                        }
-                    } else {
-                        Spacer(GlanceModifier.height(g.rowH.dp))
-                    }
-                    y += g.rowH
-                }
-                g.button?.let { b ->
-                    Spacer(GlanceModifier.height((b.top - 3f - y).coerceAtLeast(0f).dp))
-                    Row {
-                        Spacer(GlanceModifier.width((b.left - 4f).coerceAtLeast(0f).dp))
-                        Box(GlanceModifier.width((b.width() + 8f).dp).height((b.height() + 6f).dp).clickable(open)) {}
-                    }
+            // invisible tap areas, each placed exactly over what the picture draws there
+            g.switch?.let { sw ->
+                Hit(sw.left - 4f, sw.top - 4f, sw.width() + 8f, sw.height() + 8f, actionRunCallback<SwitchList>())
+            }
+            shown.forEachIndexed { i, ln ->
+                val t = ln.task
+                if (t != null) {
+                    Hit(g.rowsLeft - 6f, g.rowsTop + i * g.rowH, g.card.right - g.rowsLeft + 6f, g.rowH,
+                        actionRunCallback<ToggleTask>(actionParametersOf(TASK to t.id)))
                 }
             }
+            g.button?.let { b -> Hit(b.left - 3f, b.top - 3f, b.width() + 6f, b.height() + 6f, open) }
+        }
+    }
+
+    /** A tap area [w] x [h] dp whose top left is at ([x], [y]) on the card. */
+    @Composable
+    private fun Hit(x: Float, y: Float, w: Float, h: Float, action: androidx.glance.action.Action) {
+        Box(GlanceModifier.fillMaxSize().padding(start = x.coerceAtLeast(0f).dp, top = y.coerceAtLeast(0f).dp)) {
+            Box(GlanceModifier.width(w.dp).height(h.dp).clickable(action)) {}
         }
     }
 
