@@ -54,7 +54,14 @@ jobs:
 
       - name: Draw previews
         if: ${{ inputs.preview }}
-        run: ./gradlew testDebugUnitTest --tests '*PreviewTest*' --no-daemon
+        run: |
+          ./gradlew testDebugUnitTest --tests '*PreviewTest*' --no-daemon
+          # also print them into the log, for tools that can read logs but not artifacts
+          for f in app/build/previews/*.jpg; do
+            echo "=====BEGIN $(basename "$f")"
+            base64 -w 120 "$f"
+            echo "=====END"
+          done
 
       - name: Upload previews
         if: ${{ inputs.preview }}

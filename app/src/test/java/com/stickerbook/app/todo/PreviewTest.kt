@@ -51,7 +51,10 @@ class PreviewTest {
 
     private fun theme(mode: String) = ctx.getSharedPreferences("look", Context.MODE_PRIVATE).edit().putString("theme", mode).commit()
 
-    private fun save(b: Bitmap, name: String) = File(out, name).outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    private fun save(b: Bitmap, name: String) {
+        File(out, name).outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File(out, name.removeSuffix(".png") + ".jpg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 82, it) }
+    }
 
     /** A soft pastel wallpaper like the one in the reference picture. */
     private fun wallpaper(c: Canvas, w: Float, h: Float, dark: Boolean) {
