@@ -65,7 +65,7 @@ class StepsActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // the home screen stays visible behind the card, softly blurred (Android 12 and up)
-        window.setDimAmount(0.32f)
+        window.setDimAmount(0.18f)
         if (Build.VERSION.SDK_INT >= 31) {
             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
             window.attributes = window.attributes.also { it.blurBehindRadius = 40 }
