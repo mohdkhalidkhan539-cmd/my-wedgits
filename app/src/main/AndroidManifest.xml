@@ -45,6 +45,21 @@
             </intent-filter>
         </activity>
 
+        <!-- The Tasks app: its own screen, task and icon, separate from the Stickerbook moodboard -->
+        <activity
+            android:name=".todo.TodoActivity"
+            android:exported="true"
+            android:label="@string/todo_app_name"
+            android:taskAffinity="com.stickerbook.app.tasks"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.Tasks"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <!-- Home screen widget -->
         <receiver
             android:name=".widget.StickerWidgetReceiver"
@@ -56,6 +71,29 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/sticker_widget_info" />
+        </receiver>
+
+        <!-- To-do widget -->
+        <receiver
+            android:name=".todo.TodoWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_todo_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/todo_widget_info" />
+        </receiver>
+
+        <!-- Redraws the to-do widget every minute -->
+        <receiver
+            android:name=".todo.TodoTickReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
         </receiver>
 
         <receiver
