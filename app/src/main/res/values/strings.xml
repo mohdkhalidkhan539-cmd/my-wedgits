@@ -3,4 +3,7 @@
     <string name="app_name">Stickerbook</string>
     <string name="widget_name">Sticker</string>
     <string name="widget_description">One sticker from your collection, shuffling on your schedule</string>
+    <string name="todo_app_name">Tasks</string>
+    <string name="widget_todo_name">Tasks</string>
+    <string name="widget_todo_description">Today\'s to-do list: tick tasks right on your home screen</string>
 </resources>
