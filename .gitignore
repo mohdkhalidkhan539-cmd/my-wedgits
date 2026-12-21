@@ -1,0 +1,22 @@
+# Build output (regenerated on every build)
+build/
+app/build/
+.gradle/
+.kotlin/
+*.apk
+*.aab
+
+# Machine-specific
+local.properties
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Signing keys: never commit
+*.jks
+*.keystore
+
+# macOS
+.DS_Store

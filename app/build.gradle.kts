@@ -12,11 +12,30 @@ android {
         applicationId = "com.stickerbook.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3"
+        // Cloud builds pass BUILD_NUMBER so each new APK counts as an update.
+        val build = System.getenv("BUILD_NUMBER")?.toIntOrNull()
+        versionCode = if (build != null) 100 + build else 4
+        versionName = if (build != null) "1.3.$build" else "1.3"
+    }
+
+    // Cloud builds sign with one fixed key (from GitHub secrets) so every new APK installs
+    // over the last one. Without the key (e.g. Android Studio), the normal debug key is used.
+    val keyFile = System.getenv("SIGNING_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
+    if (keyFile != null) {
+        signingConfigs {
+            create("fixed") {
+                storeFile = keyFile
+                storePassword = System.getenv("SIGNING_STORE_PASSWORD")
+                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
+                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            if (keyFile != null) signingConfig = signingConfigs.getByName("fixed")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
