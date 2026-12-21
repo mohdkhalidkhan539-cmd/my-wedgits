@@ -225,7 +225,7 @@ private fun Main(ui: StepsUi, onGoal: (Int) -> Unit, onUnit: (String) -> Unit, o
     val pct = (ui.steps * 100L / ui.goal).toInt()
     val days = if (month) ui.days else ui.days.takeLast(7)
     val big = StepsArt.fmt(ui.steps)
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(scroll).padding(horizontal = 22.dp).padding(top = 16.dp, bottom = 28.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).statusBarsPadding().navigationBarsPadding().padding(horizontal = 22.dp).padding(top = 16.dp, bottom = 28.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("STEPS / TODAY", style = mono(10, Mut, 0.12f))
             Text(date, style = mono(10, Mut, 0.12f))
