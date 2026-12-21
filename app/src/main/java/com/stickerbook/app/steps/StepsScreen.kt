@@ -226,6 +226,7 @@ private fun Main(ui: StepsUi, onGoal: (Int) -> Unit, onUnit: (String) -> Unit, o
     val days = if (month) ui.days else ui.days.takeLast(7)
     val big = StepsArt.fmt(ui.steps)
     Column(Modifier.fillMaxSize().verticalScroll(scroll).statusBarsPadding().navigationBarsPadding().padding(horizontal = 22.dp).padding(top = 16.dp, bottom = 28.dp)) {
+        Text("DBG ${scroll.value}/${scroll.maxValue}", style = mono(10, Red))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("STEPS / TODAY", style = mono(10, Mut, 0.12f))
             Text(date, style = mono(10, Mut, 0.12f))
@@ -271,6 +272,7 @@ private fun Main(ui: StepsUi, onGoal: (Int) -> Unit, onUnit: (String) -> Unit, o
         Spacer(Modifier.height(24.dp))
         SettingRow("GOAL", StepsArt.fmt(shownGoal)) { GoalSlider(ui.goal, onDone = { shownGoal = it; onGoal(it) }, onChange = { shownGoal = it }) }
         SettingRow("UNITS", null) { OptionSlider(listOf("KM", "MILES"), if (ui.unit == "mi") 1 else 0, { onUnit(if (it == 1) "mi" else "km") }, Modifier.fillMaxWidth()) }
+        Text("DBG2 ${scroll.value}/${scroll.maxValue}", style = mono(10, Red))
         SettingRow("NUDGE", "17:00 IF BEHIND") { OptionSlider(listOf("OFF", "ON"), if (ui.nudge) 1 else 0, { onNudge(it == 1) }, Modifier.fillMaxWidth()) }
     }
 }
