@@ -122,7 +122,7 @@ object TodoArt {
             val cx = r.left + r.width() * (i + 0.2f + 0.6f * rnd.nextFloat()) / blooms
             val cy = r.top + r.height() * (0.15f + 0.7f * rnd.nextFloat())
             val rad = r.height() * (0.9f + 0.7f * rnd.nextFloat())
-            val col = cols[2 + i % 2]
+            val col = when (i % 3) { 0 -> cols[1]; 1 -> cols[3]; else -> cols[2] } // warm, warm, then one cool accent
             val g = RadialGradient(cx, cy, rad, ColorUtils.setAlphaComponent(col, 175), ColorUtils.setAlphaComponent(col, 0), Shader.TileMode.CLAMP)
             g.setLocalMatrix(Matrix().apply { setScale(1.9f, 1f, cx, cy); postRotate(-18f + 36f * rnd.nextFloat(), cx, cy) })
             p.shader = g
