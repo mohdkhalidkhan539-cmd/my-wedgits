@@ -15,9 +15,9 @@ impress. Your own things (stickers, posters, tasks) are the colour; the app arou
 
 1. **Hardware, not glass.** Panels are flat and matte, with a hairline edge and a small, honest shadow. No blur,
    no frost, no gloss, no gradients on surfaces. If it can't exist as a painted plastic part, it doesn't belong.
-2. **Decoration must carry information.** The only ornament is the day itself: the ring or strip of colours from
-   night to dusk, with a red dot for *now*. If an element doesn't tell you something, remove it.
-3. **One accent, one meaning.** Red means *now or needs you*: the dot on the day ring, a priority task, the active
+2. **Decoration must carry information.** There is no ornament: the day ring was removed because it told
+   you nothing. If an element doesn't tell you something, remove it.
+3. **One accent, one meaning.** Red means *now or needs you*: a priority task, the active
    collection, a favourite that is on, Delete. Never use it for decoration. Everything else is ink on grey.
 4. **Printed labels, spoken words.** Labels, counts, dates and states are small mono capitals (`35 MOVIES`,
    `WATCHED 30.07.26`, `3/6 DONE`). Content a person wrote or will read is in the friendly sans (task titles,
@@ -68,8 +68,8 @@ Every widget is one card built the same way:
 
 1. **Card:** `bg` surface, dot grid, hairline edge, soft shadow, radius 24 to 28 dp.
 2. **Identity:** a title in the sans, a mono caption under it (date or count).
-3. **The day:** the ring around a number or a sticker where there is room; the thin strip where there isn't. Never
-   both, and never a ring around something the user chose to make special (a favourite).
+3. **No day ring or strip.** Dials are a flat face with one progress arc. Never a ring around something the user chose
+   to make special (a favourite).
 4. **Content:** hairline rows or a single large item, ink on grey.
 5. **Control:** at most one slider and one key (`+ ADD / EDIT`). If there is no room for the key, the whole widget is
    the key.

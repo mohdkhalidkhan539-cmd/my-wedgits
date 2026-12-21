@@ -142,37 +142,22 @@ object TodoArt {
         }
 
     /**
-     * The dial: a ring that is the whole day with a red dot for "now", and inside it how much you've done.
+     * The dial: a flat face with a progress arc for how much you've done.
      * [frac] is null for no progress ring. [big] / [small] are the centre labels.
      */
     fun drawDial(cv: Canvas, ctx: Context, cx: Float, cy: Float, d: Float, frac: Float?, big: String?, small: String?, hour: Float, p: Pal, bigScale: Float = 1f) {
         val s = d / 200f
-        val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE; strokeWidth = 9f * s
-            val cols = if (p.dark) IntArray(RING_COLORS.size) { ColorUtils.blendARGB(RING_COLORS[it], p.bg, 0.12f) } else RING_COLORS
-            shader = SweepGradient(cx, cy, cols, RING_AT).also { it.setLocalMatrix(Matrix().apply { setRotate(-90f, cx, cy) }) }
-        }
-        cv.drawCircle(cx, cy, 91f * s, ringPaint)
+        // a flat face with one progress arc; no day ring, no hour marks, no dot ([hour] is kept only so callers don't change)
+        val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = maxOf(1f, 1.5f * s); color = p.rule }
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.paper }
-        cv.drawCircle(cx, cy, 86f * s, fill)
-        // four hour marks: 00, 06, 12, 18
-        val tick = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.mut; strokeWidth = maxOf(0.8f, 1.5f * s) }
-        for (a in intArrayOf(0, 90, 180, 270)) {
-            val r = Math.toRadians(a.toDouble())
-            cv.drawLine(cx + (78f * s * sin(r)).toFloat(), cy - (78f * s * cos(r)).toFloat(), cx + (84f * s * sin(r)).toFloat(), cy - (84f * s * cos(r)).toFloat(), tick)
-        }
+        cv.drawCircle(cx, cy, 98f * s, fill)
+        cv.drawCircle(cx, cy, 98f * s, rim)
         if (frac != null) {
-            val arc = RectF(cx - 68f * s, cy - 68f * s, cx + 68f * s, cy + 68f * s)
-            val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 9f * s; color = p.ring }
+            val arc = RectF(cx - 80f * s, cy - 80f * s, cx + 80f * s, cy + 80f * s)
+            val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 11f * s; color = p.ring }
             cv.drawArc(arc, 0f, 360f, false, track)
-            if (frac > 0.002f) cv.drawArc(arc, -90f, 360f * frac.coerceAtMost(1f), false, track.apply { color = p.ink })
+            if (frac > 0.002f) cv.drawArc(arc, -90f, 360f * frac.coerceAtMost(1f), false, track.apply { color = p.ink; strokeCap = Paint.Cap.ROUND })
         }
-        // now
-        val ang = Math.toRadians((hour / 24f * 360f).toDouble())
-        val dx = cx + (93f * s * sin(ang)).toFloat(); val dy = cy - (93f * s * cos(ang)).toFloat()
-        val rim = maxOf(1.2f, 2f * s)
-        cv.drawCircle(dx, dy, maxOf(2.5f, 6f * s) + rim, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.bg })
-        cv.drawCircle(dx, dy, maxOf(2.5f, 6f * s), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.red })
         if (big != null) {
             val bp = mono(ctx, 0.25f * d * bigScale, p.ink, -0.04f).apply { textAlign = Paint.Align.CENTER }
             val hasSmall = small != null && d >= 90f
