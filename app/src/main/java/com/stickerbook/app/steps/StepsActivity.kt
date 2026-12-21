@@ -13,7 +13,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -135,7 +136,7 @@ private fun PopupCard(onClose: () -> Unit, content: @androidx.compose.runtime.Co
     LaunchedEffect(Unit) { appear.animateTo(1f, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
     androidx.compose.foundation.layout.Box(
         androidx.compose.ui.Modifier.fillMaxSize()
-            .clickable(androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { onClose() }
+            .pointerInput(Unit) { detectTapGestures { onClose() } }
             .windowInsetsPadding(WindowInsets.systemBars)
             .padding(horizontal = 14.dp, vertical = 28.dp),
         contentAlignment = androidx.compose.ui.Alignment.Center,
@@ -145,7 +146,7 @@ private fun PopupCard(onClose: () -> Unit, content: @androidx.compose.runtime.Co
                 .graphicsLayer { val k = 0.94f + 0.06f * appear.value; scaleX = k; scaleY = k; alpha = appear.value }
                 .shadow(24.dp, androidx.compose.foundation.shape.RoundedCornerShape(32.dp))
                 .clip(androidx.compose.foundation.shape.RoundedCornerShape(32.dp))
-                .clickable(androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { },
+                .pointerInput(Unit) { detectTapGestures { } },
         ) { content() }
     }
 }
