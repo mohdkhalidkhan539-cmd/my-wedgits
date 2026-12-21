@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -134,7 +136,7 @@ private fun PopupCard(onClose: () -> Unit, content: @androidx.compose.runtime.Co
     androidx.compose.foundation.layout.Box(
         androidx.compose.ui.Modifier.fillMaxSize()
             .clickable(androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { onClose() }
-            .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.systemBars)
+            .windowInsetsPadding(WindowInsets.systemBars)
             .padding(horizontal = 14.dp, vertical = 28.dp),
         contentAlignment = androidx.compose.ui.Alignment.Center,
     ) {
