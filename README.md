@@ -21,7 +21,27 @@ Needs Android 10 or newer with Google Play services (normal on most phones).
 
 ---
 
-## Build and install (first time ≈ 20–30 minutes)
+## Build in the cloud (no computer needed)
+
+GitHub builds the app for you and puts the APK on the **Releases** page.
+
+**One-time setup:** in the repo's **Settings › Secrets and variables › Actions**, add the four
+signing secrets: `SIGNING_KEYSTORE_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and
+`SIGNING_KEY_PASSWORD`. Every build is signed with this same key, so each new APK installs as an
+update over the last one. Keep a copy of the key somewhere safe.
+
+**Each time you want a new app:**
+1. Open the repo's **Actions** tab › **Build app** › **Run workflow**. Pick the branch, and optionally say what changed.
+2. Wait about 3–5 minutes until the run turns green.
+3. On your phone, open the repo's **Releases** page, tap the newest `Stickerbook-N.apk` and install it.
+   The first time, Android asks you to allow installs from your browser.
+
+The very first cloud build is signed with a different key than a build made in Android Studio, so
+uninstall the old app once before installing it (this deletes the stickers saved in it).
+
+---
+
+## Build and install on a computer with Android Studio (first time ≈ 20–30 minutes)
 
 ### 1. Install Android Studio
 Download it free from <https://developer.android.com/studio> and install it with the default options.
