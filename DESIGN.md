@@ -46,8 +46,7 @@ Colours (code: `Pal` in `todo/TodoArt.kt`; the moodboard reads it through `dialP
 | Slider knob | `#F4F2EC` | `#4A4841` |
 | Accent (red) | `#E8442A` | `#FF5A3C` |
 
-The day ring runs midnight at the top, clockwise: `#2B3A67` night, `#F2A07A` dawn, `#FFD68A` morning,
-`#9FC7EF` day, `#FF8F5A` evening, `#6A4A9C` dusk, back to night. Code: `TodoArt.drawDial`.
+The dial is a flat face with one progress arc. Code: `TodoArt.drawDial`.
 
 Type: **Plus Jakarta Sans** (regular, medium, semibold) for content; **DM Mono** (medium) for labels, 9 to 11 sp,
 letter-spaced about 0.08 to 0.14 em, uppercase. Titles 15 to 18 sp semibold; task text 13 to 16 sp medium.
@@ -90,7 +89,7 @@ Ask:
 
 ## Where it lives in the code
 
-- Colours and the day ring: `todo/TodoArt.kt` (`Pal`, `TodoArt.drawDial`, `TodoFonts`).
+- Colours and the dial: `todo/TodoArt.kt` (`Pal`, `TodoArt.drawDial`, `TodoFonts`).
 - Moodboard panels, sliders, labels: `ui/Tone.kt` (`glass`, `glassInset`, `glassPick` draw the flat Dial surfaces;
   `Tone.dial`, `dialPal`, `DialMono`).
 - Fonts: `res/font` (Plus Jakarta Sans, DM Mono; licences `JAKARTA-OFL.txt`, `DMMONO-OFL.txt`).
