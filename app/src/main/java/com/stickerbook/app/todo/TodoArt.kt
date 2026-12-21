@@ -2,8 +2,10 @@ package com.stickerbook.app.todo
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
@@ -23,91 +25,79 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** The text styles you can pick for the widget. */
+/** The faces used by the widget and the Tasks app: Plus Jakarta Sans, and Caveat for handwriting. */
 object TodoFonts {
-    class Font(val key: String, val label: String, val scale: Float)
+    private var cache: Array<Typeface>? = null
+    private fun load(c: Context): Array<Typeface> = cache ?: arrayOf(
+        ResourcesCompat.getFont(c, R.font.jakarta_regular) ?: Typeface.DEFAULT,
+        ResourcesCompat.getFont(c, R.font.jakarta_medium) ?: Typeface.DEFAULT,
+        ResourcesCompat.getFont(c, R.font.jakarta_semibold) ?: Typeface.DEFAULT_BOLD,
+        ResourcesCompat.getFont(c, R.font.caveat_bold) ?: Typeface.DEFAULT_BOLD,
+    ).also { cache = it }
 
-    val all = listOf(
-        Font("clean", "Clean", 1f),
-        Font("serif", "Serif", 1f),
-        Font("hand", "Handwritten", 1.2f),
-        Font("mono", "Mono", 0.92f),
-        Font("narrow", "Narrow", 1.08f),
-    )
+    fun regular(c: Context) = load(c)[0]
+    fun medium(c: Context) = load(c)[1]
+    fun semibold(c: Context) = load(c)[2]
+    fun hand(c: Context) = load(c)[3]
+}
 
-    fun scale(key: String) = all.firstOrNull { it.key == key }?.scale ?: 1f
-
-    /** Regular and bold faces of a style. */
-    fun faces(c: Context, key: String): Pair<Typeface, Typeface> = when (key) {
-        "serif" -> Typeface.create(Typeface.SERIF, Typeface.NORMAL) to Typeface.create(Typeface.SERIF, Typeface.BOLD)
-        "hand" -> (ResourcesCompat.getFont(c, R.font.caveat_medium) ?: Typeface.DEFAULT) to
-            (ResourcesCompat.getFont(c, R.font.caveat_bold) ?: Typeface.DEFAULT_BOLD)
-        "mono" -> Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL) to Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-        "narrow" -> Typeface.create("sans-serif-condensed", Typeface.NORMAL) to Typeface.create("sans-serif-condensed", Typeface.BOLD)
-        else -> Typeface.create("sans-serif", Typeface.NORMAL) to Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    }
+/** Light or dark for the widget and the Tasks app: the moodboard's own setting ("auto" follows the phone). */
+fun isDark(c: Context): Boolean = when (TodoStore.theme(c)) {
+    "light" -> false
+    "dark" -> true
+    else -> (c.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+        android.content.res.Configuration.UI_MODE_NIGHT_YES
 }
 
 /**
- * Draws the whole to-do card as one picture (a widget can't use your own fonts or soft colour art any other way).
- * Everything is measured in dp, and [geo] says where the rows and buttons are, so the widget can lay its
- * invisible tap areas exactly over them.
+ * Draws the whole to-do card as one picture: a widget can't use its own fonts, soft colour art or glass
+ * any other way. Everything is measured in dp, and [geo] says where the rows and buttons are, so the
+ * widget can lay its invisible tap areas exactly over them.
  */
 object TodoArt {
-    const val RIM = 4f
-    /** Width of the tap area that ticks a task, from the card's left edge. */
-    const val TICK_ZONE = 52f
-
     class Geo(
-        val w: Float, val h: Float, val headerH: Float, val bodyTop: Float, val titleCy: Float,
-        val rowsTop: Float, val rowH: Float, val maxRows: Int, val bigButton: Boolean, val plusButton: Boolean,
-        val btnTop: Float, val done: RectF?,
+        val w: Float, val h: Float,
+        val card: RectF, val headerH: Float, val glassTop: Float, val titleCy: Float,
+        val rowsTop: Float, val rowH: Float, val maxRows: Int,
+        val switch: RectF?, val button: RectF?, val plus: Boolean,
     )
 
     /** One line in the list: a task, or the "+N more" note when the widget is too small to show them all. */
     class Line(val task: Task?, val more: Int = 0)
 
     fun geo(w: Float, h: Float): Geo {
-        val headerH = if (h >= 150f) 54f else 42f
-        val bodyTop = RIM + headerH - 14f
-        val titleCy = bodyTop + 8f + 15f
-        val rowsTop = bodyTop + 8f + 30f + 2f
-        val big = h >= 200f
-        val btnTop = h - RIM - 12f - 34f
-        val bottom = if (big) btnTop - 4f else h - RIM - 8f
-        val rowH = if (w < 190f) 28f else 31f
+        val card = RectF(4f, 2f, w - 4f, h - 6f)
+        val headerH = if (h >= 150f) 58f else 44f
+        val glassTop = card.top + headerH
+        val titleCy = glassTop + 22f
+        val rowsTop = glassTop + 40f
+        val big = h >= 200f && w >= 150f
+        val bw = min(138f, card.width() - 28f)
+        val button = if (big) RectF(card.right - 14f - bw, card.bottom - 12f - 34f, card.right - 14f, card.bottom - 12f) else null
+        val bottom = button?.let { it.top - 4f } ?: (card.bottom - 8f)
+        val rowH = if (w < 190f) 29f else 32f
         val rows = ((bottom - rowsTop) / rowH).toInt().coerceAtLeast(0)
-        val cy = RIM + (headerH - 14f) / 2f + 1f
-        val done = if (w >= 215f) RectF(w - RIM - 12f - 46f, cy - 11f, w - RIM - 12f, cy + 11f) else null
-        return Geo(w, h, headerH, bodyTop, titleCy, rowsTop, rowH, rows, big, !big && w >= 150f, btnTop, done)
+        val hcy = card.top + headerH / 2f - 1f
+        val switch = if (w >= 160f) RectF(card.right - 10f - 68f, hcy - 12f, card.right - 10f, hcy + 12f) else null
+        return Geo(w, h, card, headerH, glassTop, titleCy, rowsTop, rowH, rows, switch, button, !big && w >= 150f)
     }
 
-    fun lines(tasks: List<Task>, hideDone: Boolean, maxRows: Int): List<Line> {
-        val list = if (hideDone) tasks.filter { !it.done } else tasks
-        return when {
-            maxRows <= 0 -> emptyList()
-            list.size <= maxRows -> list.map { Line(it) }
-            maxRows == 1 -> listOf(Line(list.first()))
-            else -> list.take(maxRows - 1).map { Line(it) } + Line(null, list.size - (maxRows - 1))
-        }
-    }
-
-    fun isDark(c: Context): Boolean = when (TodoStore.theme(c)) {
-        "light" -> false
-        "dark" -> true
-        else -> (c.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
-            android.content.res.Configuration.UI_MODE_NIGHT_YES
+    fun lines(tasks: List<Task>, maxRows: Int): List<Line> = when {
+        maxRows <= 0 -> emptyList()
+        tasks.size <= maxRows -> tasks.map { Line(it) }
+        maxRows == 1 -> listOf(Line(tasks.first()))
+        else -> tasks.take(maxRows - 1).map { Line(it) } + Line(null, tasks.size - (maxRows - 1))
     }
 
     // ---- soft colour art that follows the time of day -------------------------------------------------------
 
     private val KEYS: Array<Pair<Float, IntArray>> = arrayOf(
-        0f to intArrayOf(0xFF1B2347.toInt(), 0xFF3A2F6B.toInt(), 0xFF0F3B5C.toInt(), 0xFF6B4B9A.toInt()),      // night
-        5.5f to intArrayOf(0xFFFFB199.toInt(), 0xFFFF8FA3.toInt(), 0xFF9AA8F0.toInt(), 0xFFFFD9A8.toInt()),    // dawn
-        9f to intArrayOf(0xFFFFD27A.toInt(), 0xFFFFA96B.toInt(), 0xFF8EC5FF.toInt(), 0xFFFFE6B0.toInt()),      // morning
-        13f to intArrayOf(0xFF7DC4FF.toInt(), 0xFFB6E3C8.toInt(), 0xFFFFE08A.toInt(), 0xFF9AD0F5.toInt()),     // day
-        17.5f to intArrayOf(0xFFFF9A62.toInt(), 0xFFE8567A.toInt(), 0xFFFFC46B.toInt(), 0xFF9D6BD6.toInt()),   // golden evening
-        20f to intArrayOf(0xFF6B4FA8.toInt(), 0xFFD2607F.toInt(), 0xFF3F5BB5.toInt(), 0xFFF08A6B.toInt()),    // dusk
+        0f to intArrayOf(0xFF1D2550.toInt(), 0xFF4B3A86.toInt(), 0xFF1A4E78.toInt(), 0xFF8A6BC4.toInt(), 0xFFB9A6F0.toInt()),     // night
+        5.5f to intArrayOf(0xFFFFB59E.toInt(), 0xFFF58FB0.toInt(), 0xFF9DAEF5.toInt(), 0xFFFFD6A5.toInt(), 0xFFFFF0E2.toInt()),   // dawn
+        9f to intArrayOf(0xFFFFCF86.toInt(), 0xFFFF9F7A.toInt(), 0xFF96C9FF.toInt(), 0xFFFFE7B8.toInt(), 0xFFFFFBF0.toInt()),     // morning
+        13f to intArrayOf(0xFF86C6F7.toInt(), 0xFFB7E4CF.toInt(), 0xFFFFDF95.toInt(), 0xFFA9B8F6.toInt(), 0xFFFFFFFF.toInt()),    // day
+        17.5f to intArrayOf(0xFFFF9E66.toInt(), 0xFFE95C83.toInt(), 0xFFFFC870.toInt(), 0xFFA676DC.toInt(), 0xFFFFE9D2.toInt()),  // golden evening
+        20f to intArrayOf(0xFF5F4AA6.toInt(), 0xFFD9628A.toInt(), 0xFF3B5BB8.toInt(), 0xFFF28F6E.toInt(), 0xFFF6C6E0.toInt()),   // dusk
     )
 
     private fun palette(hour: Float): IntArray {
@@ -116,29 +106,55 @@ object TodoArt {
         val b = if (i + 1 < KEYS.size) KEYS[i + 1] else (24f to KEYS[0].second)
         var t = ((hour - a.first) / (b.first - a.first)).coerceIn(0f, 1f)
         t = t * t * (3f - 2f * t)
-        return IntArray(4) { ColorUtils.blendARGB(a.second[it], b.second[it], t) }
+        return IntArray(5) { ColorUtils.blendARGB(a.second[it], b.second[it], t) }
     }
 
+    /** Silky light: a wash of colour, big soft blooms, a few blurred streaks of light, and a fine grain. */
     private fun drawArt(c: Canvas, r: RectF, hour: Float, dark: Boolean, seed: Int) {
-        val cols = palette(hour).map { if (dark) ColorUtils.blendARGB(it, 0xFF0E0E14.toInt(), 0.38f) else it }
+        val pal = palette(hour)
+        val cols = if (dark) pal.map { ColorUtils.blendARGB(it, 0xFF0C0B12.toInt(), 0.34f) } else pal.toList()
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.shader = LinearGradient(r.left, r.top, r.right, r.bottom, cols[0], cols[1], Shader.TileMode.CLAMP)
         c.drawRect(r, p)
-        // big soft blobs of colour, placed the same way all day so only the colours drift
         val rnd = java.util.Random(seed.toLong())
-        val count = (r.width() / 55f).toInt().coerceIn(4, 9)
-        for (i in 0 until count) {
-            val cx = r.left + r.width() * rnd.nextFloat()
-            val cy = r.top + r.height() * (0.1f + 0.8f * rnd.nextFloat())
-            val rad = r.height() * (1.1f + 1.4f * rnd.nextFloat())
-            val col = cols[(i + 1) % 4]
-            p.shader = RadialGradient(cx, cy, rad, ColorUtils.setAlphaComponent(col, 205), ColorUtils.setAlphaComponent(col, 0), Shader.TileMode.CLAMP)
+        // blooms: wide, soft ellipses
+        val blooms = (r.width() / 70f).toInt().coerceIn(3, 6)
+        for (i in 0 until blooms) {
+            val cx = r.left + r.width() * (i + 0.2f + 0.6f * rnd.nextFloat()) / blooms
+            val cy = r.top + r.height() * (0.15f + 0.7f * rnd.nextFloat())
+            val rad = r.height() * (0.9f + 0.7f * rnd.nextFloat())
+            val col = cols[2 + i % 2]
+            val g = RadialGradient(cx, cy, rad, ColorUtils.setAlphaComponent(col, 215), ColorUtils.setAlphaComponent(col, 0), Shader.TileMode.CLAMP)
+            g.setLocalMatrix(Matrix().apply { setScale(1.9f, 1f, cx, cy); postRotate(-18f + 36f * rnd.nextFloat(), cx, cy) })
+            p.shader = g
             c.drawRect(r, p)
         }
-        // a soft light falling across it
-        p.shader = LinearGradient(r.left, r.top, r.right, r.bottom, if (dark) 0x18FFFFFF else 0x38FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
-        c.drawRect(r, p)
-        if (dark) { p.shader = null; p.color = 0x30000000; c.drawRect(r, p) }
+        // streaks of light, like light through silk
+        p.shader = null
+        val streaks = (r.width() / 90f).toInt().coerceIn(2, 4)
+        for (i in 0 until streaks) {
+            val cx = r.left + r.width() * (0.12f + 0.76f * rnd.nextFloat())
+            val cy = r.top + r.height() * (0.3f + 0.4f * rnd.nextFloat())
+            val len = r.height() * (2.2f + 1.6f * rnd.nextFloat())
+            val thick = r.height() * (0.08f + 0.12f * rnd.nextFloat())
+            p.color = ColorUtils.setAlphaComponent(if (i % 2 == 0) cols[4] else cols[3], if (dark) 70 else 120)
+            p.maskFilter = BlurMaskFilter(thick * 0.9f + 2f, BlurMaskFilter.Blur.NORMAL)
+            c.save()
+            c.rotate(-32f + 14f * rnd.nextFloat(), cx, cy)
+            c.drawOval(RectF(cx - thick / 2, cy - len / 2, cx + thick / 2, cy + len / 2), p)
+            c.restore()
+        }
+        p.maskFilter = null
+        // grain, so it reads like a photo rather than a flat gradient
+        val grain = (r.width() * r.height() / 9f).toInt()
+        val pts = FloatArray(grain * 2)
+        for (i in 0 until grain) { pts[i * 2] = r.left + r.width() * rnd.nextFloat(); pts[i * 2 + 1] = r.top + r.height() * rnd.nextFloat() }
+        p.color = if (dark) 0x14FFFFFF else 0x16FFFFFF
+        p.strokeWidth = 0.6f
+        c.drawPoints(pts, p)
+        p.color = 0x0E000000
+        for (i in pts.indices step 4) pts[i] += 0.9f
+        c.drawPoints(pts, p)
     }
 
     // ---- small shapes ---------------------------------------------------------------------------------------
@@ -155,16 +171,51 @@ object TodoArt {
         return path
     }
 
+    /** The list's icon: a star (Today), a stopwatch (Upcoming) or a box (Anytime), [s] across. */
+    fun drawListIcon(c: Canvas, list: String, cx: Float, cy: Float, s: Float, ink: Int, cut: Int) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink }
+        val r = s / 2f
+        when (list) {
+            Lists.UPCOMING -> {
+                c.drawCircle(cx, cy + r * 0.12f, r * 0.82f, p)
+                c.drawRoundRect(RectF(cx - r * 0.22f, cy - r * 1.02f, cx + r * 0.22f, cy - r * 0.72f), r * 0.1f, r * 0.1f, p)
+                val k = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = cut; strokeWidth = r * 0.2f; strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE }
+                c.drawLine(cx, cy + r * 0.12f, cx + r * 0.3f, cy - r * 0.28f, k)
+            }
+            Lists.ANYTIME -> {
+                val hex = Path()
+                for (i in 0 until 6) {
+                    val a = Math.PI / 3 * i - Math.PI / 2
+                    val x = cx + (r * 0.95f * cos(a)).toFloat(); val y = cy + (r * 0.95f * sin(a)).toFloat()
+                    if (i == 0) hex.moveTo(x, y) else hex.lineTo(x, y)
+                }
+                hex.close()
+                c.drawPath(hex, p)
+                val k = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = cut; strokeWidth = r * 0.16f; style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND }
+                val dx = (r * 0.95f * cos(Math.PI / 6)).toFloat()
+                c.drawPath(Path().apply { moveTo(cx - dx, cy - r * 0.475f); lineTo(cx, cy); lineTo(cx + dx, cy - r * 0.475f); moveTo(cx, cy); lineTo(cx, cy + r * 0.95f) }, k)
+            }
+            else -> c.drawPath(starPath(cx, cy, r, 5, 0.45f), p)
+        }
+    }
+
     private fun bestDate(skeleton: String): String {
         val pattern = android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), skeleton)
         return java.text.SimpleDateFormat(pattern, Locale.getDefault()).format(Date())
     }
 
+    /** A gentle colour for each list's glass: rose for Today, sand for Upcoming, mint for Anytime. */
+    private fun tint(list: String, dark: Boolean): Int = when (list) {
+        Lists.UPCOMING -> if (dark) 0xFF25231C.toInt() else 0xFFFBF3DF.toInt()
+        Lists.ANYTIME -> if (dark) 0xFF1B2524.toInt() else 0xFFE6F3EF.toInt()
+        else -> if (dark) 0xFF261E22.toInt() else 0xFFFDEFEA.toInt()
+    }
+
     // ---- the card -------------------------------------------------------------------------------------------
 
-    fun render(ctx: Context, w: Float, h: Float, tasks: List<Task>, hideDone: Boolean, dark: Boolean, fontKey: String): Bitmap {
+    fun render(ctx: Context, w: Float, h: Float, list: String, tasks: List<Task>, dark: Boolean): Bitmap {
         val g = geo(w, h)
-        val shown = lines(tasks, hideDone, g.maxRows)
+        val shown = lines(tasks, g.maxRows)
 
         var s = ctx.resources.displayMetrics.density
         if (w * h * s * s > 1_300_000f) s = sqrt(1_300_000f / (w * h))
@@ -174,23 +225,16 @@ object TodoArt {
         val cv = Canvas(bmp)
         cv.scale(bw / w, bh / h)
 
-        // colours
-        val ink = if (dark) 0xFFF4F0EA.toInt() else 0xFF191817.toInt()
-        val sub = if (dark) 0xFF8D8882.toInt() else 0xFFA29C95.toInt()
-        val bodyCol = if (dark) 0xFF1F1E20.toInt() else 0xFFF4EFE8.toInt()
-        val rimCol = if (dark) 0x33FFFFFF else 0x99FFFFFF.toInt()
-        val timeFill = if (dark) 0x55000000 else 0x66FFFFFF
-        val timeText = if (dark) 0xFFFFFFFF.toInt() else 0xFF2B2926.toInt()
-        val doneFill = if (dark) 0xFFEDE8E1.toInt() else 0xFF1E1D1C.toInt()
-        val doneText = if (dark) 0xFF1E1D1C.toInt() else 0xFFFFFFFF.toInt()
-        val btnFill = if (dark) 0xFF38363A.toInt() else 0xFFE8DFD2.toInt()
-        val tagFill = if (dark) 0xFF3B393D.toInt() else 0xFF2A2927.toInt()
-        val tagText = if (dark) 0xFFF0ECE6.toInt() else 0xFFFFFFFF.toInt()
+        val ink = if (dark) 0xFFF5F2EE.toInt() else 0xFF1A1918.toInt()
+        val sub = if (dark) 0xFF9A958F.toInt() else 0xFF8F8981.toInt()
+        val coral = 0xFFFF6E5A.toInt()
+        val tintCol = tint(list, dark)
+        val card = g.card
+        val r = 26f
 
-        val (reg, bold) = TodoFonts.faces(ctx, fontKey)
-        val fs = TodoFonts.scale(fontKey)
+        val reg = TodoFonts.regular(ctx); val med = TodoFonts.medium(ctx); val semi = TodoFonts.semibold(ctx)
         fun tp(size: Float, color: Int, tf: Typeface) = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-            textSize = size * fs; this.color = color; typeface = tf
+            textSize = size; this.color = color; typeface = tf
         }
         fun text(t: String, x: Float, cy: Float, p: Paint, align: Paint.Align = Paint.Align.LEFT) {
             p.textAlign = align
@@ -199,66 +243,102 @@ object TodoArt {
         val fill = Paint(Paint.ANTI_ALIAS_FLAG)
         val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
-        // the outer rim and the card
-        fill.color = rimCol
-        cv.drawRoundRect(RectF(0f, 0f, w, h), 28f, 28f, fill)
-        val card = RectF(RIM, RIM, w - RIM, h - RIM)
-        cv.save()
-        cv.clipPath(Path().apply { addRoundRect(card, 24f, 24f, Path.Direction.CW) })
+        // soft shadow under the card, so it floats on the wallpaper
+        cv.drawRoundRect(RectF(card.left + 3f, card.top + 4f, card.right - 3f, card.bottom + 3f), r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (dark) 0x66000000 else 0x2A000000
+            maskFilter = BlurMaskFilter(4f, BlurMaskFilter.Blur.NORMAL)
+        })
 
-        // header art
+        val clip = Path().apply { addRoundRect(card, r, r, Path.Direction.CW) }
+        cv.save()
+        cv.clipPath(clip)
+
+        // header art (runs a little under the glass, so the glass's rounded top shows it through the frost)
         val cal = Calendar.getInstance()
         val hour = cal.get(Calendar.HOUR_OF_DAY) + cal.get(Calendar.MINUTE) / 60f
-        drawArt(cv, RectF(card.left, card.top, card.right, card.top + g.headerH), hour, dark, cal.get(Calendar.YEAR) * 400 + cal.get(Calendar.DAY_OF_YEAR))
+        drawArt(cv, RectF(card.left, card.top, card.right, g.glassTop + 24f), hour, dark, cal.get(Calendar.YEAR) * 400 + cal.get(Calendar.DAY_OF_YEAR))
 
-        // the body, rising over the art with rounded top corners
-        fill.color = bodyCol
-        cv.drawRoundRect(RectF(card.left, g.bodyTop, card.right, card.bottom + 30f), 22f, 22f, fill)
+        // frosted glass body: see-through frost (thicker at the bottom), a sheen from the top left
+        val body = RectF(card.left, g.glassTop, card.right, card.bottom + 40f)
+        val frostTop = ColorUtils.setAlphaComponent(tintCol, if (dark) 0xC4 else 0xC8)
+        val frostBottom = ColorUtils.setAlphaComponent(tintCol, if (dark) 0xDC else 0xE0)
+        cv.drawRoundRect(body, 22f, 22f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(0f, body.top, 0f, card.bottom, frostTop, frostBottom, Shader.TileMode.CLAMP)
+        })
+        cv.drawRoundRect(body, 22f, 22f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(card.left, body.top, card.left + card.width() * 0.8f, card.bottom,
+                intArrayOf(if (dark) 0x1CFFFFFF else 0x66FFFFFF, 0x06FFFFFF, 0x00FFFFFF), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+        })
+        // a hairline where the glass meets the art
+        cv.drawRoundRect(RectF(body.left + 0.4f, body.top + 0.4f, body.right - 0.4f, body.bottom), 21.6f, 21.6f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.8f; color = if (dark) 0x2EFFFFFF else 0xB3FFFFFF.toInt() })
         cv.restore()
 
-        // header: date, time, Done
-        val hcy = RIM + (g.headerH - 14f) / 2f + 1f
-        val right = w - RIM - 12f
-        var timeRight = right
-        g.done?.let { d ->
-            fill.color = if (hideDone) ink else doneFill
-            val dc = if (hideDone) bodyCol else doneText
-            cv.drawRoundRect(d, 11f, 11f, fill)
-            text("Done", d.centerX(), d.centerY(), tp(11f, dc, bold), Paint.Align.CENTER)
-            timeRight = d.left - 6f
+        // the rim: bright on the top-left edges, fading round to the bottom right
+        val rim = RectF(card.left + 0.5f, card.top + 0.5f, card.right - 0.5f, card.bottom - 0.5f)
+        cv.drawRoundRect(rim, r - 0.5f, r - 0.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = 1f
+            shader = LinearGradient(card.left, card.top, card.right, card.bottom,
+                if (dark) intArrayOf(0x66FFFFFF, 0x1AFFFFFF, 0x0DFFFFFF, 0x33FFFFFF) else intArrayOf(0xCCFFFFFF.toInt(), 0x55FFFFFF, 0x26FFFFFF, 0x80FFFFFF.toInt()),
+                floatArrayOf(0f, 0.4f, 0.75f, 1f), Shader.TileMode.CLAMP)
+        })
+
+        // header: date, time pill, list switch
+        val hcy = card.top + g.headerH / 2f - 1f
+        var timeRight = card.right - 10f
+        g.switch?.let { sw ->
+            val pillCol = if (dark) 0xEBF4F1EC.toInt() else 0xE61C1B1A.toInt()
+            val onCol = if (dark) 0xFF1C1B1A.toInt() else 0xFFFFFFFF.toInt()
+            fill.color = pillCol
+            cv.drawRoundRect(sw, 12f, 12f, fill)
+            val slot = (sw.width() - 6f) / 3f
+            Lists.all.forEachIndexed { i, l ->
+                val cx = sw.left + 3f + slot * i + slot / 2f
+                if (l == list) {
+                    fill.color = onCol
+                    cv.drawRoundRect(RectF(cx - slot / 2f + 0.5f, sw.top + 2.5f, cx + slot / 2f - 0.5f, sw.bottom - 2.5f), 9.5f, 9.5f, fill)
+                    drawListIcon(cv, l, cx, sw.centerY(), 11f, pillCol, onCol)
+                } else {
+                    drawListIcon(cv, l, cx, sw.centerY(), 10f, ColorUtils.setAlphaComponent(onCol, 140), pillCol)
+                }
+            }
+            timeRight = sw.left - 6f
         }
         val timeStr = android.text.format.DateFormat.getTimeFormat(ctx).format(Date())
-        val tPaint = tp(10.5f, timeText, reg)
+        val tPaint = tp(10.5f, if (dark) 0xFFFFFFFF.toInt() else 0xFF2A2724.toInt(), med)
         val timeW = tPaint.measureText(timeStr) + 16f
         val timeRect = RectF(timeRight - timeW, hcy - 10f, timeRight, hcy + 10f)
-        if (timeRect.left > RIM + 60f) {
-            fill.color = timeFill
+        if (timeRect.left > card.left + 58f) {
+            fill.color = if (dark) 0x59000000 else 0xC2FFFFFF.toInt()
             cv.drawRoundRect(timeRect, 10f, 10f, fill)
+            stroke.color = if (dark) 0x33FFFFFF else 0xFFFFFFFF.toInt(); stroke.strokeWidth = 0.7f
+            cv.drawRoundRect(timeRect, 10f, 10f, stroke)
             text(timeStr, timeRect.centerX(), timeRect.centerY(), tPaint, Paint.Align.CENTER)
         }
-        val dPaint = tp(11.5f, 0xFFFFFFFF.toInt(), reg).apply { setShadowLayer(3f, 0f, 1f, 0x66000000) }
-        val dateAvail = timeRect.left - (RIM + 14f) - 8f
-        for (sk in arrayOf("EEEEdMMMMy", "EEEdMMMy", "EEEdMMM", "EEEd")) {
+        val dPaint = tp(11.5f, 0xFFFFFFFF.toInt(), med).apply { setShadowLayer(4f, 0f, 1f, 0x55000000) }
+        val dateLeft = card.left + 14f
+        val dateRight = if (timeRect.left > card.left + 58f) timeRect.left - 8f else timeRight - 4f
+        for (sk in arrayOf("EEEEdMMMMy", "EEEEdMMMM", "EEEdMMM", "EEEd")) {
             val d = bestDate(sk)
-            if (dPaint.measureText(d) <= dateAvail) { text(d, RIM + 14f, hcy, dPaint); break }
+            if (dPaint.measureText(d) <= dateRight - dateLeft) { text(d, dateLeft, hcy, dPaint); break }
         }
 
-        // title: Things to do ★ Today
-        val x0 = RIM + 14f
+        // title: Things to do  ★ Today
+        val x0 = card.left + 14f
         val pThings = tp(13.5f, ink, reg)
-        val pToday = tp(13.5f, ink, bold)
+        val pName = tp(13.5f, ink, semi)
+        val name = Lists.label(list)
         val thingsW = pThings.measureText("Things to do")
-        val starR = 5.2f
-        val full = thingsW + 9f + starR * 2 + 5f + pToday.measureText("Today")
-        val titleAvail = w - RIM * 2 - 28f - (if (g.plusButton) 34f else 0f)
+        val iconS = 11f
+        val full = thingsW + 9f + iconS + 5f + pName.measureText(name)
+        val titleAvail = card.width() - 28f - (if (g.plus) 34f else 0f)
         var tx = x0
         if (full <= titleAvail) { text("Things to do", tx, g.titleCy, pThings); tx += thingsW + 9f }
-        fill.color = ink
-        cv.drawPath(starPath(tx + starR, g.titleCy - 0.5f, starR, 5, 0.45f), fill)
-        text("Today", tx + starR * 2 + 5f, g.titleCy, pToday)
-        if (g.plusButton) {
-            val cx = w - RIM - 14f - 12f
-            fill.color = btnFill
+        drawListIcon(cv, list, tx + iconS / 2f, g.titleCy - 0.5f, iconS, ink, tintCol)
+        text(name, tx + iconS + 5f, g.titleCy, pName)
+        if (g.plus) {
+            val cx = card.right - 14f - 12f
+            fill.color = if (dark) 0x26FFFFFF else 0xE6FFFFFF.toInt()
             cv.drawCircle(cx, g.titleCy, 12f, fill)
             stroke.color = ink; stroke.strokeWidth = 1.6f; stroke.strokeCap = Paint.Cap.ROUND
             cv.drawLine(cx - 4.5f, g.titleCy, cx + 4.5f, g.titleCy, stroke)
@@ -266,59 +346,80 @@ object TodoArt {
         }
 
         // the rows
-        val textX = x0 + 17f + 11f
-        val rightEdge = w - RIM - 14f
+        val textX = x0 + 18f + 11f
+        val rightEdge = card.right - 14f
         val pRow = tp(13f, ink, reg)
         val pDone = tp(13f, sub, reg)
-        val pTag = tp(9.5f, tagText, bold)
-        val tagTextW = pTag.measureText("Routine")
-        val tagW = 6f + 7f + 4f + tagTextW + 7f
-        if (shown.isEmpty()) {
-            val msg = if (tasks.isEmpty()) "Nothing planned. Tap to add." else if (hideDone && tasks.all { it.done }) "All done for today" else ""
-            if (msg.isNotEmpty() && g.maxRows > 0) text(TextUtils.ellipsize(msg, pDone, rightEdge - x0, TextUtils.TruncateAt.END).toString(), x0, g.rowsTop + g.rowH / 2f, pDone)
+        val pDue = tp(11f, sub, med)
+        val pTag = tp(9.5f, if (dark) 0xFF1C1B1A.toInt() else 0xFFFFFFFF.toInt(), semi)
+        val tagW = 6f + 7f + 4f + pTag.measureText("Routine") + 7f
+        if (shown.isEmpty() && g.maxRows > 0) {
+            val msg = when {
+                tasks.isNotEmpty() -> ""
+                list == Lists.UPCOMING -> "Nothing coming up"
+                list == Lists.ANYTIME -> "Nothing here yet"
+                else -> "Nothing planned for today"
+            } + if (tasks.isEmpty() && g.button == null) ". Tap to add." else ""
+            text(TextUtils.ellipsize(msg, pDone, rightEdge - x0, TextUtils.TruncateAt.END).toString(), x0, g.rowsTop + g.rowH / 2f, pDone)
         }
         shown.forEachIndexed { i, ln ->
             val cy = g.rowsTop + i * g.rowH + g.rowH / 2f
             val t = ln.task
             if (t == null) {
-                text("+${ln.more} more", textX, cy, tp(12f, sub, reg))
+                text("+${ln.more} more", textX, cy, tp(12f, sub, med))
                 return@forEachIndexed
             }
-            val cx = x0 + 8.5f
+            val cx = x0 + 9f
             if (t.done) {
                 fill.color = ink
-                cv.drawCircle(cx, cy, 8.5f, fill)
-                stroke.color = bodyCol; stroke.strokeWidth = 1.8f; stroke.strokeCap = Paint.Cap.ROUND; stroke.strokeJoin = Paint.Join.ROUND
-                cv.drawPath(Path().apply { moveTo(cx - 3.6f, cy + 0.2f); lineTo(cx - 1f, cy + 3f); lineTo(cx + 3.8f, cy - 2.8f) }, stroke)
+                cv.drawCircle(cx, cy, 9f, fill)
+                stroke.color = tintCol; stroke.strokeWidth = 1.9f; stroke.strokeCap = Paint.Cap.ROUND; stroke.strokeJoin = Paint.Join.ROUND
+                cv.drawPath(Path().apply { moveTo(cx - 3.8f, cy + 0.2f); lineTo(cx - 1.1f, cy + 3.1f); lineTo(cx + 4f, cy - 2.9f) }, stroke)
             } else {
-                stroke.color = ink; stroke.strokeWidth = 1.4f
-                cv.drawCircle(cx, cy, 7.8f, stroke)
+                stroke.color = if (t.priority) coral else ink; stroke.strokeWidth = 1.5f
+                cv.drawCircle(cx, cy, 8.2f, stroke)
             }
             val p = if (t.done) pDone else pRow
-            var avail = rightEdge - textX
+            var right = rightEdge
+            val due = if (list == Lists.UPCOMING) TodoStore.dueLabel(t.due) else null
+            if (due != null) {
+                val dw = pDue.measureText(due)
+                if (right - textX - dw - 10f > 50f) { text(due, right, cy, pDue, Paint.Align.RIGHT); right -= dw + 10f }
+            }
+            var avail = right - textX
+            val mark = t.priority && !t.done
+            if (mark) avail -= 10f
             var tag = t.routine
             if (tag) { if (avail - tagW - 7f < 40f) tag = false else avail -= tagW + 7f }
             val shownTitle = TextUtils.ellipsize(t.title, p, avail, TextUtils.TruncateAt.END).toString()
             text(shownTitle, textX, cy, p)
+            var after = textX + p.measureText(shownTitle)
+            if (mark) {
+                fill.color = coral
+                cv.drawCircle(after + 6.5f, cy, 3f, fill)
+                after += 10f
+            }
             if (tag) {
-                val left = textX + p.measureText(shownTitle) + 7f
-                fill.color = tagFill
+                val left = after + 7f
+                fill.color = if (dark) 0xFFF1EDE7.toInt() else 0xFF26252A.toInt()
                 cv.drawRoundRect(RectF(left, cy - 8.5f, left + tagW, cy + 8.5f), 8.5f, 8.5f, fill)
-                fill.color = tagText
+                fill.color = pTag.color
                 cv.drawPath(starPath(left + 6f + 3.5f, cy, 3.5f, 4, 0.32f), fill)
                 text("Routine", left + 6f + 7f + 4f, cy, pTag)
             }
         }
 
-        // the Add/Edit Task button
-        if (g.bigButton) {
-            val pBtn = tp(13f, ink, bold)
-            val label = "Add/Edit Task"
-            val bwd = min(pBtn.measureText(label) + 40f, w - RIM * 2 - 32f)
-            val r = RectF(w - RIM - 16f - bwd, g.btnTop, w - RIM - 16f, g.btnTop + 34f)
-            fill.color = btnFill
-            cv.drawRoundRect(r, 17f, 17f, fill)
-            text(TextUtils.ellipsize(label, pBtn, bwd - 16f, TextUtils.TruncateAt.END).toString(), r.centerX(), r.centerY(), pBtn, Paint.Align.CENTER)
+        // the Add/Edit Task button: brighter glass with a bright rim
+        g.button?.let { b ->
+            fill.color = if (dark) 0x2EFFFFFF else ColorUtils.blendARGB(tintCol, 0xFFFFFFFF.toInt(), 0.55f)
+            cv.drawRoundRect(b, 17f, 17f, fill)
+            stroke.shader = LinearGradient(b.left, b.top, b.right, b.bottom,
+                if (dark) 0x59FFFFFF else 0xFFFFFFFF.toInt(), if (dark) 0x14FFFFFF else 0x1A000000, Shader.TileMode.CLAMP)
+            stroke.strokeWidth = 0.9f
+            cv.drawRoundRect(b, 17f, 17f, stroke)
+            stroke.shader = null
+            val pBtn = tp(13f, ink, semi)
+            text(TextUtils.ellipsize("Add/Edit Task", pBtn, b.width() - 16f, TextUtils.TruncateAt.END).toString(), b.centerX(), b.centerY(), pBtn, Paint.Align.CENTER)
         }
         return bmp
     }

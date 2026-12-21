@@ -79,6 +79,8 @@ dependencies {
 
     // Home screen widget
     implementation("androidx.glance:glance-appwidget:1.1.1")
+    // each widget's own small state (which list the Tasks widget shows)
+    implementation("androidx.datastore:datastore-preferences-core:1.0.0")
 
     // On-device background removal (Google ML Kit, free)
     implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")

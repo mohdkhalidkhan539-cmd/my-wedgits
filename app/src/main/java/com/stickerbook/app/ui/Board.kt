@@ -874,7 +874,7 @@ private fun StickerOnBoard(vm: BoardViewModel, s: Sticker, pos: Offset, img: Ima
     }
 }
 
-private fun nowHour(): Float { val c = java.util.Calendar.getInstance(); return c.get(java.util.Calendar.HOUR_OF_DAY) + c.get(java.util.Calendar.MINUTE) / 60f }
+internal fun nowHour(): Float { val c = java.util.Calendar.getInstance(); return c.get(java.util.Calendar.HOUR_OF_DAY) + c.get(java.util.Calendar.MINUTE) / 60f }
 
 /** The board's light through the day: night blue, dawn peach, warm morning, neutral day, golden evening, violet dusk. */
 private val TOD_H = floatArrayOf(0f, 5.5f, 8f, 12f, 16.5f, 19.2f, 21.5f, 24f)
@@ -884,7 +884,7 @@ private val TOD_GLOW = arrayOf(
     floatArrayOf(255f, 160f, 95f, .20f), floatArrayOf(190f, 120f, 210f, .16f), floatArrayOf(80f, 100f, 170f, .18f), floatArrayOf(70f, 90f, 160f, .20f),
 )
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDaylight(hour: Float) {
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDaylight(hour: Float) {
     var i = 0
     while (i < TOD_H.size - 2 && hour >= TOD_H[i + 1]) i++
     val t = ((hour - TOD_H[i]) / (TOD_H[i + 1] - TOD_H[i])).coerceIn(0f, 1f)

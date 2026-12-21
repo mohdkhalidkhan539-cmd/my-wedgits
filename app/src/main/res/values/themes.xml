@@ -7,11 +7,12 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
-    <!-- The Tasks app follows the phone's light / dark setting -->
+    <!-- The Tasks app: draws its own background, in the moodboard's light or dark -->
     <style name="Theme.Tasks" parent="android:Theme.DeviceDefault.DayNight">
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowActionBar">false</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowBackground">@color/board</item>
     </style>
 </resources>

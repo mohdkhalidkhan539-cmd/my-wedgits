@@ -45,20 +45,15 @@
             </intent-filter>
         </activity>
 
-        <!-- The Tasks app: its own screen, task and icon, separate from the Stickerbook moodboard -->
+        <!-- The Tasks app: opens only from the Tasks widget, in its own task, apart from the moodboard -->
         <activity
             android:name=".todo.TodoActivity"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/todo_app_name"
             android:taskAffinity="com.stickerbook.app.tasks"
             android:launchMode="singleTask"
             android:theme="@style/Theme.Tasks"
-            android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:windowSoftInputMode="adjustResize" />
 
         <!-- Home screen widget -->
         <receiver
