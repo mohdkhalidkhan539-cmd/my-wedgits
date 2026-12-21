@@ -8,8 +8,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -219,9 +217,6 @@ private fun Setup(onStart: (Int, String) -> Unit) {
 @Composable
 private fun Main(ui: StepsUi, onGoal: (Int) -> Unit, onUnit: (String) -> Unit, onNudge: (Boolean) -> Unit, onAllow: () -> Unit) {
     val scroll = androidx.compose.foundation.rememberScrollState()
-    // open on the dial: the first couple of seconds, until you touch it, hold the top (focus can otherwise jump the page down)
-    var touched by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { repeat(12) { kotlinx.coroutines.delay(250); if (!touched && scroll.value != 0) scroll.scrollTo(0) } }
     var month by remember { mutableStateOf(false) }
     var picked by remember(month) { mutableIntStateOf(-1) }
     var shownGoal by remember(ui.goal) { mutableIntStateOf(ui.goal) }
@@ -229,20 +224,22 @@ private fun Main(ui: StepsUi, onGoal: (Int) -> Unit, onUnit: (String) -> Unit, o
     val pct = (ui.steps * 100L / ui.goal).toInt()
     val days = if (month) ui.days else ui.days.takeLast(7)
     val big = StepsArt.fmt(ui.steps)
-    Column(Modifier.fillMaxSize().pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial); touched = true } }.verticalScroll(scroll).statusBarsPadding().navigationBarsPadding().padding(horizontal = 22.dp).padding(top = 16.dp, bottom = 28.dp)) {
+    // the dial and the walker stay pinned at the top; everything below scrolls
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 22.dp).padding(top = 16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("STEPS / TODAY", style = mono(10, Mut, 0.12f))
             Text(date, style = mono(10, Mut, 0.12f))
         }
         Spacer(Modifier.height(14.dp))
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            DialView(208.dp, (ui.steps.toFloat() / ui.goal).coerceIn(0f, 1f), big, "OF ${StepsArt.fmt(ui.goal)}", if (big.length > 5) 0.72f else if (big.length > 4) 0.86f else 1f)
+            DialView(176.dp, (ui.steps.toFloat() / ui.goal).coerceIn(0f, 1f), big, "OF ${StepsArt.fmt(ui.goal)}", if (big.length > 5) 0.72f else if (big.length > 4) 0.86f else 1f)
         }
         Text(
             "${"%.1f".format(ui.distance)} ${ui.unit.uppercase()} · $pct% OF GOAL", style = mono(10, Mut, 0.12f),
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
         )
         WalkStrip(ui.steps, (ui.steps.toFloat() / ui.goal).coerceIn(0f, 1f))
+        Column(Modifier.weight(1f).verticalScroll(scroll).padding(bottom = 28.dp)) {
         if (ui.status == StepStatus.NO_PERMISSION || ui.status == StepStatus.NO_SENSOR) {
             Row(
                 Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(16.dp)).background(Track).padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 6.dp),
@@ -276,6 +273,7 @@ private fun Main(ui: StepsUi, onGoal: (Int) -> Unit, onUnit: (String) -> Unit, o
         SettingRow("GOAL", StepsArt.fmt(shownGoal)) { GoalSlider(ui.goal, onDone = { shownGoal = it; onGoal(it) }, onChange = { shownGoal = it }) }
         SettingRow("UNITS", null) { OptionSlider(listOf("KM", "MILES"), if (ui.unit == "mi") 1 else 0, { onUnit(if (it == 1) "mi" else "km") }, Modifier.fillMaxWidth()) }
         SettingRow("NUDGE", "17:00 IF BEHIND") { OptionSlider(listOf("OFF", "ON"), if (ui.nudge) 1 else 0, { onNudge(it == 1) }, Modifier.fillMaxWidth()) }
+        }
     }
 }
 
