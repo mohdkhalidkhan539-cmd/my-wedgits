@@ -8,6 +8,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -228,7 +229,7 @@ private fun Main(ui: StepsUi, onGoal: (Int) -> Unit, onUnit: (String) -> Unit, o
     val pct = (ui.steps * 100L / ui.goal).toInt()
     val days = if (month) ui.days else ui.days.takeLast(7)
     val big = StepsArt.fmt(ui.steps)
-    Column(Modifier.fillMaxSize().pointerInput(Unit) { androidx.compose.foundation.gestures.awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial); touched = true } }.verticalScroll(scroll).statusBarsPadding().navigationBarsPadding().padding(horizontal = 22.dp).padding(top = 16.dp, bottom = 28.dp)) {
+    Column(Modifier.fillMaxSize().pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial); touched = true } }.verticalScroll(scroll).statusBarsPadding().navigationBarsPadding().padding(horizontal = 22.dp).padding(top = 16.dp, bottom = 28.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("STEPS / TODAY", style = mono(10, Mut, 0.12f))
             Text(date, style = mono(10, Mut, 0.12f))
