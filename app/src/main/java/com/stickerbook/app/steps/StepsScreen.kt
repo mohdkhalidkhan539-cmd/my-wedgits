@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -259,7 +260,7 @@ private fun SettingRow(label: String, value: String?, control: @Composable () ->
 private fun Modifier.drawBehindLine(c: Color) = this.then(Modifier.drawBehindTop(c))
 
 private fun Modifier.drawBehindTop(c: Color): Modifier = this.then(
-    androidx.compose.ui.draw.drawBehind { drawLine(c, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) },
+    Modifier.drawBehind { drawLine(c, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) },
 )
 
 @Composable
