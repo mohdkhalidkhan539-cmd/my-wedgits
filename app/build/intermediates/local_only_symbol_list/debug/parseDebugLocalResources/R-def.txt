@@ -1,0 +1,14 @@
+R_DEF: Internal format may change without notice
+local
+color board
+color launcher_bg
+drawable ic_launcher_foreground
+font caveat_bold
+font caveat_medium
+mipmap ic_launcher
+string app_name
+string widget_description
+string widget_name
+style Theme.Stickerbook
+xml file_paths
+xml sticker_widget_info

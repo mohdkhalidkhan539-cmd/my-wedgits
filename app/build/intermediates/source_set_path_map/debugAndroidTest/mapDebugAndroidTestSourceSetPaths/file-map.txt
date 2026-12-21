@@ -1,0 +1,4 @@
+com.stickerbook.app.test.app-androidTest-0 /Users/1.two/Downloads/Stickerbook/app/build/generated/res/resValues/androidTest/debug
+com.stickerbook.app.test.app-mergeDebugAndroidTestResources-1 /Users/1.two/Downloads/Stickerbook/app/build/intermediates/incremental/debugAndroidTest/mergeDebugAndroidTestResources/merged.dir
+com.stickerbook.app.test.app-mergeDebugAndroidTestResources-2 /Users/1.two/Downloads/Stickerbook/app/build/intermediates/incremental/debugAndroidTest/mergeDebugAndroidTestResources/stripped.dir
+com.stickerbook.app.test.app-debugAndroidTest-3 /Users/1.two/Downloads/Stickerbook/app/build/intermediates/merged_res/debugAndroidTest/mergeDebugAndroidTestResources

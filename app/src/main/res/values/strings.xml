@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Stickerbook</string>
+    <string name="widget_name">Sticker</string>
+    <string name="widget_description">One sticker from your collection, shuffling on your schedule</string>
+</resources>

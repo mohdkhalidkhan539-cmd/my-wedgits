@@ -1,0 +1,113 @@
+package com.stickerbook.app
+
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.core.content.FileProvider
+import androidx.core.content.IntentCompat
+import androidx.lifecycle.lifecycleScope
+import com.stickerbook.app.ui.BoardScreen
+import com.stickerbook.app.ui.BoardViewModel
+import com.stickerbook.app.widget.Shuffler
+import kotlinx.coroutines.launch
+import java.io.File
+
+class MainActivity : ComponentActivity() {
+    private val vm: BoardViewModel by viewModels()
+    private var cameraUri: Uri? = null
+
+    private val pickPhotos = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris ->
+        vm.add(uris)
+    }
+    private val takePhoto = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val u = cameraUri
+        if (ok && u != null) vm.add(listOf(u))
+    }
+    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    // backup: you choose where the .zip goes (Drive, Downloads…) and which one to restore
+    private val saveBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { u -> if (u != null) vm.backup(u) }
+    private val openBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) vm.restore(u) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        preferFastestRefresh()
+        setContent {
+            // light, dark, or the phone's own setting; the status and navigation bar icons follow
+            val sysDark = androidx.compose.foundation.isSystemInDarkTheme()
+            val light = when (vm.themeMode) { "light" -> true; "dark" -> false; else -> !sysDark }
+            com.stickerbook.app.ui.Tone.light = light
+            androidx.compose.runtime.LaunchedEffect(light) {
+                val clear = android.graphics.Color.TRANSPARENT
+                val bars = if (light) androidx.activity.SystemBarStyle.light(clear, clear) else androidx.activity.SystemBarStyle.dark(clear)
+                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+            }
+            BoardScreen(
+                vm,
+                onGallery = { pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                onCamera = { openCamera() },
+                onUnlockChosen = {
+                    if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                },
+                onBackup = {
+                    val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+                    runCatching { saveBackup.launch("Stickerbook backup $day.zip") }.onFailure { vm.showToast("No app can save files here", null) }
+                },
+                onRestore = {
+                    runCatching { openBackup.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }.onFailure { vm.showToast("No app can open files here", null) }
+                },
+            )
+        }
+        handleShare(intent)
+        lifecycleScope.launch { if (Shuffler.hasWidgets(applicationContext)) Shuffler.schedule(applicationContext) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleShare(intent)
+    }
+
+    /** Photos and links shared to Stickerbook from another app. */
+    private fun handleShare(i: Intent?) {
+        if (i == null) return
+        when (i.action) {
+            Intent.ACTION_SEND -> if (i.type?.startsWith("text/") == true) {
+                // a link shared from Chrome, YouTube, Instagram…
+                vm.addLink(i.getStringExtra(Intent.EXTRA_TEXT) ?: i.getStringExtra(Intent.EXTRA_SUBJECT))
+            } else IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java)?.let { vm.add(listOf(it)) }
+            Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(i, Intent.EXTRA_STREAM, Uri::class.java)?.let { vm.add(it) }
+        }
+        i.action = null
+    }
+
+    /** Ask for the screen's fastest refresh rate (90/120 Hz) at its current resolution, so panning and springs stay fluid. */
+    private fun preferFastestRefresh() {
+        runCatching {
+            @Suppress("DEPRECATION")
+            val d = (if (Build.VERSION.SDK_INT >= 30) display else windowManager.defaultDisplay) ?: return
+            val cur = d.mode
+            val best = d.supportedModes
+                .filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
+                .maxByOrNull { it.refreshRate } ?: return
+            if (best.modeId != cur.modeId || best.refreshRate > cur.refreshRate) {
+                window.attributes = window.attributes.apply { preferredDisplayModeId = best.modeId }
+            }
+        }
+    }
+
+    private fun openCamera() {
+        val dir = File(cacheDir, "camera").apply { mkdirs() }
+        val f = File(dir, "photo_${System.currentTimeMillis()}.jpg")
+        val u = FileProvider.getUriForFile(this, "$packageName.files", f)
+        cameraUri = u
+        runCatching { takePhoto.launch(u) }.onFailure { vm.showToast("No camera app found", null) }
+    }
+}

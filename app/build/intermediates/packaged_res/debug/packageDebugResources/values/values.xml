@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="board">#1F1F21</color>
+    <color name="launcher_bg">#1F1F21</color>
+    <string name="app_name">Stickerbook</string>
+    <string name="widget_description">One sticker from your collection, shuffling on your schedule</string>
+    <string name="widget_name">Sticker</string>
+    <style name="Theme.Stickerbook" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/board</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>
