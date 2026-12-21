@@ -13,6 +13,16 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +61,12 @@ class StepsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // the home screen stays visible behind the card, softly blurred (Android 12 and up)
+        window.setDimAmount(0.32f)
+        if (Build.VERSION.SDK_INT >= 31) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            window.attributes = window.attributes.also { it.blurBehindRadius = 40 }
+        }
         load()
         setContent {
             val sysDark = isSystemInDarkTheme()
@@ -62,6 +78,7 @@ class StepsActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }
             ui?.let { u ->
+                PopupCard(onClose = { finish() }) {
                 StepsScreen(
                     u,
                     onTick = ::refresh,
@@ -71,6 +88,7 @@ class StepsActivity : ComponentActivity() {
                     onNudge = ::setNudge,
                     onAllow = ::allow,
                 )
+                }
             }
         }
     }
@@ -105,5 +123,27 @@ class StepsActivity : ComponentActivity() {
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) askNotes.launch(Manifest.permission.POST_NOTIFICATIONS)
         load()
+    }
+}
+
+/** The Steps app as a floating card: tap outside it (or press back) to close; it eases in. */
+@androidx.compose.runtime.Composable
+private fun PopupCard(onClose: () -> Unit, content: @androidx.compose.runtime.Composable () -> Unit) {
+    val appear = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { appear.animateTo(1f, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    androidx.compose.foundation.layout.Box(
+        androidx.compose.ui.Modifier.fillMaxSize()
+            .clickable(androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { onClose() }
+            .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.systemBars)
+            .padding(horizontal = 14.dp, vertical = 28.dp),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) {
+        androidx.compose.foundation.layout.Box(
+            androidx.compose.ui.Modifier.fillMaxWidth().fillMaxHeight(0.92f)
+                .graphicsLayer { val k = 0.94f + 0.06f * appear.value; scaleX = k; scaleY = k; alpha = appear.value }
+                .shadow(24.dp, androidx.compose.foundation.shape.RoundedCornerShape(32.dp))
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(32.dp))
+                .clickable(androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { },
+        ) { content() }
     }
 }
