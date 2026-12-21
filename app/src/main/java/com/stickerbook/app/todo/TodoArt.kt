@@ -68,8 +68,8 @@ object TodoArt {
         val card = RectF(4f, 2f, w - 4f, h - 6f)
         val headerH = if (h >= 150f) 58f else 44f
         val glassTop = card.top + headerH
-        val titleCy = glassTop + 22f
-        val rowsTop = glassTop + 40f
+        val titleCy = glassTop + 28f
+        val rowsTop = glassTop + 48f
         val big = h >= 200f && w >= 150f
         val bw = min(138f, card.width() - 28f)
         val button = if (big) RectF(card.right - 14f - bw, card.bottom - 12f - 34f, card.right - 14f, card.bottom - 12f) else null
@@ -271,7 +271,15 @@ object TodoArt {
         // header art (runs a little under the glass, so the glass's rounded top shows it through the frost)
         val cal = Calendar.getInstance()
         val hr = hour ?: (cal.get(Calendar.HOUR_OF_DAY) + cal.get(Calendar.MINUTE) / 60f)
-        drawArt(cv, RectF(card.left, card.top, card.right, g.glassTop + 24f), hr, dark, cal.get(Calendar.YEAR) * 400 + cal.get(Calendar.DAY_OF_YEAR))
+        val artRect = RectF(card.left, card.top, card.right, g.glassTop + 20f)
+        val layer = cv.saveLayer(artRect, null)
+        drawArt(cv, artRect, hr, dark, cal.get(Calendar.YEAR) * 400 + cal.get(Calendar.DAY_OF_YEAR))
+        // fade the art away just under the glass's top edge, so no line cuts through the title
+        cv.drawRect(artRect, Paint().apply {
+            xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
+            shader = LinearGradient(0f, g.glassTop - 8f, 0f, g.glassTop + 20f, 0xFF000000.toInt(), 0x00000000, Shader.TileMode.CLAMP)
+        })
+        cv.restoreToCount(layer)
 
         // frosted glass body: see-through frost (thicker at the bottom), a sheen from the top left
         val body = RectF(card.left, g.glassTop, card.right, card.bottom + 40f)
@@ -369,13 +377,18 @@ object TodoArt {
         val pTag = tp(9.5f, if (dark) 0xFF1C1B1A.toInt() else 0xFFFFFFFF.toInt(), semi)
         val tagW = 6f + 7f + 4f + pTag.measureText("Routine") + 7f
         if (shown.isEmpty() && g.maxRows > 0) {
-            val msg = when {
-                tasks.isNotEmpty() -> ""
-                list == Lists.UPCOMING -> "Nothing coming up"
-                list == Lists.ANYTIME -> "Nothing here yet"
-                else -> "Nothing planned for today"
-            } + if (tasks.isEmpty() && g.button == null) ". Tap to add." else ""
-            text(fit(msg, pDone, rightEdge - x0), x0, g.rowsTop + g.rowH / 2f, pDone)
+            val (head, hint) = when (list) {
+                Lists.UPCOMING -> "Nothing on the horizon" to "Plan something for later."
+                Lists.ANYTIME -> "A blank page" to "Things for some day."
+                else -> "A clear day" to "Add what you want to do today."
+            }
+            val avail = rightEdge - x0
+            if (g.maxRows >= 2) {
+                text(fit(head, tp(22f, ink, TodoFonts.hand(ctx)), avail), x0, g.rowsTop + 14f, tp(22f, ink, TodoFonts.hand(ctx)))
+                text(fit(if (g.button == null) "Tap to add one." else hint, tp(11.5f, sub, reg), avail), x0, g.rowsTop + 35f, tp(11.5f, sub, reg))
+            } else {
+                text(fit(head, tp(19f, ink, TodoFonts.hand(ctx)), avail), x0, g.rowsTop + g.rowH / 2f, tp(19f, ink, TodoFonts.hand(ctx)))
+            }
         }
         shown.forEachIndexed { i, ln ->
             val cy = g.rowsTop + i * g.rowH + g.rowH / 2f

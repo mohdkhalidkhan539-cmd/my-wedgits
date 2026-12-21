@@ -1,8 +1,18 @@
 package com.stickerbook.app.todo
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -55,6 +65,8 @@ import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -129,9 +141,10 @@ fun TasksScreen(
     var undo by remember { mutableStateOf<Pair<List<Task>, String>?>(null) }
     LaunchedEffect(undo) { if (undo != null) { delay(4500); undo = null } }
 
-    val items = TodoStore.shown(all, tab)
-    val pending = items.filter { !it.done }
-    val done = items.filter { it.done }
+    val count = TodoStore.shown(all, tab).count { !it.done }
+    val entered = remember { MutableTransitionState(false).apply { targetState = true } }
+    var lastEdit by remember { mutableStateOf<Task?>(null) }
+    if (editing != null) lastEdit = editing
 
     fun replace(t: Task) = onCommit(all.map { if (it.id == t.id) t else it })
     fun remove(ids: Set<String>, what: String) {
@@ -140,58 +153,87 @@ fun TasksScreen(
         Sfx.peel(); buzz(Buzz.Lift)
     }
 
-    Box(Modifier.fillMaxSize()) {
-        Backdrop()
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            Header(pending.size)
-            Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                ListTabs(tab) { buzz(Buzz.Tick); onTab(it) }
+    @Composable
+    fun ListBody(t: String) {
+        val items = TodoStore.shown(all, t)
+        val pending = items.filter { !it.done }
+        val done = items.filter { it.done }
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 190.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (items.isEmpty()) item(key = "empty") { Empty(t) }
+            items(pending, key = { it.id }) { task ->
+                TaskRow(
+                    task, t, Modifier.animateItem(),
+                    onToggle = { replace(task.copy(done = !task.done)) },
+                    onPriority = { replace(task.copy(priority = !task.priority)) },
+                    onOpen = { editing = task },
+                )
             }
-            LazyColumn(
-                Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 190.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (items.isEmpty()) item(key = "empty") { Empty(tab) }
-                items(pending, key = { it.id }) { t ->
-                    TaskRow(
-                        t, tab, Modifier.animateItem(),
-                        onToggle = { replace(t.copy(done = !t.done)) },
-                        onPriority = { replace(t.copy(priority = !t.priority)) },
-                        onOpen = { editing = t },
-                    )
-                }
-                if (done.isNotEmpty()) {
-                    item(key = "done-header") {
-                        Row(Modifier.fillMaxWidth().animateItem().padding(start = 10.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Done · ${done.size}", style = body(13, Soft, FontWeight.SemiBold), modifier = Modifier.weight(1f))
-                            Text(
-                                "Clear", style = body(13, Soft, FontWeight.SemiBold),
-                                modifier = Modifier.clip(RoundedCornerShape(12.dp))
-                                    .clickable { remove(done.map { it.id }.toSet(), if (done.size == 1) "1 task cleared" else "${done.size} tasks cleared") }
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                            )
-                        }
-                    }
-                    items(done, key = { it.id }) { t ->
-                        TaskRow(
-                            t, tab, Modifier.animateItem(),
-                            onToggle = { replace(t.copy(done = !t.done)) },
-                            onPriority = { replace(t.copy(priority = !t.priority)) },
-                            onOpen = { editing = t },
+            if (done.isNotEmpty()) {
+                item(key = "done-header") {
+                    Row(Modifier.fillMaxWidth().animateItem().padding(start = 10.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Done · ${done.size}", style = body(13, Soft, FontWeight.SemiBold), modifier = Modifier.weight(1f))
+                        Text(
+                            "Clear", style = body(13, Soft, FontWeight.SemiBold),
+                            modifier = Modifier.clip(RoundedCornerShape(12.dp))
+                                .clickable { remove(done.map { it.id }.toSet(), if (done.size == 1) "1 task cleared" else "${done.size} tasks cleared") }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
                         )
                     }
                 }
+                items(done, key = { it.id }) { task ->
+                    TaskRow(
+                        task, t, Modifier.animateItem(),
+                        onToggle = { replace(task.copy(done = !task.done)) },
+                        onPriority = { replace(task.copy(priority = !task.priority)) },
+                        onOpen = { editing = task },
+                    )
+                }
             }
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Backdrop()
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            // the top of the screen eases in from above when the app opens
+            AnimatedVisibility(
+                entered,
+                enter = fadeIn(tween(420)) + slideInVertically(tween(520, easing = FastOutSlowInEasing)) { -it / 5 },
+            ) {
+                Column {
+                    Header(count)
+                    Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                        ListTabs(tab) { buzz(Buzz.Tick); onTab(it) }
+                    }
+                }
+            }
+            // the lists slide past each other as you switch, in the direction of the switch
+            AnimatedContent(
+                tab, Modifier.weight(1f).fillMaxWidth(), label = "list",
+                transitionSpec = {
+                    val dir = if (Lists.all.indexOf(targetState) > Lists.all.indexOf(initialState)) 1 else -1
+                    (slideInHorizontally(tween(340, easing = FastOutSlowInEasing)) { w -> w / 5 * dir } + fadeIn(tween(280)))
+                        .togetherWith(slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { w -> -w / 5 * dir } + fadeOut(tween(160)))
+                },
+            ) { t -> ListBody(t) }
         }
 
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding().navigationBarsPadding().padding(12.dp)) {
-            Composer(tab, pickDate) { title, priority, routine, due ->
-                var list = tab
-                var d = if (tab == Lists.UPCOMING) due else null
-                if (list == Lists.UPCOMING && d != null && d <= TodoStore.today()) { list = Lists.TODAY; d = null }
-                onCommit(all + Task(TodoStore.newId(), title, routine = routine && list == Lists.TODAY, list = list, priority = priority, due = d))
-                Sfx.slap(); buzz(Buzz.Confirm)
+            AnimatedVisibility(
+                entered,
+                enter = fadeIn(tween(420, delayMillis = 160)) + slideInVertically(tween(520, delayMillis = 160, easing = FastOutSlowInEasing)) { it },
+            ) {
+                Composer(tab, pickDate) { title, priority, routine, due ->
+                    var list = tab
+                    var d = if (tab == Lists.UPCOMING) due else null
+                    if (list == Lists.UPCOMING && d != null && d <= TodoStore.today()) { list = Lists.TODAY; d = null }
+                    onCommit(all + Task(TodoStore.newId(), title, routine = routine && list == Lists.TODAY, list = list, priority = priority, due = d))
+                    Sfx.slap(); buzz(Buzz.Confirm)
+                }
             }
         }
 
@@ -213,13 +255,15 @@ fun TasksScreen(
             }
         }
 
-        editing?.let { t ->
-            EditSheet(
-                t, pickDate,
-                onSave = { replace(it); editing = null; buzz(Buzz.Confirm) },
-                onDelete = { editing = null; remove(setOf(t.id), "Task deleted") },
-                onClose = { editing = null },
-            )
+        AnimatedVisibility(editing != null, enter = fadeIn(tween(220)), exit = fadeOut(tween(200))) {
+            lastEdit?.let { t ->
+                EditSheet(
+                    t, pickDate,
+                    onSave = { replace(it); editing = null; buzz(Buzz.Confirm) },
+                    onDelete = { editing = null; remove(setOf(t.id), "Task deleted") },
+                    onClose = { editing = null },
+                )
+            }
         }
     }
 }
@@ -253,7 +297,14 @@ private fun Header(left: Int) {
             Modifier.size(58.dp).glass(CircleShape, lift = 6.dp, thick = 0.55f),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
-            Text("$left", style = body(19, Ink, FontWeight.SemiBold))
+            AnimatedContent(
+                left, label = "count",
+                transitionSpec = {
+                    val up = targetState > initialState
+                    (slideInVertically(tween(260, easing = FastOutSlowInEasing)) { if (up) it / 2 else -it / 2 } + fadeIn(tween(220)))
+                        .togetherWith(slideOutVertically(tween(200)) { if (up) -it / 2 else it / 2 } + fadeOut(tween(140)))
+                },
+            ) { n -> Text("$n", style = body(19, Ink, FontWeight.SemiBold)) }
             Text("to do", style = body(10, Soft, FontWeight.Medium))
         }
     }
@@ -310,15 +361,16 @@ private fun Empty(tab: String) {
     }
 }
 
-/** A small flag: coral when the task is a priority. */
+/** A small flag: it swings up and turns coral when the task becomes a priority. */
 @Composable
 private fun Flag(on: Boolean, size: Dp = 16.dp) {
-    val c = if (on) Coral else Soft.copy(alpha = 0.55f)
-    Canvas(Modifier.size(size)) {
+    val k by animateFloatAsState(if (on) 1f else 0f, Motion.pop(), label = "flag")
+    val c = lerp(Soft.copy(alpha = 0.55f), Coral, k.coerceIn(0f, 1f))
+    Canvas(Modifier.size(size).graphicsLayer { rotationZ = -16f * (1f - k) }) {
         val w = this.size.width; val h = this.size.height
         drawLine(c, Offset(w * 0.24f, h * 0.1f), Offset(w * 0.24f, h * 0.94f), strokeWidth = w * 0.11f, cap = StrokeCap.Round)
         val flag = Path().apply { moveTo(w * 0.28f, h * 0.12f); lineTo(w * 0.86f, h * 0.32f); lineTo(w * 0.28f, h * 0.56f); close() }
-        if (on) drawPath(flag, c) else drawPath(flag, c, style = Stroke(w * 0.09f))
+        if (k > 0.5f) drawPath(flag, c) else drawPath(flag, c, style = Stroke(w * 0.09f))
     }
 }
 
@@ -346,6 +398,7 @@ private fun CheckCircle(done: Boolean, priority: Boolean, onClick: () -> Unit) {
 private fun TaskRow(t: Task, tab: String, modifier: Modifier, onToggle: () -> Unit, onPriority: () -> Unit, onOpen: () -> Unit) {
     val buzz = rememberBuzz()
     val src = remember { MutableInteractionSource() }
+    val textColor by animateColorAsState(if (t.done) Soft else Ink, tween(260), label = "rowText")
     Row(
         modifier.fillMaxWidth().then(rememberPressScale(src, 0.98f))
             .glass(RoundedCornerShape(20.dp), lift = 3.dp, thick = if (t.done) 0.45f else 0.8f)
@@ -357,7 +410,7 @@ private fun TaskRow(t: Task, tab: String, modifier: Modifier, onToggle: () -> Un
         Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
             Text(
                 t.title, maxLines = 3, overflow = TextOverflow.Ellipsis,
-                style = body(16, if (t.done) Soft else Ink).copy(textDecoration = if (t.done) TextDecoration.LineThrough else null),
+                style = body(16, textColor).copy(textDecoration = if (t.done) TextDecoration.LineThrough else null),
             )
             val due = if (tab == Lists.UPCOMING) TodoStore.dueLabel(t.due) else null
             if (t.routine || due != null) {
@@ -447,20 +500,22 @@ private fun Composer(tab: String, pickDate: (String?, (String) -> Unit) -> Unit,
                 }
             }
         }
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 4.dp, top = 4.dp, bottom = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Chip("Priority", priority, leading = { Flag(priority, 14.dp) }) { priority = !priority }
-            if (tab == Lists.TODAY) Chip("✦ Routine", routine) { routine = !routine }
-            if (tab == Lists.UPCOMING) DueChips(due, pickDate) { due = it }
+        Crossfade(tab, animationSpec = tween(240), label = "chips") { tb ->
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 4.dp, top = 4.dp, bottom = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Chip("Priority", priority, leading = { Flag(priority, 14.dp) }) { priority = !priority }
+                if (tb == Lists.TODAY) Chip("✦ Routine", routine) { routine = !routine }
+                if (tb == Lists.UPCOMING) DueChips(due, pickDate) { due = it }
+            }
         }
     }
 }
 
 /** Tap a task: a glass sheet to rename it, move it to another list, set priority, routine or date, or delete it. */
 @Composable
-private fun EditSheet(t: Task, pickDate: (String?, (String) -> Unit) -> Unit, onSave: (Task) -> Unit, onDelete: () -> Unit, onClose: () -> Unit) {
+private fun AnimatedVisibilityScope.EditSheet(t: Task, pickDate: (String?, (String) -> Unit) -> Unit, onSave: (Task) -> Unit, onDelete: () -> Unit, onClose: () -> Unit) {
     var title by remember(t.id) { mutableStateOf(t.title) }
     var list by remember(t.id) { mutableStateOf(t.list) }
     var priority by remember(t.id) { mutableStateOf(t.priority) }
@@ -479,6 +534,10 @@ private fun EditSheet(t: Task, pickDate: (String?, (String) -> Unit) -> Unit, on
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)).clickable(remember { MutableInteractionSource() }, null) { onClose() })
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding().navigationBarsPadding().padding(12.dp)
+                .animateEnterExit(
+                    enter = slideInVertically(tween(380, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(240)),
+                    exit = slideOutVertically(tween(260, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(180)),
+                )
                 .glass(RoundedCornerShape(30.dp), lift = 18.dp, thick = 1f)
                 .clickable(remember { MutableInteractionSource() }, null) {}
                 .padding(18.dp),
