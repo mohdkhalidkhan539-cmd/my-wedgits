@@ -111,7 +111,7 @@ object TodoArt {
     /** Silky light: a wash of colour, big soft blooms, a few blurred streaks of light, and a fine grain. */
     private fun drawArt(c: Canvas, r: RectF, hour: Float, dark: Boolean, seed: Int) {
         val pal = palette(hour)
-        val cols = if (dark) pal.map { ColorUtils.blendARGB(it, 0xFF0C0B12.toInt(), 0.34f) } else pal.toList()
+        val cols = if (dark) pal.map { ColorUtils.blendARGB(it, 0xFF0C0B12.toInt(), 0.26f) } else pal.toList()
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.shader = LinearGradient(r.left, r.top, r.right, r.bottom, cols[0], cols[1], Shader.TileMode.CLAMP)
         c.drawRect(r, p)
@@ -123,7 +123,7 @@ object TodoArt {
             val cy = r.top + r.height() * (0.15f + 0.7f * rnd.nextFloat())
             val rad = r.height() * (0.9f + 0.7f * rnd.nextFloat())
             val col = cols[2 + i % 2]
-            val g = RadialGradient(cx, cy, rad, ColorUtils.setAlphaComponent(col, 215), ColorUtils.setAlphaComponent(col, 0), Shader.TileMode.CLAMP)
+            val g = RadialGradient(cx, cy, rad, ColorUtils.setAlphaComponent(col, 175), ColorUtils.setAlphaComponent(col, 0), Shader.TileMode.CLAMP)
             g.setLocalMatrix(Matrix().apply { setScale(1.9f, 1f, cx, cy); postRotate(-18f + 36f * rnd.nextFloat(), cx, cy) })
             p.shader = g
             c.drawRect(r, p)
@@ -135,8 +135,8 @@ object TodoArt {
             val cx = r.left + r.width() * (0.12f + 0.76f * rnd.nextFloat())
             val cy = r.top + r.height() * (0.3f + 0.4f * rnd.nextFloat())
             val len = r.height() * (2.2f + 1.6f * rnd.nextFloat())
-            val thick = r.height() * (0.08f + 0.12f * rnd.nextFloat())
-            p.color = ColorUtils.setAlphaComponent(if (i % 2 == 0) cols[4] else cols[3], if (dark) 70 else 120)
+            val thick = r.height() * (0.06f + 0.08f * rnd.nextFloat())
+            p.color = ColorUtils.setAlphaComponent(if (i % 2 == 0) cols[4] else cols[3], if (dark) 46 else 72)
             p.maskFilter = BlurMaskFilter(thick * 0.9f + 2f, BlurMaskFilter.Blur.NORMAL)
             c.save()
             c.rotate(-32f + 14f * rnd.nextFloat(), cx, cy)
@@ -148,7 +148,7 @@ object TodoArt {
         val grain = (r.width() * r.height() / 9f).toInt()
         val pts = FloatArray(grain * 2)
         for (i in 0 until grain) { pts[i * 2] = r.left + r.width() * rnd.nextFloat(); pts[i * 2 + 1] = r.top + r.height() * rnd.nextFloat() }
-        p.color = if (dark) 0x14FFFFFF else 0x16FFFFFF
+        p.color = if (dark) 0x12FFFFFF else 0x10FFFFFF
         p.strokeWidth = 0.6f
         c.drawPoints(pts, p)
         p.color = 0x0E000000
