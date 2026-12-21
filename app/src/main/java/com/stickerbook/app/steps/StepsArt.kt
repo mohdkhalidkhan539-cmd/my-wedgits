@@ -133,7 +133,7 @@ object StepsArt {
                 text("STEPS · TODAY", x, top + 5f, mono(9f, p.mut, 0.12f))
                 text(numText, x, top + 10f + 8f + numP.textSize / 2f, numP)
                 val goalLine = if (ok) "GOAL ${fmt(goal)} · $pct%" else capText
-                text(TodoArt.fit(goalLine, mono(9f, p.mut, 0.1f), avail), x, top + 10f + 8f + numP.textSize + 8f + 5f, mono(9f, p.mut, 0.1f))
+                text(TodoArt.fit(goalLine, mono(9f, p.mut, 0.1f), card.right - PAD - x), x, top + 10f + 8f + numP.textSize + 8f + 5f, mono(9f, p.mut, 0.1f))
                 if (bars) drawBars(cv, ctx, RectF(x, card.bottom - PAD - 52f, card.right - PAD, card.bottom - PAD), week, goal, p)
             }
             else -> {
