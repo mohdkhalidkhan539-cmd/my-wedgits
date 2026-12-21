@@ -8,6 +8,11 @@ on:
         description: "What changed (optional, shown on the release)"
         required: false
         default: ""
+      preview:
+        description: "Only draw previews of the Tasks widget and app (no release)"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -47,7 +52,19 @@ jobs:
           ./gradlew assembleDebug -Psmall --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk "Stickerbook-${{ github.run_number }}.apk"
 
+      - name: Draw previews
+        if: ${{ inputs.preview }}
+        run: ./gradlew testDebugUnitTest --tests '*PreviewTest*' --no-daemon
+
+      - name: Upload previews
+        if: ${{ inputs.preview }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: previews
+          path: app/build/previews
+
       - name: Publish release
+        if: ${{ !inputs.preview }}
         env:
           GH_TOKEN: ${{ github.token }}
           NOTES: ${{ inputs.notes }}

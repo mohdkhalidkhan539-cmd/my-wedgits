@@ -213,7 +213,8 @@ object TodoArt {
 
     // ---- the card -------------------------------------------------------------------------------------------
 
-    fun render(ctx: Context, w: Float, h: Float, list: String, tasks: List<Task>, dark: Boolean): Bitmap {
+    /** [hour] overrides the time of day (for previews). */
+    fun render(ctx: Context, w: Float, h: Float, list: String, tasks: List<Task>, dark: Boolean, hour: Float? = null): Bitmap {
         val g = geo(w, h)
         val shown = lines(tasks, g.maxRows)
 
@@ -255,8 +256,8 @@ object TodoArt {
 
         // header art (runs a little under the glass, so the glass's rounded top shows it through the frost)
         val cal = Calendar.getInstance()
-        val hour = cal.get(Calendar.HOUR_OF_DAY) + cal.get(Calendar.MINUTE) / 60f
-        drawArt(cv, RectF(card.left, card.top, card.right, g.glassTop + 24f), hour, dark, cal.get(Calendar.YEAR) * 400 + cal.get(Calendar.DAY_OF_YEAR))
+        val hr = hour ?: (cal.get(Calendar.HOUR_OF_DAY) + cal.get(Calendar.MINUTE) / 60f)
+        drawArt(cv, RectF(card.left, card.top, card.right, g.glassTop + 24f), hr, dark, cal.get(Calendar.YEAR) * 400 + cal.get(Calendar.DAY_OF_YEAR))
 
         // frosted glass body: see-through frost (thicker at the bottom), a sheen from the top left
         val body = RectF(card.left, g.glassTop, card.right, card.bottom + 40f)

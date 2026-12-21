@@ -51,6 +51,10 @@ android {
     buildFeatures {
         compose = true
     }
+    // previews of the widget and the Tasks app are drawn by a Robolectric test (see PreviewTest)
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 
     // Opt-in small build (./gradlew assembleDebug -Psmall): arm64 phones only, with code and
     // native libraries compressed inside the APK. Normal builds are unchanged.
@@ -89,4 +93,7 @@ dependencies {
     implementation("com.google.mlkit:image-labeling:17.0.9")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
 }
