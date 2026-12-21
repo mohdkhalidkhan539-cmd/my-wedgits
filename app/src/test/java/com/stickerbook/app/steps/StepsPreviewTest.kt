@@ -33,7 +33,8 @@ class StepsPreviewTest {
         File(out, "$name.jpg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 82, it) }
     }
 
-    private val week = listOf(6200, 9100, 4300, 11800, 8050, 7400, 5321)
+    private val vals = listOf(6200, 9100, 4300, 11800, 8050, 7400, 5321)
+    private val week get() = vals.mapIndexed { i, v -> StepStore.keyDaysAgo(6 - i) to v }
 
     @Test
     fun widget() {
@@ -68,7 +69,7 @@ class StepsPreviewTest {
             sp.edit().clear().commit()
             if (!setup) {
                 val j = org.json.JSONObject()
-                week.forEachIndexed { i, v -> j.put(StepStore.keyDaysAgo(6 - i), v) }
+                week.forEach { (k, v) -> j.put(k, v) }
                 sp.edit().putInt("goal", 8000).putString("days", j.toString()).commit()
             }
             val ctrl = Robolectric.buildActivity(StepsActivity::class.java, Intent(ctx, StepsActivity::class.java)).setup()
