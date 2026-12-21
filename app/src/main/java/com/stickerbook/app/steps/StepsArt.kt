@@ -49,7 +49,7 @@ object StepsArt {
         val card = RectF(4f, 2f, w - 4f, h - 6f)
         val cw = card.width(); val ch = card.height()
         val compact = isCompact(h)
-        val wide = !compact && cw >= 240f && ch >= 104f
+        val wide = !compact && cw >= 215f && ch >= 90f
         val r = if (compact) 18f else 26f
         val hr = hour ?: TodoArt.hourNow()
         val ok = status == StepStatus.OK && goal > 0
@@ -156,7 +156,7 @@ object StepsArt {
             val hgt = (v / maxV * area).coerceAtLeast(2.5f)
             fill.color = when { i == n - 1 -> p.red; v >= goal -> p.ink; else -> p.ring }
             cv.drawRoundRect(RectF(x, box.top + area - hgt, x + bw, box.top + area), 2.5f, 2.5f, fill)
-            val ch = runCatching { SimpleDateFormat("EEEEE", Locale.getDefault()).format(df.parse(day) ?: Date()).uppercase() }.getOrDefault("")
+            val ch = runCatching { SimpleDateFormat("EEEEE", Locale.getDefault()).format(df.parse(day) ?: Date()).uppercase().take(1) }.getOrDefault("")
             letterP.color = if (i == n - 1) p.ink else p.mut
             letterP.textAlign = Paint.Align.CENTER
             cv.drawText(ch, x + bw / 2f, box.bottom - 1f, letterP)

@@ -307,7 +307,7 @@ private fun ChartLabels(days: List<Pair<String, Int>>, month: Boolean) {
     } else {
         val f = SimpleDateFormat("EEEEE", Locale.getDefault())
         Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-            days.forEachIndexed { i, d -> Text(f.format(parse(d.first)).uppercase(), style = mono(9, if (i == days.size - 1) Ink else Mut, 0.08f), textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) }
+            days.forEachIndexed { i, d -> Text(f.format(parse(d.first)).uppercase().take(1), style = mono(9, if (i == days.size - 1) Ink else Mut, 0.08f), textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) }
         }
     }
 }
