@@ -453,7 +453,7 @@ private fun PhotoFlip(vm: BoardViewModel, s: Sticker, img: ImageBitmap?, flip: A
                     img, "Sticker",
                     Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
                         drawContent()
-                        if (!isHero) return@drawWithContent
+                        if (!isHero || Tone.dial) return@drawWithContent
                         // the hero's rainbow sheen sweeping across, inside the sticker's own shape
                         val q = (holo.value / 0.7f).coerceAtMost(1f)
                         val c = size.width * (1.6f - 2.2f * q)
@@ -477,7 +477,7 @@ private fun PhotoFlip(vm: BoardViewModel, s: Sticker, img: ImageBitmap?, flip: A
             val src = remember { MutableInteractionSource() }
             Box(
                 Modifier.align(Alignment.TopStart).padding(10.dp).then(rememberPressScale(src, 0.86f)).size(36.dp).clip(CircleShape)
-                    .background(if (fav) Brush.linearGradient(listOf(Color(0xFFFF5FA2), Color(0xFFFFB340), Color(0xFF3AD6A8), Color(0xFF5AA8FF), Color(0xFFA66BFF))) else SolidColor(Color(0x172D2A25)))
+                    .background(if (fav && Tone.dial) SolidColor(Color(0xFFE8442A)) else if (fav) Brush.linearGradient(listOf(Color(0xFFFF5FA2), Color(0xFFFFB340), Color(0xFF3AD6A8), Color(0xFF5AA8FF), Color(0xFFA66BFF))) else SolidColor(Color(0x172D2A25)))
                     .clickable(interactionSource = src, indication = null, onClickLabel = if (fav) "Remove from favourites" else "Add to favourites") { vm.toggleHero(s.id) },
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Star, null, Modifier.size(18.dp), tint = if (fav) Color.White else PaperInk) }

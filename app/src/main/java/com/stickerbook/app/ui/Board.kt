@@ -153,6 +153,7 @@ import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.stickerbook.app.data.Library
 import com.stickerbook.app.data.Sticker
@@ -170,8 +171,8 @@ private val Ink: Color get() = Color(0xFFF2F2F2).ui
 private val Soft: Color get() = Color(0xFF8E8E93).ui
 private val Accent = Color(0xFFFF5A36)
 /** Full pages (Settings, the tour): solid, never see-through */
-private val PageBg: Color get() = if (Tone.light) Color(0xFFF3F1EC) else Color(0xFF0F0F11)
-private val CardBg: Color get() = if (Tone.light) Color.White else Color(0xFF1C1C20)
+private val PageBg: Color get() = if (Tone.dial) Color(dialPal.bg) else if (Tone.light) Color(0xFFF3F1EC) else Color(0xFF0F0F11)
+private val CardBg: Color get() = if (Tone.dial) Color(dialPal.paper) else if (Tone.light) Color.White else Color(0xFF1C1C20)
 private val Hairline: Color get() = if (Tone.light) Color.Black.copy(alpha = 0.07f) else Color.White.copy(alpha = 0.06f)
 private val Danger = Color(0xFFFF7A5C)
 private val Fab = 62.dp
@@ -833,7 +834,7 @@ private fun StickerOnBoard(vm: BoardViewModel, s: Sticker, pos: Offset, img: Ima
                     val L = 0.4f * max(size.width, size.height)
                     val dx = 0.91f * L; val dy = 0.41f * L
                     val mid = Offset(c, size.height / 2)
-                    val brush = if (isHero) Brush.linearGradient(
+                    val brush = if (isHero && !Tone.dial) Brush.linearGradient(
                         0f to Color.Transparent, 0.2f to Color(0x4DFF3C96), 0.35f to Color(0x52FFC828), 0.5f to Color(0x8CFFFFFF),
                         0.62f to Color(0x5228E6AA), 0.75f to Color(0x523CA0FF), 0.88f to Color(0x4DAA5AFF), 1f to Color.Transparent,
                         start = mid - Offset(dx, dy), end = mid + Offset(dx, dy),
@@ -894,6 +895,20 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDaylight(hour:
     val glow = Color(m(g0[0], g1[0]) / 255f, m(g0[1], g1[1]) / 255f, m(g0[2], g1[2]) / 255f, m(g0[3], g1[3]))
     val sx = (0.15f + (hour - 6f) / 12f * 0.7f).coerceIn(0.08f, 0.92f) // the light moves across the day
     // light mode: a pale, warm sheet that the day's glow still tints
+    if (Tone.dial) {
+        // Dial: a flat warm grey, with the day as a thin strip along the top and a tick for now
+        drawRect(Color(dialPal.bg))
+        val h = 4.dp.toPx()
+        drawRect(
+            Brush.horizontalGradient(
+                0f to Color(0xFF2B3A67), 0.24f to Color(0xFFF2A07A), 0.38f to Color(0xFFFFD68A), 0.55f to Color(0xFF9FC7EF),
+                0.72f to Color(0xFFFF8F5A), 0.88f to Color(0xFF6A4A9C), 1f to Color(0xFF2B3A67),
+            ),
+            size = androidx.compose.ui.geometry.Size(size.width, h),
+        )
+        drawRect(Color(dialPal.ink), Offset(size.width * (hour / 24f).coerceIn(0f, 1f) - 1.dp.toPx(), 0f), androidx.compose.ui.geometry.Size(2.dp.toPx(), h * 2.5f))
+        return
+    }
     val light = Tone.light
     drawRect(if (light) Color(0xFFEDEAE4) else base)
     drawRect(Brush.radialGradient(listOf(if (light) glow.copy(alpha = (glow.alpha * 1.4f).coerceAtMost(1f)) else glow, Color.Transparent), Offset(size.width * sx, -size.height * 0.12f), size.maxDimension * 0.95f))
@@ -1169,12 +1184,12 @@ private fun CountBubble(modifier: Modifier, n: Int, name: String, enabled: Boole
         androidx.compose.animation.AnimatedContent(
             n, label = "count",
             transitionSpec = { (slideInVertically(Motion.settle()) { if (targetState > initialState) it else -it } + fadeIn()) togetherWith (slideOutVertically { if (targetState > initialState) -it else it } + fadeOut()) },
-        ) { c -> Text(c.toString(), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold) }
+        ) { c -> Text(c.toString(), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, fontFamily = if (Tone.dial) DialMono else null) }
         // the name slides across as the collection changes
         if (name.isNotEmpty()) androidx.compose.animation.AnimatedContent(
             name, label = "name",
             transitionSpec = { (slideInHorizontally(Motion.settle()) { it / 2 } + fadeIn()) togetherWith (slideOutHorizontally { -it / 2 } + fadeOut()) },
-        ) { nm -> Text(nm, color = Color(0xFFB9B9BF).ui, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 96.dp)) }
+        ) { nm -> Text(if (Tone.dial) nm.uppercase() else nm, color = Color(0xFFB9B9BF).ui, fontSize = if (Tone.dial) 11.sp else 14.sp, fontFamily = if (Tone.dial) DialMono else null, letterSpacing = if (Tone.dial) 0.08.em else androidx.compose.ui.unit.TextUnit.Unspecified, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 96.dp)) }
     }
 }
 
@@ -1302,6 +1317,9 @@ private fun Sheet(vm: BoardViewModel, onClose: () -> Unit, onUnlockChosen: () ->
             Section("Appearance", if (vm.themeMode == "auto") "Follows your phone's light or dark setting." else null) {
                 Segmented(listOf("auto" to "Auto", "light" to "Light", "dark" to "Dark"), vm.themeMode) { vm.setTheme(it) }
             }
+            Section("Style", "Changes the whole moodboard and its home screen widget: Classic is the clear glass look; Dial is warm grey hardware with flat panels, small mono labels and a thin strip for the time of day.") {
+                Segmented(listOf("classic" to "Classic", "dial" to "Dial"), vm.lookStyle) { vm.chooseLook(it) }
+            }
 
             // ---------- collections ----------
             Section("Collections", if (cur != null && !cur.isAll && editing == null) "Tap the open collection to rename or delete it." else null) {
@@ -1403,7 +1421,7 @@ private fun Sheet(vm: BoardViewModel, onClose: () -> Unit, onUnlockChosen: () ->
                     Chips(listOf("current" to "Open collection") + cols.map { it.id to it.name }, vm.widgetSource) { vm.setSource(it) }
                     Spacer(Modifier.height(2.dp))
                     Text("Look", color = Soft, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 4.dp))
-                    Segmented(listOf("glass" to "Clear glass", "none" to "No background"), vm.widgetStyle) { vm.chooseWidgetStyle(it) }
+                    Segmented(listOf("glass" to (if (Tone.dial) "Dial tile" else "Clear glass"), "none" to "No background"), vm.widgetStyle) { vm.chooseWidgetStyle(it) }
                 }
             }
 
@@ -1453,7 +1471,7 @@ private fun Sheet(vm: BoardViewModel, onClose: () -> Unit, onUnlockChosen: () ->
 @Composable
 private fun Section(title: String, footer: String? = null, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     Column {
-        Text(title, color = Ink.copy(alpha = 0.72f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp))
+        Text(if (Tone.dial) title.uppercase() else title, color = Ink.copy(alpha = 0.72f), fontSize = if (Tone.dial) 11.sp else 14.sp, fontFamily = if (Tone.dial) DialMono else null, letterSpacing = if (Tone.dial) 0.12.em else androidx.compose.ui.unit.TextUnit.Unspecified, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp))
         Column(
             Modifier.fillMaxWidth()
                 .then(if (Tone.light) Modifier.shadow(2.dp, RoundedCornerShape(22.dp), ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.08f)) else Modifier)
@@ -1484,7 +1502,7 @@ private fun Segmented(options: List<Pair<String, String>>, selected: String, onP
                     Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(19.dp))
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { if (!on) { buzz(Buzz.Tick); onPick(v) } },
                     contentAlignment = Alignment.Center,
-                ) { Text(label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+                ) { Text(if (Tone.dial) label.uppercase() else label, color = fg, fontSize = if (Tone.dial) 11.sp else 14.sp, fontFamily = if (Tone.dial) DialMono else null, letterSpacing = if (Tone.dial) 0.06.em else androidx.compose.ui.unit.TextUnit.Unspecified, fontWeight = FontWeight.SemiBold) }
             }
         }
     }

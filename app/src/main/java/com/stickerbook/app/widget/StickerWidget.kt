@@ -69,7 +69,8 @@ class StickerWidget : GlanceAppWidget() {
             val sz = LocalSize.current
             val side = minOf(sz.width.value, sz.height.value).coerceAtLeast(60f)
             val px = (side * ctx.resources.displayMetrics.density).toInt().coerceIn(160, 900)
-            val art = if (style == "none") floating(bmp) else onGlass(bmp, px)
+            val dial = ctx.getSharedPreferences("look", Context.MODE_PRIVATE).getString("ui_style", "classic") == "dial"
+            val art = if (style == "none") floating(bmp) else if (dial) onDial(ctx, bmp, px) else onGlass(bmp, px)
             Box(
                 GlanceModifier.fillMaxSize().clickable(actionStartActivity<MainActivity>()),
                 contentAlignment = Alignment.Center,
@@ -99,6 +100,36 @@ private fun shadow(c: Canvas, shape: Bitmap, x: Float, y: Float, blur: Float, al
         maskFilter = BlurMaskFilter(blur.coerceAtLeast(1f), BlurMaskFilter.Blur.NORMAL)
     })
     mask.recycle()
+}
+
+/**
+ * The Dial look: a warm grey tile with a hairline edge, and the sticker sitting in a small dial whose ring is the
+ * time of day (the red dot is now). Light or dark follows the moodboard's own setting.
+ */
+private fun onDial(ctx: Context, sticker: Bitmap, px: Int): Bitmap {
+    val pal = com.stickerbook.app.todo.Pal.of(com.stickerbook.app.todo.isDark(ctx))
+    val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+    val c = Canvas(out)
+    val m = px * 0.05f
+    val tile = RectF(m, m * 0.7f, px - m, px - m * 1.3f)
+    val r = tile.width() * 0.2f
+    c.drawRoundRect(RectF(tile.left + m * 0.3f, tile.top + m * 0.6f, tile.right - m * 0.3f, tile.bottom + m * 0.5f), r, r,
+        Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x30000000; maskFilter = BlurMaskFilter(m * 0.9f, BlurMaskFilter.Blur.NORMAL) })
+    c.drawRoundRect(tile, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pal.bg })
+    c.drawRoundRect(tile, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = px / 220f + 0.5f; color = if (pal.dark) 0x40FFFFFF else 0x1A000000
+    })
+    val d = tile.width() * 0.8f
+    com.stickerbook.app.todo.TodoArt.drawDial(c, ctx, tile.centerX(), tile.centerY(), d, null, null, null, com.stickerbook.app.todo.TodoArt.hourNow(), pal)
+    // the sticker, fitted inside the dial's face
+    val box = d * 0.62f
+    val k = minOf(box / sticker.width, box / sticker.height)
+    val sw = sticker.width * k; val sh = sticker.height * k
+    val scaled = Bitmap.createScaledBitmap(sticker, sw.toInt().coerceAtLeast(1), sh.toInt().coerceAtLeast(1), true)
+    val x = tile.centerX() - scaled.width / 2f; val y = tile.centerY() - scaled.height / 2f
+    shadow(c, scaled, x, y + d * 0.015f, d * 0.02f, 90)
+    c.drawBitmap(scaled, x, y, Paint(Paint.FILTER_BITMAP_FLAG))
+    return out
 }
 
 /** No background: the sticker floating on the wallpaper, lifted by a soft shadow. */
