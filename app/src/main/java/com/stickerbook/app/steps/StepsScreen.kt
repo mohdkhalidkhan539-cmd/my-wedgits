@@ -216,6 +216,8 @@ private fun Setup(onStart: (Int, String) -> Unit) {
 
 @Composable
 private fun Main(ui: StepsUi, onGoal: (Int) -> Unit, onUnit: (String) -> Unit, onNudge: (Boolean) -> Unit, onAllow: () -> Unit) {
+    val scroll = androidx.compose.foundation.rememberScrollState()
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(300); scroll.scrollTo(0) } // always open at the top, on the dial
     var month by remember { mutableStateOf(false) }
     var picked by remember(month) { mutableIntStateOf(-1) }
     var shownGoal by remember(ui.goal) { mutableIntStateOf(ui.goal) }
@@ -223,7 +225,7 @@ private fun Main(ui: StepsUi, onGoal: (Int) -> Unit, onUnit: (String) -> Unit, o
     val pct = (ui.steps * 100L / ui.goal).toInt()
     val days = if (month) ui.days else ui.days.takeLast(7)
     val big = StepsArt.fmt(ui.steps)
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(top = 16.dp, bottom = 28.dp)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(scroll).padding(horizontal = 22.dp).padding(top = 16.dp, bottom = 28.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("STEPS / TODAY", style = mono(10, Mut, 0.12f))
             Text(date, style = mono(10, Mut, 0.12f))
