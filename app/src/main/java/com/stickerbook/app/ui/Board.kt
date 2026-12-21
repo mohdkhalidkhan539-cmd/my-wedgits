@@ -898,15 +898,6 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDaylight(hour:
     if (Tone.dial) {
         // Dial: a flat warm grey, with the day as a thin strip along the top and a tick for now
         drawRect(Color(dialPal.bg))
-        val h = 4.dp.toPx()
-        drawRect(
-            Brush.horizontalGradient(
-                0f to Color(0xFF2B3A67), 0.24f to Color(0xFFF2A07A), 0.38f to Color(0xFFFFD68A), 0.55f to Color(0xFF9FC7EF),
-                0.72f to Color(0xFFFF8F5A), 0.88f to Color(0xFF6A4A9C), 1f to Color(0xFF2B3A67),
-            ),
-            size = androidx.compose.ui.geometry.Size(size.width, h),
-        )
-        drawRect(Color(dialPal.ink), Offset(size.width * (hour / 24f).coerceIn(0f, 1f) - 1.dp.toPx(), 0f), androidx.compose.ui.geometry.Size(2.dp.toPx(), h * 2.5f))
         return
     }
     val light = Tone.light
@@ -1317,9 +1308,6 @@ private fun Sheet(vm: BoardViewModel, onClose: () -> Unit, onUnlockChosen: () ->
             Section("Appearance", if (vm.themeMode == "auto") "Follows your phone's light or dark setting." else null) {
                 Segmented(listOf("auto" to "Auto", "light" to "Light", "dark" to "Dark"), vm.themeMode) { vm.setTheme(it) }
             }
-            Section("Style", "Changes the whole moodboard and its home screen widget: Classic is the clear glass look; Dial is warm grey hardware with flat panels, small mono labels and a thin strip for the time of day.") {
-                Segmented(listOf("classic" to "Classic", "dial" to "Dial"), vm.lookStyle) { vm.chooseLook(it) }
-            }
 
             // ---------- collections ----------
             Section("Collections", if (cur != null && !cur.isAll && editing == null) "Tap the open collection to rename or delete it." else null) {
@@ -1421,7 +1409,7 @@ private fun Sheet(vm: BoardViewModel, onClose: () -> Unit, onUnlockChosen: () ->
                     Chips(listOf("current" to "Open collection") + cols.map { it.id to it.name }, vm.widgetSource) { vm.setSource(it) }
                     Spacer(Modifier.height(2.dp))
                     Text("Look", color = Soft, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 4.dp))
-                    Segmented(listOf("glass" to (if (Tone.dial) "Dial tile" else "Clear glass"), "none" to "No background"), vm.widgetStyle) { vm.chooseWidgetStyle(it) }
+                    Segmented(listOf("glass" to "Tile", "none" to "No background"), vm.widgetStyle) { vm.chooseWidgetStyle(it) }
                 }
             }
 

@@ -69,8 +69,7 @@ class StickerWidget : GlanceAppWidget() {
             val sz = LocalSize.current
             val side = minOf(sz.width.value, sz.height.value).coerceAtLeast(60f)
             val px = (side * ctx.resources.displayMetrics.density).toInt().coerceIn(160, 900)
-            val dial = ctx.getSharedPreferences("look", Context.MODE_PRIVATE).getString("ui_style", "classic") == "dial"
-            val art = if (style == "none") floating(bmp) else if (dial) onDial(ctx, bmp, px) else onGlass(bmp, px)
+            val art = if (style == "none") floating(bmp) else onDial(ctx, bmp, px)
             Box(
                 GlanceModifier.fillMaxSize().clickable(actionStartActivity<MainActivity>()),
                 contentAlignment = Alignment.Center,
@@ -103,8 +102,7 @@ private fun shadow(c: Canvas, shape: Bitmap, x: Float, y: Float, blur: Float, al
 }
 
 /**
- * The Dial look: a warm grey tile with a hairline edge, and the sticker sitting in a small dial whose ring is the
- * time of day (the red dot is now). Light or dark follows the moodboard's own setting.
+ * The Dial look: a warm grey tile with a hairline edge and the sticker on it. Light or dark follows the moodboard's own setting.
  */
 private fun onDial(ctx: Context, sticker: Bitmap, px: Int): Bitmap {
     val pal = com.stickerbook.app.todo.Pal.of(com.stickerbook.app.todo.isDark(ctx))
@@ -119,10 +117,9 @@ private fun onDial(ctx: Context, sticker: Bitmap, px: Int): Bitmap {
     c.drawRoundRect(tile, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = px / 220f + 0.5f; color = if (pal.dark) 0x40FFFFFF else 0x1A000000
     })
-    val d = tile.width() * 0.8f
-    com.stickerbook.app.todo.TodoArt.drawDial(c, ctx, tile.centerX(), tile.centerY(), d, null, null, null, com.stickerbook.app.todo.TodoArt.hourNow(), pal)
-    // the sticker, fitted inside the dial's face
-    val box = d * 0.62f
+    // the sticker, as large as the tile allows
+    val d = tile.width()
+    val box = d * 0.74f
     val k = minOf(box / sticker.width, box / sticker.height)
     val sw = sticker.width * k; val sh = sticker.height * k
     val scaled = Bitmap.createScaledBitmap(sticker, sw.toInt().coerceAtLeast(1), sh.toInt().coerceAtLeast(1), true)
@@ -143,49 +140,6 @@ private fun floating(sticker: Bitmap): Bitmap {
     return out
 }
 
-/**
- * Clear glass: an almost colourless see-through tile, so the wallpaper shows through and gives it its colour,
- * with a faint frost, a sheen from the top left, a bright rim and a soft shadow. (Widgets can't blur what's behind.)
- */
-private fun onGlass(sticker: Bitmap, px: Int): Bitmap {
-    val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
-    val c = Canvas(out)
-    val m = px * 0.05f
-    val side = px - m * 2
-    val r = side * 0.2f
-    val tile = RectF(m, m * 0.7f, m + side, m * 0.7f + side)
-    // shadow, kept soft and faint so the tile reads as floating glass, not a card
-    c.drawRoundRect(RectF(tile.left + m * 0.3f, tile.top + m * 0.6f, tile.right - m * 0.3f, tile.bottom + m * 0.5f), r, r,
-        Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x24000000; maskFilter = BlurMaskFilter(m * 0.9f, BlurMaskFilter.Blur.NORMAL) })
-    val clip = Path().apply { addRoundRect(tile, r, r, Path.Direction.CW) }
-    c.save(); c.clipPath(clip)
-    // the frost: very faint cool white, a touch thicker at the bottom
-    c.drawRect(tile, Paint().apply {
-        shader = LinearGradient(0f, tile.top, 0f, tile.bottom, 0x24F4F7FF, 0x38E6ECFA, Shader.TileMode.CLAMP)
-    })
-    // sheen from the top left
-    c.drawRect(tile, Paint().apply {
-        shader = LinearGradient(tile.left, tile.top, tile.left + side * 0.8f, tile.top + side, intArrayOf(0x38FFFFFF, 0x08FFFFFF, 0x00FFFFFF), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
-    })
-    c.restore()
-    // rim: bright on the top-left edges, fading round to the bottom right
-    val w = px * 0.006f + 1f
-    val rim = RectF(tile.left + w / 2, tile.top + w / 2, tile.right - w / 2, tile.bottom - w / 2)
-    c.drawRoundRect(rim, r - w / 2, r - w / 2, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = w
-        shader = LinearGradient(tile.left, tile.top, tile.right, tile.bottom, intArrayOf(0x99FFFFFF.toInt(), 0x33FFFFFF, 0x1AFFFFFF, 0x55FFFFFF), floatArrayOf(0f, 0.4f, 0.75f, 1f), Shader.TileMode.CLAMP)
-    })
-    // the sticker inside, with its own small shadow on the glass
-    val pad = side * 0.08f
-    val k = minOf((side - pad * 2) / sticker.width, (side - pad * 2) / sticker.height)
-    val sw = (sticker.width * k).toInt().coerceAtLeast(1); val sh = (sticker.height * k).toInt().coerceAtLeast(1)
-    val scaled = Bitmap.createScaledBitmap(sticker, sw, sh, true)
-    val sx = tile.left + (side - sw) / 2; val sy = tile.top + (side - sh) / 2
-    shadow(c, scaled, sx, sy + side * 0.012f, side * 0.02f, 70)
-    c.drawBitmap(scaled, sx, sy, Paint(Paint.FILTER_BITMAP_FLAG))
-    if (scaled !== sticker) scaled.recycle()
-    return out
-}
 
 class StickerWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget = StickerWidget()

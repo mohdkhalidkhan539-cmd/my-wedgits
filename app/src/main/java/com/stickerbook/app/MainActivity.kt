@@ -45,7 +45,6 @@ class MainActivity : ComponentActivity() {
             val sysDark = androidx.compose.foundation.isSystemInDarkTheme()
             val light = when (vm.themeMode) { "light" -> true; "dark" -> false; else -> !sysDark }
             com.stickerbook.app.ui.Tone.light = light
-            com.stickerbook.app.ui.Tone.dial = vm.lookStyle == "dial"
             androidx.compose.runtime.LaunchedEffect(light) {
                 val clear = android.graphics.Color.TRANSPARENT
                 val bars = if (light) androidx.activity.SystemBarStyle.light(clear, clear) else androidx.activity.SystemBarStyle.dark(clear)

@@ -13,8 +13,8 @@ import androidx.compose.ui.unit.dp
 /** Light or dark. Set from Settings (Auto follows the phone). */
 object Tone {
     var light by mutableStateOf(false)
-    /** The "Dial" style (Settings › Style): warm grey hardware, flat panels, mono labels. Off = the classic glass look. */
-    var dial by mutableStateOf(false)
+    /** The Dial look: warm grey hardware, flat panels, mono labels. (It is the only look now.) */
+    var dial by mutableStateOf(true)
 }
 
 /** The Dial style's colours for the current light / dark. */

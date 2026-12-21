@@ -1162,16 +1162,6 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
         ctx.getSharedPreferences("look", android.content.Context.MODE_PRIVATE).edit().putString("theme", m).apply()
     }
 
-    /** "classic" (clear glass) or "dial" (warm grey hardware): the whole moodboard and its widget. */
-    var lookStyle by mutableStateOf(app.getSharedPreferences("look", android.content.Context.MODE_PRIVATE).getString("ui_style", "classic") ?: "classic")
-        private set
-    fun chooseLook(v: String) {
-        if (v == lookStyle) return
-        lookStyle = v
-        ctx.getSharedPreferences("look", android.content.Context.MODE_PRIVATE).edit().putString("ui_style", v).apply()
-        viewModelScope.launch { com.stickerbook.app.widget.StickerWidget().updateAll(ctx) }
-    }
-
     var widgetStyle by mutableStateOf(Shuffler.style(app))
         private set
     fun chooseWidgetStyle(value: String) {
