@@ -65,7 +65,7 @@ class VinylPreviewTest {
         info.javaClass.getDeclaredField("mDrawingTime").apply { isAccessible = true }.setLong(info, android.os.SystemClock.uptimeMillis())
         return Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { v.draw(Canvas(it)) }
     }
-    private fun wait(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+    private fun pass(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
 
     private fun sheet(name: String, rows: List<List<Bitmap>>) {
         val g = (10 * d).toInt()
@@ -92,7 +92,7 @@ class VinylPreviewTest {
 
     @Test
     fun animations() {
-        fun run(v: View, vararg at: Long): List<Bitmap> { var t = 0L; return at.map { wait(it - t); t = it; frame(v) } }
+        fun run(v: View, vararg at: Long): List<Bitmap> { var t = 0L; return at.map { pass(it - t); t = it; frame(v) } }
         val change = show(scene(q = 0f, cover = two), Vinyl.Move.CHANGE, oldQ = 1f)
         val c = run(change, 0, 1150, 1700, 2300)
         val start = run(show(scene(q = 0f), Vinyl.Move.START), 0, 350, 800, 1550)
@@ -110,10 +110,10 @@ class VinylPreviewTest {
             return ((Math.toDegrees(kotlin.math.atan2(m[3].toDouble(), m[0].toDouble())) + 360) % 360).toFloat()
         }
         val v = show(scene()); frame(v)
-        val a = angle(v); wait(1000); val b = angle(v); wait(60_000); val c = angle(v)
+        val a = angle(v); pass(1000); val b = angle(v); pass(60_000); val c = angle(v)
         assertEquals(120f, (b - a + 360) % 360, 4f)
         assertEquals(b, c, 4f) // still going round a minute later
-        val p = show(scene(t = song.copy(playing = false))); frame(p); wait(700)
+        val p = show(scene(t = song.copy(playing = false))); frame(p); pass(700)
         assertEquals(0f, angle(p), 0f)
     }
 
