@@ -5,13 +5,13 @@
     <string name="widget_description">One sticker from your collection, shuffling on your schedule</string>
     <string name="steps_app_name">Steps</string>
     <string name="widget_steps_name">Steps</string>
-    <string name="widget_steps_description">Your steps today against your goal, with the last seven days on bigger sizes. Tap to open Steps.</string>
+    <string name="widget_steps_description">Your steps today against your goal. Tap to open.</string>
     <string name="todo_app_name">Tasks</string>
     <string name="widget_todo_name">Tasks</string>
-    <string name="widget_todo_description">Your to-do lists, Today, Upcoming and Anytime: tick tasks right on your home screen</string>
+    <string name="widget_todo_description">Tick off your tasks right on your home screen</string>
     <string name="widget_music_name">Music</string>
-    <string name="widget_music_description">What\'s playing in any app, or what played last. Play and pause here; tap to open the music app.</string>
+    <string name="widget_music_description">What\'s playing in any app. Play and pause here.</string>
     <string name="widget_vinyl_name">Vinyl</string>
-    <string name="widget_vinyl_description">Your music on a record player. Tap the record to play or pause; tap beside it to open the music app.</string>
+    <string name="widget_vinyl_description">Your music on a record. Tap it to play or pause.</string>
     <string name="music_access_name">Music widget</string>
 </resources>
