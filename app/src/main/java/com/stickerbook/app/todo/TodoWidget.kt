@@ -124,7 +124,7 @@ class TodoWidget : GlanceAppWidget() {
 }
 
 /** A small tap under the finger (widgets can't animate, so the feel does the work). Follows the phone's touch-feedback setting. */
-private fun buzz(c: Context, firm: Boolean) {
+internal fun widgetBuzz(c: Context, firm: Boolean) {
     runCatching {
         val v = if (android.os.Build.VERSION.SDK_INT >= 31) c.getSystemService(android.os.VibratorManager::class.java).defaultVibrator
         else @Suppress("DEPRECATION") c.getSystemService(android.os.Vibrator::class.java)
@@ -134,7 +134,7 @@ private fun buzz(c: Context, firm: Boolean) {
 
 class ToggleTask : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        buzz(context, firm = true)
+        widgetBuzz(context, firm = true)
         parameters[TodoWidget.TASK]?.let { id -> withContext(Dispatchers.IO) { TodoStore.toggle(context, id) } }
         TodoWidget.refreshAll(context)
     }
@@ -142,7 +142,7 @@ class ToggleTask : ActionCallback {
 
 class SwitchList : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        buzz(context, firm = false)
+        widgetBuzz(context, firm = false)
         updateAppWidgetState(context, glanceId) { it[TodoWidget.VIEW] = Lists.next(it[TodoWidget.VIEW] ?: Lists.TODAY) }
         TodoWidget().update(context, glanceId)
     }

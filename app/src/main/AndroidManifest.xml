@@ -12,6 +12,14 @@
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
 
+    <!-- the Music widget: the name and icon of the app that's playing, and opening it -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -88,6 +96,32 @@
             </intent-filter>
         </receiver>
         <receiver android:name=".steps.StepsNudgeReceiver" android:exported="false" />
+
+        <receiver
+            android:name=".music.MusicWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_music_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/music_widget_info" />
+        </receiver>
+        <!-- Android shows other apps' players only to an app with notification access. The filter below asks it to
+             keep the notifications themselves to itself. -->
+        <service
+            android:name=".music.MusicListener"
+            android:exported="true"
+            android:label="@string/music_access_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.notification.disabled_filter_types"
+                android:value="conversations|alerting|ongoing|silent" />
+        </service>
 
         <!-- Home screen widget -->
         <receiver

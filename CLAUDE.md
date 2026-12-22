@@ -1,7 +1,7 @@
 # Stickerbook: how to work on this app
 
-One Android app (Kotlin, Compose, Glance) with three home screen widgets, each opening its own app: the moodboard
-(stickers), Tasks and Steps. No launcher icon. It is a personal app for one person's phone.
+One Android app (Kotlin, Compose, Glance) with four home screen widgets. Three open their own app: the moodboard
+(stickers), Tasks and Steps. Music shows what any app is playing and opens that app. No launcher icon. It is a personal app for one person's phone.
 
 ## How the owner wants to work
 
@@ -39,4 +39,5 @@ and blur, a ring around favourites, the orange design, decorative extras, the fl
   a list held in memory.
 - Widgets are one picture with invisible tap areas. Bump the widget's `REV` to force a redraw.
 - Step and nudge dates are worked out in `steps/StepTime.kt`, with tests in `LogicTest`.
+- Music needs notification access (`music/MusicListener.kt`). It must never read notifications, only players.
 - Notification numbers: 7 is the moodboard's unlock service, 8 is the Steps nudge.

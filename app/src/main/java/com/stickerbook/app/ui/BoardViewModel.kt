@@ -1163,8 +1163,8 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
         if (m == themeMode) return
         themeMode = m
         ctx.getSharedPreferences("look", android.content.Context.MODE_PRIVATE).edit().putString("theme", m).apply()
-        // the Tasks and Steps widgets follow this setting
-        Shuffler.scope.launch { com.stickerbook.app.todo.TodoWidget.refreshAll(ctx); com.stickerbook.app.steps.StepsWidget.refreshAll(ctx) }
+        // the other widgets follow this setting
+        Shuffler.scope.launch { com.stickerbook.app.todo.TodoWidget.refreshAll(ctx); com.stickerbook.app.steps.StepsWidget.refreshAll(ctx); com.stickerbook.app.music.MusicWidget.refreshAll(ctx) }
     }
 
     var widgetStyle by mutableStateOf(Shuffler.style(app))
