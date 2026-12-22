@@ -37,7 +37,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import java.util.Calendar
 
 /**
  * Steps today against your goal, in the Dial look. From 2 x 1 cells upward; bigger sizes add the dial, then the
@@ -94,12 +93,24 @@ object StepsClock {
         c, 3, Intent(c, StepsTickReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
+    /** Once a day, just before midnight, even if the phone is asleep: so today's last steps count for today. */
+    private fun midnight(c: Context): PendingIntent = PendingIntent.getBroadcast(
+        c, 6, Intent(c, StepsTickReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
     fun schedule(c: Context) {
         val am = c.getSystemService(AlarmManager::class.java)
-        am.setAndAllowWhileIdle(AlarmManager.RTC, System.currentTimeMillis() + EVERY, pending(c))
+        val now = System.currentTimeMillis()
+        val day = StepTime.nextMidnight(now)
+        am.setAndAllowWhileIdle(AlarmManager.RTC, minOf(now + EVERY, day + 2_000L), pending(c))
+        val last = (day - 30_000L).let { if (it > now + 1_000L) it else StepTime.nextMidnight(day) - 30_000L }
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, last, midnight(c))
     }
 
-    fun cancel(c: Context) { c.getSystemService(AlarmManager::class.java).cancel(pending(c)) }
+    fun cancel(c: Context) {
+        val am = c.getSystemService(AlarmManager::class.java)
+        am.cancel(pending(c)); am.cancel(midnight(c))
+    }
 
     suspend fun hasWidgets(c: Context): Boolean =
         runCatching { GlanceAppWidgetManager(c).getGlanceIds(StepsWidget::class.java).isNotEmpty() }.getOrDefault(false)
@@ -128,19 +139,17 @@ class StepsWidgetReceiver : GlanceAppWidgetReceiver() {
 
 /** An optional afternoon nudge (17:00) if you're behind your goal. */
 object StepsNudge {
-    private const val HOUR = 17
+    private const val NOTE_ID = 8 // 7 is the moodboard's "on unlock" notification
 
     private fun pending(c: Context): PendingIntent = PendingIntent.getBroadcast(
         c, 4, Intent(c, StepsNudgeReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    /** Sets (or clears) tomorrow's / today's nudge according to the setting. */
+    /** Sets (or clears) the next nudge. Safe to call often: today's stays due until it has been dealt with. */
     fun schedule(c: Context) {
         val am = c.getSystemService(AlarmManager::class.java)
         if (!StepStore.nudge(c)) { am.cancel(pending(c)); return }
-        val t = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, HOUR); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
-        if (t.timeInMillis <= System.currentTimeMillis() + 60_000L) t.add(Calendar.DAY_OF_YEAR, 1)
-        am.setAndAllowWhileIdle(AlarmManager.RTC, t.timeInMillis, pending(c))
+        am.setAndAllowWhileIdle(AlarmManager.RTC, StepTime.nextNudge(System.currentTimeMillis(), StepStore.nudged(c)), pending(c))
     }
 
     fun post(c: Context, left: Int) {
@@ -152,7 +161,7 @@ object StepsNudge {
             .setContentTitle("${StepsArt.fmt(left)} steps to your goal")
             .setContentText("A short walk gets you there.")
             .setContentIntent(open).setAutoCancel(true).build()
-        runCatching { nm.notify(7, n) } // quietly skipped if notifications are off
+        runCatching { nm.notify(NOTE_ID, n) } // quietly skipped if notifications are off
     }
 }
 
@@ -162,9 +171,13 @@ class StepsNudgeReceiver : BroadcastReceiver() {
         StepsClock.scope.launch {
             try {
                 if (StepStore.nudge(context)) {
-                    StepStore.sample(context)
-                    val left = StepStore.goal(context) - StepStore.steps(context)
-                    if (StepStore.goal(context) > 0 && left > 0) StepsNudge.post(context, left)
+                    val now = System.currentTimeMillis()
+                    if (StepTime.nudgeDue(now, StepStore.nudged(context))) {
+                        StepStore.setNudged(context, StepTime.key(now))
+                        StepStore.sample(context)
+                        val left = StepStore.goal(context) - StepStore.steps(context)
+                        if (StepStore.goal(context) > 0 && left > 0) StepsNudge.post(context, left)
+                    }
                     StepsNudge.schedule(context)
                 }
             } finally { done.finish() }

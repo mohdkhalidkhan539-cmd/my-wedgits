@@ -100,15 +100,12 @@ private fun parse(day: String): Date = runCatching { SimpleDateFormat("yyyy-MM-d
 @Composable
 fun StepsScreen(
     ui: StepsUi,
-    onTick: () -> Unit,
     onStart: (Int, String) -> Unit,
     onGoal: (Int) -> Unit,
     onUnit: (String) -> Unit,
     onNudge: (Boolean) -> Unit,
     onAllow: () -> Unit,
 ) {
-    // while the screen is open, keep the count live
-    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(4000); onTick() } }
     val bg = Bg
     val dot = Ink.copy(alpha = if (Tone.light) 0.15f else 0.07f)
     Box(Modifier.fillMaxSize()) {
@@ -220,7 +217,7 @@ private fun Main(ui: StepsUi, onGoal: (Int) -> Unit, onUnit: (String) -> Unit, o
     var month by remember { mutableStateOf(false) }
     var picked by remember(month) { mutableIntStateOf(-1) }
     var shownGoal by remember(ui.goal) { mutableIntStateOf(ui.goal) }
-    val date = remember { SimpleDateFormat("EEE dd.MM.yy", Locale.getDefault()).format(Date()).uppercase() }
+    val date = remember(ui.days.last().first) { SimpleDateFormat("EEE dd.MM.yy", Locale.getDefault()).format(Date()).uppercase() }
     val pct = (ui.steps * 100L / ui.goal).toInt()
     val days = if (month) ui.days else ui.days.takeLast(7)
     val big = StepsArt.fmt(ui.steps)

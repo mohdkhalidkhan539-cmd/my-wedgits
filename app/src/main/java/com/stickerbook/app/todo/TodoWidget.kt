@@ -37,6 +37,7 @@ import androidx.glance.layout.padding
 import androidx.glance.layout.width
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
+import com.stickerbook.app.steps.StepTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -148,8 +149,8 @@ class SwitchList : ActionCallback {
 }
 
 /**
- * Keeps the card fresh: redraws at the top of every minute so the time pill, the art's colours and
- * light/dark follow along. It never wakes the phone; it simply catches up when the screen is on.
+ * Keeps the card fresh: redraws every ten minutes, and just after midnight for the new day, so the colours and
+ * light/dark follow along (ticking a task redraws at once). It never wakes the phone; it simply catches up when the screen is on.
  */
 object TodoClock {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -160,7 +161,8 @@ object TodoClock {
 
     fun schedule(c: Context) {
         val am = c.getSystemService(AlarmManager::class.java)
-        val next = (System.currentTimeMillis() / 60_000L + 1) * 60_000L
+        val now = System.currentTimeMillis()
+        val next = minOf(now + 10 * 60_000L, StepTime.nextMidnight(now) + 2_000L)
         am.setAndAllowWhileIdle(AlarmManager.RTC, next, pending(c))
     }
 

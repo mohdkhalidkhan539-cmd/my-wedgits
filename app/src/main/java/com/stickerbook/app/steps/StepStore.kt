@@ -7,6 +7,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -14,7 +15,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.util.Calendar
-import java.util.Locale
 import kotlin.coroutines.resume
 
 /** Why the step count can't be shown. */
@@ -22,7 +22,7 @@ enum class StepStatus { OK, SETUP, NO_PERMISSION, NO_SENSOR }
 
 /**
  * Steps, kept on the phone. The phone's step sensor counts every step since it last started; we read it now and
- * then and book the difference against today. Nothing leaves the phone.
+ * then and book the difference against the day it was walked. Nothing leaves the phone.
  */
 object StepStore {
     private fun p(c: Context) = c.applicationContext.getSharedPreferences("steps", Context.MODE_PRIVATE)
@@ -36,10 +36,15 @@ object StepStore {
     fun setUnit(c: Context, u: String) { p(c).edit().putString("unit", u).apply() }
     fun nudge(c: Context): Boolean = p(c).getBoolean("nudge", false)
     fun setNudge(c: Context, on: Boolean) { p(c).edit().putBoolean("nudge", on).apply() }
+    /** The last day the nudge came, or wasn't needed. */
+    fun nudged(c: Context): String? = p(c).getString("nudged", null)
+    fun setNudged(c: Context, day: String) { p(c).edit().putString("nudged", day).apply() }
+    /** Whether we have asked for physical activity before (Android stops showing the question after a couple of refusals). */
+    fun asked(c: Context): Boolean = p(c).getBoolean("asked", false)
+    fun setAsked(c: Context) { p(c).edit().putBoolean("asked", true).apply() }
 
     // ---- days ----
-    fun key(cal: Calendar = Calendar.getInstance()): String =
-        String.format(Locale.US, "%04d-%02d-%02d", cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH))
+    fun key(cal: Calendar = Calendar.getInstance()): String = StepTime.key(cal)
 
     fun keyDaysAgo(n: Int): String = key(Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -n) })
 
@@ -53,11 +58,10 @@ object StepStore {
         return (n - 1 downTo 0).map { i -> val k = keyDaysAgo(i); k to d.optInt(k, 0) }
     }
 
-    private fun add(c: Context, n: Int) {
-        if (n <= 0) return
+    private fun add(c: Context, byDay: Map<String, Int>) {
+        if (byDay.isEmpty()) return
         val d = read(c)
-        val k = key()
-        d.put(k, d.optInt(k, 0) + n)
+        byDay.forEach { (k, n) -> d.put(k, d.optInt(k, 0) + n) }
         // keep about 14 months
         if (d.length() > 430) {
             val old = d.keys().asSequence().sorted().take(d.length() - 430).toList()
@@ -77,7 +81,7 @@ object StepStore {
     }
 
     /**
-     * Reads the step sensor once and books the steps taken since the last read against today.
+     * Reads the step sensor once and books the steps taken since the last read (over midnight, shared between the days).
      * The very first read only sets the starting point. Returns false if there is no permission or sensor.
      */
     suspend fun sample(c: Context): Boolean = lock.withLock {
@@ -101,8 +105,12 @@ object StepStore {
             raw >= last -> raw - last
             else -> raw // the phone restarted: the sensor began again from zero
         }
-        p(ctx).edit().putLong("raw", raw).apply()
-        add(ctx, delta.coerceAtMost(60000L).toInt())
+        val now = System.currentTimeMillis()
+        val started = now - SystemClock.elapsedRealtime()
+        val since = p(ctx).getLong("rawAt", now).let { if (raw < last) maxOf(it, started) else it }
+        p(ctx).edit().putLong("raw", raw).putLong("rawAt", now).apply()
+        val days = ((now - since) / 86_400_000L).coerceIn(0L, 30L) + 1
+        add(ctx, StepTime.split(delta.coerceAtMost(60_000L * days).toInt(), since, now))
         true
     }
 

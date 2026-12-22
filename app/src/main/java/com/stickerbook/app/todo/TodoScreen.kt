@@ -58,6 +58,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -139,19 +140,20 @@ private fun two(n: Int) = "%02d".format(n)
 
 /**
  * The Tasks app, in the widget's "Dial + Spec sheet" look: a dial for the day, a slider between the three lists,
- * numbered rows and a command-line bar. [all] holds every task; [onCommit] saves a new version of it.
+ * numbered rows and a command-line bar. [all] holds every task; [onCommit] makes a change to it. [day] is today's date.
  */
 @Composable
 fun TasksScreen(
     all: List<Task>,
+    day: String,
     tab: String,
     onTab: (String) -> Unit,
-    onCommit: (List<Task>) -> Unit,
+    onCommit: ((List<Task>) -> List<Task>) -> Unit,
     pickDate: (String?, (String) -> Unit) -> Unit,
 ) {
     val buzz = rememberBuzz()
     var editing by remember { mutableStateOf<Task?>(null) }
-    var undo by remember { mutableStateOf<Pair<List<Task>, String>?>(null) }
+    var undo by remember { mutableStateOf<Pair<List<IndexedValue<Task>>, String>?>(null) }
     LaunchedEffect(undo) { if (undo != null) { delay(4500); undo = null } }
 
     val current = TodoStore.shown(all, tab)
@@ -160,10 +162,10 @@ fun TasksScreen(
     var lastEdit by remember { mutableStateOf<Task?>(null) }
     if (editing != null) lastEdit = editing
 
-    fun replace(t: Task) = onCommit(all.map { if (it.id == t.id) t else it })
+    fun replace(t: Task) = onCommit { l -> l.map { if (it.id == t.id) t else it } }
     fun remove(ids: Set<String>, what: String) {
-        undo = all to what
-        onCommit(all.filter { it.id !in ids })
+        undo = all.withIndex().filter { it.value.id in ids } to what
+        onCommit { l -> l.filter { it.id !in ids } }
         Sfx.peel(); buzz(Buzz.Lift)
     }
 
@@ -220,7 +222,7 @@ fun TasksScreen(
                 enter = fadeIn(tween(420)) + slideInVertically(tween(520, easing = FastOutSlowInEasing)) { -it / 5 },
             ) {
                 Column {
-                    Header(current, tab, imeUp)
+                    Header(current, day, tab, imeUp)
                     Box(Modifier.padding(horizontal = 22.dp, vertical = 10.dp)) {
                         ListSlider(tab, counts) { buzz(Buzz.Tick); onTab(it) }
                     }
@@ -246,7 +248,8 @@ fun TasksScreen(
                     var list = tab
                     var d = if (tab == Lists.UPCOMING) due else null
                     if (list == Lists.UPCOMING && d != null && d <= TodoStore.today()) { list = Lists.TODAY; d = null }
-                    onCommit(all + Task(TodoStore.newId(), title, routine = routine && list == Lists.TODAY, list = list, priority = priority, due = d))
+                    val new = Task(TodoStore.newId(), title, routine = routine && list == Lists.TODAY, list = list, priority = priority, due = d)
+                    onCommit { it + new }
                     Sfx.slap(); buzz(Buzz.Confirm)
                 }
             }
@@ -264,7 +267,7 @@ fun TasksScreen(
                 Text(
                     "UNDO", style = mono(11, Color(0xFFFF7A5C), 0.12f),
                     modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(16.dp))
-                        .clickable { undo?.let { onCommit(it.first); buzz(Buzz.Confirm) }; undo = null }
+                        .clickable { undo?.let { u -> onCommit { l -> TodoStore.putBack(l, u.first) }; buzz(Buzz.Confirm) }; undo = null }
                         .padding(horizontal = 12.dp, vertical = 14.dp),
                 )
             }
@@ -310,8 +313,8 @@ private fun DialView(dial: androidx.compose.ui.unit.Dp, frac: Float?, big: Strin
 }
 
 @Composable
-private fun Header(items: List<Task>, tab: String, small: Boolean) {
-    val date = remember { SimpleDateFormat("EEE dd.MM.yy", Locale.getDefault()).format(Date()).uppercase() }
+private fun Header(items: List<Task>, day: String, tab: String, small: Boolean) {
+    val date = remember(day) { SimpleDateFormat("EEE dd.MM.yy", Locale.getDefault()).format(Date()).uppercase() }
     val hour = remember { TodoArt.hourNow() }
     val (frac, big, sub) = TodoArt.dialText(tab, items)
     val d by animateDpAsState(if (small) 64.dp else 190.dp, tween(320, easing = FastOutSlowInEasing), label = "dialSize")
@@ -322,11 +325,6 @@ private fun Header(items: List<Task>, tab: String, small: Boolean) {
         }
         Spacer(Modifier.height(if (small) 6.dp else 14.dp))
         DialView(d, frac, big, if (small) null else sub, hour)
-        if (!small) {
-            Row(Modifier.width(190.dp).padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                listOf("00", "06", "12", "18", "24").forEach { Text(it, style = mono(9, Mut, 0.1f)) }
-            }
-        }
     }
 }
 
@@ -459,7 +457,7 @@ private fun DueChips(due: String?, pickDate: (String?, (String) -> Unit) -> Unit
 /** The command line at the bottom: `> add to today_`, a P1 switch, and the round + button. */
 @Composable
 private fun Composer(tab: String, pickDate: (String?, (String) -> Unit) -> Unit, onAdd: (String, Boolean, Boolean, String?) -> Unit) {
-    var text by remember { mutableStateOf("") }
+    var text by rememberSaveable { mutableStateOf("") }
     var priority by remember(tab) { mutableStateOf(false) }
     var routine by remember(tab) { mutableStateOf(false) }
     var due by remember(tab) { mutableStateOf<String?>(if (tab == Lists.UPCOMING) TodoStore.inDays(1) else null) }

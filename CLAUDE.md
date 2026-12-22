@@ -1,0 +1,42 @@
+# Stickerbook: how to work on this app
+
+One Android app (Kotlin, Compose, Glance) with three home screen widgets, each opening its own app: the moodboard
+(stickers), Tasks and Steps. No launcher icon. It is a personal app for one person's phone.
+
+## How the owner wants to work
+
+- They are not a programmer and follow along on a phone. Use plain, short language: what changed and what they will
+  notice, not code or file names.
+- **It only has to work well on their phone.** No store listing, other-device support or settings "for other users".
+- **Pictures first for anything visual.** Show 2 or 3 clearly different designs as pictures, let them pick, then
+  build. A small fix to something already chosen doesn't need this.
+- When they ask a question, answer it. Don't build until they say so.
+- Do what was asked. List other findings at the end instead of building them.
+- They dislike generic ideas. Suggest things that make the app easier to use, not decoration.
+- If something can't be checked without their phone, say so before spending builds on it, and in the final report.
+- If a fix fails twice, stop and offer to go back to the version that worked.
+- No pull request unless asked, and don't keep offering one.
+- Never commit signing keys or passwords.
+
+## Design
+
+Follow `DESIGN.md` ("Dial"). Already rejected, so don't bring back: the time-of-day ring and its 00-24 labels, glass
+and blur, a ring around favourites, the orange design, decorative extras, the floating pop-up window.
+
+## Building and checking
+
+- There is no Android SDK in the cloud session; compiling happens only in GitHub Actions (`build-apk.yml`), and only
+  when started by hand. It takes about 3 minutes.
+- `preview=true` runs `*LogicTest*` and `*PreviewTest*` and prints pictures of the Tasks and Steps screens in the log.
+  `preview=false` publishes an installable release. The moodboard has no preview.
+- Check what changed once, and do one full run at the end. Don't re-run checks that passed.
+- Every release must install over the last one and keep the owner's stickers, tasks and steps.
+
+## Code rules worth knowing
+
+- Saved files go through `data/SafeFile.kt` (keeps the previous version, never overwrites a damaged file).
+- The app and the widgets change the same data: change it with `TodoStore.update` / `Library.update`, never by saving
+  a list held in memory.
+- Widgets are one picture with invisible tap areas. Bump the widget's `REV` to force a redraw.
+- Step and nudge dates are worked out in `steps/StepTime.kt`, with tests in `LogicTest`.
+- Notification numbers: 7 is the moodboard's unlock service, 8 is the Steps nudge.

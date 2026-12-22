@@ -6,10 +6,12 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
+import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.updateAll
 import com.stickerbook.app.data.Library
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,14 +22,16 @@ import kotlinx.coroutines.launch
  * every minute / 10 minutes / hour by an alarm, or on each unlock by a small service.
  */
 object Shuffler {
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default +
+        // a widget that can't be redrawn once must not close the app
+        CoroutineExceptionHandler { _, e -> Log.w("Shuffler", "Widget update failed", e) })
     private fun prefs(c: Context) = c.getSharedPreferences("widget", Context.MODE_PRIVATE)
 
     fun interval(c: Context): String = prefs(c).getString("interval", "10m") ?: "10m"
     fun source(c: Context): String = prefs(c).getString("source", "current") ?: "current"
     fun currentId(c: Context): String? = prefs(c).getString("current", null)
 
-    fun setInterval(c: Context, v: String) { prefs(c).edit().putString("interval", v).apply(); schedule(c) }
+    fun setInterval(c: Context, v: String) { prefs(c).edit().putString("interval", v).apply() }
     fun setSource(c: Context, v: String) { prefs(c).edit().putString("source", v).apply() }
     /** "glass": the sticker on a clear glass tile; "none": floating on the wallpaper with a soft shadow */
     fun style(c: Context): String = prefs(c).getString("style", "glass") ?: "glass"
@@ -93,8 +97,8 @@ class ShuffleReceiver : BroadcastReceiver() {
         Shuffler.scope.launch {
             try {
                 if (Shuffler.hasWidgets(context)) {
+                    Shuffler.schedule(context) // first, so one failed redraw doesn't stop the changes
                     Shuffler.shuffle(context)
-                    Shuffler.schedule(context)
                 }
             } finally { done.finish() }
         }

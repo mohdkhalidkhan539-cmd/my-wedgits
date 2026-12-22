@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -18,10 +19,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.stickerbook.app.todo.TodoStore
 import com.stickerbook.app.ui.Tone
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -38,20 +42,30 @@ class StepsUi(
 class StepsActivity : ComponentActivity() {
     private var ui by mutableStateOf<StepsUi?>(null)
     private var theme by mutableStateOf("auto")
-    private var asked = false
+    private var couldExplain = false
 
     private val askMotion = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (!granted && !asked) { asked = true } else if (!granted) {
+        // refused without Android even showing the question: the only way left is the phone's settings
+        val silent = !granted && StepStore.asked(this) && !couldExplain && !shouldShowRequestPermissionRationale(Manifest.permission.ACTIVITY_RECOGNITION)
+        StepStore.setAsked(this)
+        if (silent) runCatching {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
         }
         refresh()
     }
-    private val askNotes = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private val askNotes = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) { // the nudge can't be shown, so don't say it's on
+            StepStore.setNudge(this, false); StepsNudge.schedule(this); load()
+            Toast.makeText(this, "Allow notifications for this app in your phone's settings first", Toast.LENGTH_LONG).show()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         load()
+        // keeps the count live, only while the screen is in front of you
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.RESUMED) { while (true) { refresh(); delay(4000) } } }
         setContent {
             val sysDark = isSystemInDarkTheme()
             val light = when (theme) { "light" -> true; "dark" -> false; else -> !sysDark }
@@ -64,7 +78,6 @@ class StepsActivity : ComponentActivity() {
             ui?.let { u ->
                 StepsScreen(
                     u,
-                    onTick = ::refresh,
                     onStart = { goal, unit -> StepStore.setGoal(this, goal); StepStore.setUnit(this, unit); allow(); StepsClock.schedule(this); refresh() },
                     onGoal = { StepStore.setGoal(this, it); refresh() },
                     onUnit = { StepStore.setUnit(this, it); refresh() },
@@ -75,7 +88,13 @@ class StepsActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume() { super.onResume(); theme = TodoStore.theme(this); refresh() }
+    override fun onResume() { super.onResume(); theme = TodoStore.theme(this) }
+
+    /** Leaving: the widgets catch up with the count and any changed setting. */
+    override fun onPause() {
+        super.onPause()
+        StepsClock.scope.launch { StepsWidget.refreshAll(applicationContext) }
+    }
 
     private fun load() {
         ui = StepsUi(
@@ -84,22 +103,26 @@ class StepsActivity : ComponentActivity() {
         )
     }
 
-    /** Reads the sensor, shows the result, and redraws the widgets. */
+    /** Reads the sensor and shows the result. */
     private fun refresh() {
         lifecycleScope.launch {
             withContext(Dispatchers.IO) { StepStore.sample(this@StepsActivity) }
             load()
-            StepsWidget.refreshAll(applicationContext)
         }
     }
 
     private fun allow() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED)
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) {
+            couldExplain = shouldShowRequestPermissionRationale(Manifest.permission.ACTIVITY_RECOGNITION)
             askMotion.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+        }
     }
 
     private fun setNudge(on: Boolean) {
         StepStore.setNudge(this, on)
+        // switched on in the evening: start tomorrow rather than at once
+        val now = System.currentTimeMillis()
+        if (on && now >= StepTime.at(now, StepTime.NUDGE_HOUR)) StepStore.setNudged(this, StepTime.key(now))
         StepsNudge.schedule(this)
         if (on && Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED

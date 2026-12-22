@@ -580,7 +580,7 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun redrawNote(id: String) {
-        val s = data.stickers.find { it.id == id } ?: return
+        val s = Library.state.value.stickers.find { it.id == id } ?: return
         withContext(Dispatchers.IO) { NoteArt.save(ctx, s) }
         val bmp = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(Library.smallFile(ctx, id).path) } ?: return
         images[id] = bmp.asImageBitmap()
@@ -771,7 +771,7 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun redrawLink(id: String) {
-        val s = data.stickers.find { it.id == id } ?: Library.readFresh(ctx).stickers.find { it.id == id } ?: return
+        val s = Library.state.value.stickers.find { it.id == id } ?: return
         withContext(Dispatchers.IO) { LinkArt.save(ctx, s) }
         val bmp = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(Library.smallFile(ctx, id).path) } ?: return
         images[id] = bmp.asImageBitmap()
@@ -1152,7 +1152,10 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------- widget settings ----------
-    fun setShuffle(value: String) { interval = value; Shuffler.setInterval(ctx, value) }
+    fun setShuffle(value: String) {
+        interval = value; Shuffler.setInterval(ctx, value)
+        viewModelScope.launch { if (Shuffler.hasWidgets(ctx)) Shuffler.schedule(ctx) } // nothing to change without a widget
+    }
     /** Appearance: "auto" follows the phone, or always "light" / "dark". */
     var themeMode by mutableStateOf(app.getSharedPreferences("look", android.content.Context.MODE_PRIVATE).getString("theme", "auto") ?: "auto")
         private set
@@ -1160,6 +1163,8 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
         if (m == themeMode) return
         themeMode = m
         ctx.getSharedPreferences("look", android.content.Context.MODE_PRIVATE).edit().putString("theme", m).apply()
+        // the Tasks and Steps widgets follow this setting
+        Shuffler.scope.launch { com.stickerbook.app.todo.TodoWidget.refreshAll(ctx); com.stickerbook.app.steps.StepsWidget.refreshAll(ctx) }
     }
 
     var widgetStyle by mutableStateOf(Shuffler.style(app))

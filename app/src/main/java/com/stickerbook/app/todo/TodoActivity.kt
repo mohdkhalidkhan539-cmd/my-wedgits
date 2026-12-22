@@ -12,8 +12,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.stickerbook.app.ui.Tone
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
@@ -24,13 +27,19 @@ import java.util.Calendar
 class TodoActivity : ComponentActivity() {
     private var all by mutableStateOf<List<Task>>(emptyList())
     private var tab by mutableStateOf(Lists.TODAY)
+    private var day by mutableStateOf("")
     private var theme by mutableStateOf("auto")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        openOn(intent)
+        val kept = savedInstanceState?.getString("tab")
+        if (kept != null) tab = kept else openOn(intent)
         reload()
+        // left open over midnight: start the new day on screen too
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) { while (true) { delay(20_000); if (TodoStore.today() != day) reload() } }
+        }
         setContent {
             // the moodboard's light / dark setting; the bar icons follow
             val sysDark = isSystemInDarkTheme()
@@ -41,7 +50,7 @@ class TodoActivity : ComponentActivity() {
                 val bars = if (light) SystemBarStyle.light(clear, clear) else SystemBarStyle.dark(clear)
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }
-            TasksScreen(all, tab, onTab = { tab = it }, onCommit = ::commit, pickDate = ::pickDate)
+            TasksScreen(all, day, tab, onTab = { tab = it }, onCommit = ::commit, pickDate = ::pickDate)
         }
     }
 
@@ -49,6 +58,11 @@ class TodoActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         openOn(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("tab", tab)
     }
 
     override fun onResume() {
@@ -62,14 +76,16 @@ class TodoActivity : ComponentActivity() {
     }
 
     private fun reload() {
+        day = TodoStore.today()
         all = TodoStore.load(this)
         theme = TodoStore.theme(this)
     }
 
-    private fun commit(list: List<Task>) {
-        all = list
-        TodoStore.save(this, list)
-        lifecycleScope.launch { TodoWidget.refreshAll(applicationContext) }
+    private fun commit(change: (List<Task>) -> List<Task>) {
+        day = TodoStore.today()
+        all = TodoStore.update(this, change)
+        // not tied to this screen, so closing it right away still updates the widget
+        TodoClock.scope.launch { TodoWidget.refreshAll(applicationContext) }
     }
 
     private fun pickDate(current: String?, done: (String) -> Unit) {

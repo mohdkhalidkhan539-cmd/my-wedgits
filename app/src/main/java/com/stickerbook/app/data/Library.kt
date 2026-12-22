@@ -120,55 +120,51 @@ object Library {
         }
     }
 
-    private fun read(c: Context): LibraryData = readFile(index(c)) ?: LibraryData()
+    private fun read(c: Context): LibraryData = SafeFile.read(index(c), ::parse) ?: LibraryData()
 
-    private fun readFile(f: File): LibraryData? {
-        if (!f.exists()) return null
-        return try {
-            val o = JSONObject(f.readText())
-            val cols = o.optJSONArray("collections") ?: JSONArray()
-            val sts = o.optJSONArray("stickers") ?: JSONArray()
-            LibraryData(
-                collections = (0 until cols.length()).map { i ->
-                    val x = cols.getJSONObject(i)
-                    val pos = HashMap<String, Spot>()
-                    x.optJSONObject("pos")?.let { po -> po.keys().forEach { k -> po.optJSONArray(k)?.let { a -> pos[k] = Spot(a.getDouble(0).toFloat(), a.getDouble(1).toFloat(), a.optInt(2, 0)) } } }
-                    Collection(x.getString("id"), x.getString("name"), x.getLong("t"), x.optString("hero", ""), x.optBoolean("manual", false) && x.getString("id") != ALL, pos)
-                }.let { l -> if (l.any { it.isAll }) l else listOf(Collection(ALL, "All", 0L)) + l },
-                stickers = (0 until sts.length()).map { i ->
-                    val x = sts.getJSONObject(i)
-                    val tg = x.optJSONArray("tags")
-                    Sticker(
-                        x.getString("id"), x.getString("collection"), x.getDouble("ar").toFloat(), x.optDouble("r", 0.0).toFloat(), x.getLong("t"),
-                        kind = x.optString("kind", "photo"), note = x.optString("note", ""), md = x.optString("md", ""), col = x.optInt("col", 0),
-                        tags = tg?.let { a -> (0 until a.length()).map { a.getString(it) } },
-                        url = x.optString("url", ""), title = x.optString("title", ""), desc = x.optString("desc", ""),
-                        site = x.optString("site", ""), ltype = x.optString("ltype", ""),
-                        parts = x.optJSONArray("parts")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
-                        home = x.optString("home", ""),
-                        cols = x.optJSONArray("cols")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: run {
-                            // from before shared collections: everything also shows in All, except scrapbook pages
-                            val c0 = x.getString("collection")
-                            if (x.optString("kind") == "group") listOf(c0) else listOf(c0, ALL).distinct()
-                        },
-                        caption = x.optString("caption", ""),
-                        fav = x.optBoolean("fav", false),
-                        watched = x.optLong("watched", 0L),
-                        info = x.optString("info", ""),
-                        rating = x.optInt("rating", 0),
-                    )
-                },
-                active = o.optString("active", ""),
-            ).let { d ->
-                // from when each collection had one favourite: those stickers are favourites now, everywhere
-                val hs = d.collections.map { it.hero }.filter { it.isNotEmpty() }.toSet()
-                if (hs.isEmpty()) d else d.copy(
-                    collections = d.collections.map { it.copy(hero = "") },
-                    stickers = d.stickers.map { if (it.id in hs) it.copy(fav = true) else it },
+    /** Throws if the text is damaged. */
+    private fun parse(text: String): LibraryData {
+        val o = JSONObject(text)
+        val cols = o.optJSONArray("collections") ?: JSONArray()
+        val sts = o.optJSONArray("stickers") ?: JSONArray()
+        return LibraryData(
+            collections = (0 until cols.length()).map { i ->
+                val x = cols.getJSONObject(i)
+                val pos = HashMap<String, Spot>()
+                x.optJSONObject("pos")?.let { po -> po.keys().forEach { k -> po.optJSONArray(k)?.let { a -> pos[k] = Spot(a.getDouble(0).toFloat(), a.getDouble(1).toFloat(), a.optInt(2, 0)) } } }
+                Collection(x.getString("id"), x.getString("name"), x.getLong("t"), x.optString("hero", ""), x.optBoolean("manual", false) && x.getString("id") != ALL, pos)
+            }.let { l -> if (l.any { it.isAll }) l else listOf(Collection(ALL, "All", 0L)) + l },
+            stickers = (0 until sts.length()).map { i ->
+                val x = sts.getJSONObject(i)
+                val tg = x.optJSONArray("tags")
+                Sticker(
+                    x.getString("id"), x.getString("collection"), x.getDouble("ar").toFloat(), x.optDouble("r", 0.0).toFloat(), x.getLong("t"),
+                    kind = x.optString("kind", "photo"), note = x.optString("note", ""), md = x.optString("md", ""), col = x.optInt("col", 0),
+                    tags = tg?.let { a -> (0 until a.length()).map { a.getString(it) } },
+                    url = x.optString("url", ""), title = x.optString("title", ""), desc = x.optString("desc", ""),
+                    site = x.optString("site", ""), ltype = x.optString("ltype", ""),
+                    parts = x.optJSONArray("parts")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+                    home = x.optString("home", ""),
+                    cols = x.optJSONArray("cols")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: run {
+                        // from before shared collections: everything also shows in All, except scrapbook pages
+                        val c0 = x.getString("collection")
+                        if (x.optString("kind") == "group") listOf(c0) else listOf(c0, ALL).distinct()
+                    },
+                    caption = x.optString("caption", ""),
+                    fav = x.optBoolean("fav", false),
+                    watched = x.optLong("watched", 0L),
+                    info = x.optString("info", ""),
+                    rating = x.optInt("rating", 0),
                 )
-            }
-        } catch (e: Exception) {
-            null
+            },
+            active = o.optString("active", ""),
+        ).let { d ->
+            // from when each collection had one favourite: those stickers are favourites now, everywhere
+            val hs = d.collections.map { it.hero }.filter { it.isNotEmpty() }.toSet()
+            if (hs.isEmpty()) d else d.copy(
+                collections = d.collections.map { it.copy(hero = "") },
+                stickers = d.stickers.map { if (it.id in hs) it.copy(fav = true) else it },
+            )
         }
     }
 
@@ -202,9 +198,7 @@ object Library {
             }
         })
         o.put("active", d.active)
-        val tmp = File(c.filesDir, "library.json.tmp")
-        tmp.writeText(o.toString())
-        tmp.renameTo(index(c))
+        SafeFile.write(index(c), o.toString())
     }
 
     /** Makes sure All exists, returns the current collection's id. */
@@ -287,7 +281,7 @@ object Library {
             }
             val idx = File(tmp, "library.json")
             if (!idx.exists()) return@withContext -1
-            val b = parse(idx.readText()) ?: return@withContext -1
+            val b = runCatching { parse(idx.readText()) }.getOrNull() ?: return@withContext -1
             mutex.withLock {
                 if (!loaded) { _state.value = read(c); loaded = true }
                 val d = _state.value
@@ -316,11 +310,6 @@ object Library {
             tmp.deleteRecursively()
         }
     }
-
-    private fun parse(text: String): LibraryData? = runCatching {
-        val f = File.createTempFile("lib", ".json"); f.writeText(text)
-        try { readFile(f) } finally { f.delete() }
-    }.getOrNull()
 
     /** Changes one sticker in place. */
     suspend fun edit(c: Context, id: String, change: (Sticker) -> Sticker) =

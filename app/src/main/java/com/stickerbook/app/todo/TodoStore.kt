@@ -1,6 +1,7 @@
 package com.stickerbook.app.todo
 
 import android.content.Context
+import com.stickerbook.app.data.SafeFile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -47,40 +48,49 @@ object TodoStore {
     fun today(): String = dayFmt.format(Date())
 
     fun load(c: Context): List<Task> = synchronized(lock) {
-        val f = file(c)
-        if (!f.exists()) return@synchronized emptyList()
-        var day = ""
-        var list = emptyList<Task>()
-        runCatching {
-            val o = JSONObject(f.readText())
-            day = o.optString("day")
-            val a = o.optJSONArray("tasks") ?: JSONArray()
-            list = (0 until a.length()).map { i ->
-                val t = a.getJSONObject(i)
-                Task(
-                    id = t.getString("id"), title = t.getString("title"),
-                    done = t.optBoolean("done"), routine = t.optBoolean("routine"),
-                    list = t.optString("list", Lists.TODAY).ifEmpty { Lists.TODAY },
-                    priority = t.optBoolean("priority"),
-                    due = t.optString("due").ifEmpty { null },
-                )
-            }
-        }
+        val (day, saved) = SafeFile.read(file(c), ::parse) ?: return@synchronized emptyList()
         val now = today()
-        if (day != now) {
-            list = list.mapNotNull { t ->
-                when {
-                    t.done && !t.routine -> null
-                    t.list == Lists.UPCOMING && t.due != null && t.due <= now -> t.copy(list = Lists.TODAY, done = false)
-                    else -> t.copy(done = false)
-                }
-            }
-            write(c, list)
+        if (day == now) saved else rollOver(saved, now).also { write(c, it) }
+    }
+
+    /** The day the file was saved, and its tasks. Throws if the text is damaged. */
+    private fun parse(text: String): Pair<String, List<Task>> {
+        val o = JSONObject(text)
+        val a = o.optJSONArray("tasks") ?: JSONArray()
+        return o.optString("day") to (0 until a.length()).map { i ->
+            val t = a.getJSONObject(i)
+            Task(
+                id = t.getString("id"), title = t.getString("title"),
+                done = t.optBoolean("done"), routine = t.optBoolean("routine"),
+                list = t.optString("list", Lists.TODAY).ifEmpty { Lists.TODAY },
+                priority = t.optBoolean("priority"),
+                due = t.optString("due").ifEmpty { null },
+            )
         }
-        list
+    }
+
+    /** A new day, [now]: ticked tasks are cleared, routines un-ticked, and Upcoming tasks that are due move to Today. */
+    fun rollOver(list: List<Task>, now: String): List<Task> = list.mapNotNull { t ->
+        when {
+            t.done && !t.routine -> null
+            t.list == Lists.UPCOMING && t.due != null && t.due <= now -> t.copy(list = Lists.TODAY, done = false)
+            else -> t.copy(done = false)
+        }
     }
 
     fun save(c: Context, list: List<Task>) = synchronized(lock) { write(c, list) }
+
+    /** Changes the list as it is on the phone right now (a new day may have started, or a widget ticked something). */
+    fun update(c: Context, change: (List<Task>) -> List<Task>): List<Task> = synchronized(lock) {
+        change(load(c)).also { write(c, it) }
+    }
+
+    /** Puts [removed] tasks (with where each was) back, leaving everything else as it is now. */
+    fun putBack(now: List<Task>, removed: List<IndexedValue<Task>>): List<Task> {
+        val out = now.toMutableList()
+        removed.forEach { (i, t) -> if (out.none { it.id == t.id }) out.add(i.coerceAtMost(out.size), t) }
+        return out
+    }
 
     private fun write(c: Context, list: List<Task>) {
         val a = JSONArray()
@@ -88,16 +98,12 @@ object TodoStore {
             a.put(JSONObject().put("id", it.id).put("title", it.title).put("done", it.done).put("routine", it.routine)
                 .put("list", it.list).put("priority", it.priority).put("due", it.due ?: ""))
         }
-        val tmp = File(c.filesDir, "todo.json.tmp")
-        tmp.writeText(JSONObject().put("day", today()).put("tasks", a).toString())
-        tmp.renameTo(file(c))
+        SafeFile.write(file(c), JSONObject().put("day", today()).put("tasks", a).toString())
     }
 
     fun newId(): String = UUID.randomUUID().toString()
 
-    fun toggle(c: Context, id: String) = synchronized(lock) {
-        write(c, load(c).map { if (it.id == id) it.copy(done = !it.done) else it })
-    }
+    fun toggle(c: Context, id: String) { update(c) { l -> l.map { if (it.id == id) it.copy(done = !it.done) else it } } }
 
     /**
      * A list as it's shown: priority first, then the rest; Upcoming by date; ticked tasks last.

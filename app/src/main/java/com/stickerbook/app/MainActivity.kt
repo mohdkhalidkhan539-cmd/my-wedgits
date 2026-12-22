@@ -39,6 +39,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Android may close the app while the camera is open: remember where the photo is going
+        cameraUri = savedInstanceState?.getString("camera")?.let(Uri::parse)
         preferFastestRefresh()
         setContent {
             // light, dark, or the phone's own setting; the status and navigation bar icons follow
@@ -66,8 +68,14 @@ class MainActivity : ComponentActivity() {
                 },
             )
         }
-        handleShare(intent)
+        // only a fresh share: Android hands over the same one again when it brings the app back later
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) handleShare(intent)
         lifecycleScope.launch { if (Shuffler.hasWidgets(applicationContext)) Shuffler.schedule(applicationContext) }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        cameraUri?.let { outState.putString("camera", it.toString()) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -105,6 +113,8 @@ class MainActivity : ComponentActivity() {
 
     private fun openCamera() {
         val dir = File(cacheDir, "camera").apply { mkdirs() }
+        // photos already made into stickers
+        dir.listFiles()?.filter { it.lastModified() < System.currentTimeMillis() - 86_400_000L }?.forEach { it.delete() }
         val f = File(dir, "photo_${System.currentTimeMillis()}.jpg")
         val u = FileProvider.getUriForFile(this, "$packageName.files", f)
         cameraUri = u

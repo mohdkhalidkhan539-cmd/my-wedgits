@@ -55,6 +55,7 @@
             android:exported="false"
             android:label="@string/todo_app_name"
             android:taskAffinity="com.stickerbook.app.tasks"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
             android:launchMode="singleTask"
             android:theme="@style/Theme.Tasks"
             android:windowSoftInputMode="adjustResize" />
@@ -65,6 +66,7 @@
             android:exported="false"
             android:label="@string/steps_app_name"
             android:taskAffinity="com.stickerbook.app.steps"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
             android:launchMode="singleTask"
             android:theme="@style/Theme.Tasks" />
 
@@ -113,7 +115,7 @@
                 android:resource="@xml/todo_widget_info" />
         </receiver>
 
-        <!-- Redraws the to-do widget every minute -->
+        <!-- Redraws the to-do widget every ten minutes and at midnight -->
         <receiver
             android:name=".todo.TodoTickReceiver"
             android:exported="false">
