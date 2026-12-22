@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
 
 /**
- * The music on a record player. It isn't built with Glance like the others: the cover turns, the arm swings and the
+ * The music on a record player. It isn't built with Glance like the others: the vinyl turns, the arm swings and the
  * records change with view animations that the home screen runs by itself, and Glance would restart them on every update.
  */
 class VinylWidget : AppWidgetProvider() {
@@ -131,9 +131,9 @@ object Vinyl {
         else -> Move.NONE
     }
 
-    /** How far round the cover is by now. */
+    /** How far round the vinyl is by now. */
     private fun turnNow(o: Shown?, now: Long): Float = when {
-        o == null -> -20f
+        o == null -> 0f
         !o.playing -> o.turn
         else -> (o.turn + (now - o.since) % SPIN_MS * 360f / SPIN_MS) % 360f
     }
@@ -155,13 +155,13 @@ object Vinyl {
     /** Only the white line and the needle. */
     private fun moved(c: Context, s: Scene, oldQ: Float) = RemoteViews(c.packageName, R.layout.vinyl_widget).apply {
         val px = VinylArt.scale(c, s.w, s.h)
-        setImageViewBitmap(R.id.vinyl_record_img, VinylArt.record(c, px, s.q))
+        setImageViewBitmap(R.id.vinyl_record_img, VinylArt.pressed(c, px, s.q, s.cover, s.blank))
         // the arm creeps: only when it has moved enough to see
         val deg = VinylArt.playing(s.q)
         if (s.playing && (deg * 3).roundToInt() != (VinylArt.playing(oldQ) * 3).roundToInt()) setImageViewBitmap(R.id.vinyl_arm_img, VinylArt.arm(c, px, deg))
     }
 
-    /** The whole widget. [turn] is how far round the cover lies when it is still; the old record is only needed for a change. */
+    /** The whole widget. [turn] is how far round the vinyl lies when it is still; the old record is only needed for a change. */
     fun views(c: Context, id: Int, s: Scene, move: Move, turn: Float, oldCover: Bitmap? = null, oldQ: Float = 0f): RemoteViews {
         val pkg = c.packageName
         val v = RemoteViews(pkg, R.layout.vinyl_widget)
@@ -173,24 +173,24 @@ object Vinyl {
         // each piece's place, as the space around it
         v.setViewPadding(R.id.vinyl_record_place, p(ox + (VinylArt.CX - VinylArt.HALF) * k), p(oy + (VinylArt.CY - VinylArt.HALF) * k),
             p(s.w - ox - (VinylArt.CX + VinylArt.HALF) * k), p(s.h - oy - (VinylArt.CY + VinylArt.HALF) * k))
-        val rim = p((VinylArt.HALF - VinylArt.L) * k)
-        v.setViewPadding(R.id.vinyl_label, rim, rim, rim, rim)
+        val rim = p((VinylArt.HALF - VinylArt.RAD) * k)
+        v.setViewPadding(R.id.vinyl_shine, rim, rim, rim, rim)
         v.setViewPadding(R.id.vinyl_arm, p(ox), p(oy), p(s.w - ox - VinylArt.W * k), p(s.h - oy - VinylArt.H * k))
 
         fun put(place: Int, layout: Int, img: Int, b: Bitmap) = v.addView(place, RemoteViews(pkg, layout).apply { setImageViewBitmap(img, b) })
-        listOf(R.id.vinyl_label, R.id.vinyl_swap, R.id.vinyl_arm).forEach { v.removeAllViews(it) }
+        listOf(R.id.vinyl_shine, R.id.vinyl_swap, R.id.vinyl_arm).forEach { v.removeAllViews(it) }
         v.setImageViewBitmap(R.id.vinyl_card, VinylArt.card(c, s.w, s.h, s.style, s.hour))
 
         val change = move == Move.CHANGE
         val hide = if (change) android.view.View.INVISIBLE else android.view.View.VISIBLE
-        v.setViewVisibility(R.id.vinyl_record_img, hide); v.setViewVisibility(R.id.vinyl_label, hide)
-        v.setImageViewBitmap(R.id.vinyl_record_img, VinylArt.record(c, px, s.q))
+        v.setViewVisibility(R.id.vinyl_record_img, hide); v.setViewVisibility(R.id.vinyl_shine, hide)
+        v.setImageViewBitmap(R.id.vinyl_record_img, VinylArt.pressed(c, px, s.q, s.cover, s.blank))
         if (change) {
-            put(R.id.vinyl_swap, R.layout.vinyl_swap_leave, R.id.vinyl_swap_img, VinylArt.pressed(c, px, oldQ, oldCover, turn))
-            put(R.id.vinyl_swap, R.layout.vinyl_swap_arrive, R.id.vinyl_swap_img, VinylArt.pressed(c, px, 0f, s.cover, turn))
+            put(R.id.vinyl_swap, R.layout.vinyl_swap_leave, R.id.vinyl_swap_img, VinylArt.pressed(c, px, oldQ, oldCover))
+            put(R.id.vinyl_swap, R.layout.vinyl_swap_arrive, R.id.vinyl_swap_img, VinylArt.pressed(c, px, 0f, s.cover))
         } else {
-            val how = when { s.playing -> R.layout.vinyl_label_spin; move == Move.STOP -> R.layout.vinyl_label_stop; else -> R.layout.vinyl_label_still }
-            put(R.id.vinyl_label, how, R.id.vinyl_label_img, VinylArt.label(c, px, s.cover, s.blank, turn))
+            val how = when { s.playing -> R.layout.vinyl_shine_spin; move == Move.STOP -> R.layout.vinyl_shine_stop; else -> R.layout.vinyl_shine_still }
+            put(R.id.vinyl_shine, how, R.id.vinyl_shine_img, VinylArt.shine(px, turn))
         }
 
         val down = s.playing && !change

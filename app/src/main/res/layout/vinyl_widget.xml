@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Vinyl widget, back to front: the card, the record, its turning cover, a record change, the arm.
+<!-- The Vinyl widget, back to front: the card, the record with its cover, the light turning on its grooves, a record change, the arm.
      VinylWidget sets the paddings so each piece lies exactly where VinylArt draws it. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/vinyl_root"
@@ -29,7 +29,7 @@
                 android:importantForAccessibility="no"
                 android:scaleType="fitXY" />
             <FrameLayout
-                android:id="@+id/vinyl_label"
+                android:id="@+id/vinyl_shine"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent" />
             <FrameLayout

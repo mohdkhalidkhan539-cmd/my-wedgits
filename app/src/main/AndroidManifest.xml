@@ -38,7 +38,7 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
-            <!-- No icon in the app drawer: the moodboard opens only from its home screen widget -->
+            <!-- The icon in the app drawer is the widget collection below; the moodboard opens from its widget -->
             <!-- "Share to Stickerbook" from the gallery or any app -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -54,6 +54,20 @@
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+
+        <!-- The icon in the app drawer: the collection of widgets, each ready to be put on the home screen -->
+        <activity
+            android:name=".gallery.GalleryActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.stickerbook.app.gallery"
+            android:theme="@style/Theme.Tasks">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
 

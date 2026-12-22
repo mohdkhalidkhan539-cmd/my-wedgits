@@ -1,7 +1,8 @@
 # Stickerbook: how to work on this app
 
 One Android app (Kotlin, Compose, Glance) with five home screen widgets. Three open their own app: the moodboard
-(stickers), Tasks and Steps. Music shows what any app is playing and opens that app; Vinyl shows the same music as a record player. No launcher icon. It is a personal app for one person's phone.
+(stickers), Tasks and Steps. Music shows what any app is playing and opens that app; Vinyl shows the same music as a record player. The icon in the app drawer opens the widget
+collection (`gallery/`), which only shows the widgets and adds them; the apps still open from their widgets. It is a personal app for one person's phone.
 
 ## How the owner wants to work
 

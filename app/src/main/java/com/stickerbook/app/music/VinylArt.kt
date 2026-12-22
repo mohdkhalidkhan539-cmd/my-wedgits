@@ -13,6 +13,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.SweepGradient
 import android.util.LruCache
 import com.stickerbook.app.R
 import com.stickerbook.app.todo.Pal
@@ -136,7 +137,7 @@ object VinylArt {
         })
     }
 
-    /** The record with its white line grown to [q]. Its cover is a layer of its own, because it turns. */
+    /** The record with its white line grown to [q]. */
     fun record(ctx: Context, s: Float, q: Float): Bitmap {
         val (out, c) = sheet(s, 2 * HALF, 2 * HALF)
         c.translate(HALF, HALF)
@@ -160,11 +161,28 @@ object VinylArt {
         return out
     }
 
-    /** The cover, cut round with a hole for the spindle and turned by [turn] degrees. */
-    fun label(ctx: Context, s: Float, cover: Bitmap?, blank: Blank, turn: Float): Bitmap {
+    /**
+     * What turns: glints and fine wear on the grooves. The cover stays upright, and a record is the same all the way
+     * round, so without these it would look still. Light and dark, to be seen on black vinyl and on the white line.
+     */
+    fun shine(s: Float, turn: Float): Bitmap {
+        val (out, c) = sheet(s, 2 * RAD, 2 * RAD)
+        c.translate(RAD, RAD); c.rotate(turn)
+        val lit = 0x4DFFFFFF; val dim = 0x66000000
+        c.drawCircle(0f, 0f, RAD, paint {
+            shader = SweepGradient(0f, 0f, intArrayOf(0, lit, 0, 0, dim, 0, 0, 0x2EFFFFFF, 0, 0, dim, 0, 0), floatArrayOf(0f, .055f, .12f, .2f, .27f, .34f, .46f, .52f, .58f, .7f, .77f, .84f, 1f))
+        })
+        val wear = paint { style = Paint.Style.STROKE; strokeWidth = .45f; strokeCap = Paint.Cap.ROUND; color = 0x59FFFFFF }
+        for ((r, from, sweep) in listOf(Triple(.9f, 20f, 26f), Triple(.82f, 150f, 16f), Triple(.74f, 255f, 30f), Triple(.66f, 80f, 20f), Triple(.6f, 320f, 24f))) c.drawArc(box(0f, 0f, RAD * r), from, sweep, false, wear)
+        c.drawPath(Path().apply { fillType = Path.FillType.INVERSE_EVEN_ODD; addCircle(0f, 0f, RAD * .975f, Path.Direction.CW); addCircle(0f, 0f, L * 1.08f, Path.Direction.CW) },
+            paint { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
+        return out
+    }
+
+    /** The cover, cut round with a hole for the spindle. It always stays upright. */
+    private fun label(ctx: Context, s: Float, cover: Bitmap?, blank: Blank): Bitmap {
         val (out, c) = sheet(s, 2 * L, 2 * L)
         c.translate(L, L)
-        if (blank == Blank.NOTE) c.rotate(turn)
         if (cover != null && blank == Blank.NOTE) {
             c.drawBitmap(cover, null, box(0f, 0f, L), paint())
             c.drawCircle(0f, 0f, L, paint { color = 0x0F000000 }) // printed, not lit from behind
@@ -203,16 +221,16 @@ object VinylArt {
         val c = Canvas(out); c.scale(out.width / w, out.height / h)
         val (k, ox, oy) = place(w, h); c.translate(ox, oy); c.scale(k, k)
         val s = scale(ctx, w, h)
-        c.drawBitmap(record(ctx, s, q), null, box(CX, CY, HALF), paint())
-        c.drawBitmap(label(ctx, s, cover, blank, -20f), null, box(CX, CY, L), paint())
+        c.drawBitmap(pressed(ctx, s, q, cover, blank), null, box(CX, CY, HALF), paint())
+        c.drawBitmap(shine(s, 200f), null, box(CX, CY, RAD), paint())
         c.drawBitmap(arm(ctx, s, if (playing) playing(q) else parked), null, RectF(0f, 0f, W, H), paint())
         return out
     }
 
-    /** A record with its cover on it, for the moment one is taken off and another put down. */
-    fun pressed(ctx: Context, s: Float, q: Float, cover: Bitmap?, turn: Float): Bitmap = record(ctx, s, q).also {
+    /** A record with its cover on it. */
+    fun pressed(ctx: Context, s: Float, q: Float, cover: Bitmap?, blank: Blank = Blank.NOTE): Bitmap = record(ctx, s, q).also {
         val c = Canvas(it); c.scale(it.width / (2 * HALF), it.height / (2 * HALF))
-        c.drawBitmap(label(ctx, s, cover, Blank.NOTE, turn), null, box(HALF, HALF, L), paint())
+        c.drawBitmap(label(ctx, s, cover, blank), null, box(HALF, HALF, L), paint())
     }
 
     /** The arm's animations come in these sizes (degrees); the closest is close enough not to be seen. */

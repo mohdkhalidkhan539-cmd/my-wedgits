@@ -99,11 +99,11 @@ class VinylPreviewTest {
         sheet("music-vinyl-moves", listOf(c, start))
     }
 
-    /** The cover turns while playing, a third of a turn a second, and lies still when paused. */
+    /** The vinyl turns while playing, a third of a turn a second, and lies still when paused. The cover never turns. */
     @Test
-    fun coverTurns() {
+    fun vinylTurns() {
         fun angle(v: View): Float {
-            val i = v.findViewById<ImageView>(R.id.vinyl_label_img)
+            val i = v.findViewById<ImageView>(R.id.vinyl_shine_img)
             val t = android.view.animation.Transformation()
             i.animation?.getTransformation(android.os.SystemClock.uptimeMillis(), t) ?: return 0f
             val m = FloatArray(9); t.matrix.getValues(m)
@@ -113,6 +113,7 @@ class VinylPreviewTest {
         val a = angle(v); pass(1000); val b = angle(v); pass(60_000); val c = angle(v)
         assertEquals(120f, (b - a + 360) % 360, 4f)
         assertEquals(b, c, 4f) // still going round a minute later
+        assertEquals(null, v.findViewById<View>(R.id.vinyl_record_img).animation)
         val p = show(scene(t = song.copy(playing = false))); frame(p); pass(700)
         assertEquals(0f, angle(p), 0f)
     }
