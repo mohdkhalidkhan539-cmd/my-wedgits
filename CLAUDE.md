@@ -22,7 +22,8 @@ collection (`gallery/`), which only shows the widgets and adds them; the apps st
 ## Design
 
 Follow `DESIGN.md` ("Dial"). Already rejected, so don't bring back: the time-of-day ring and its 00-24 labels, glass
-and blur, a ring around favourites, the orange design, decorative extras, the floating pop-up window.
+and blur, a ring around favourites, the orange design, decorative extras, the floating pop-up window, the Tasks widget
+with circles on the right and no dial ("words first").
 
 ## Building and checking
 

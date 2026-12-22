@@ -96,7 +96,7 @@ class PreviewTest {
                 if (tasks.isNotEmpty()) org.junit.Assert.assertTrue("$w x $h shows nothing", g.rows.isNotEmpty())
                 g.rows.forEach { r ->
                     if (w >= 160f) org.junit.Assert.assertEquals(r.task.title.replace(" ", ""), r.words.joinToString("").replace(" ", ""))
-                    org.junit.Assert.assertTrue("a task must not lie under the slider", r.bottom <= g.footCy - 10f)
+                    org.junit.Assert.assertTrue("a task must stay above the button and the edge", r.bottom <= g.g.rowsBottom + 0.1f)
                 }
                 val art = TodoArt.render(ctx, w, h, list, tasks, row == 1, 9f)
                 c.drawBitmap(art, null, RectF(x * d, (gap + row * (270f + gap)) * d, (x + w) * d, (gap + row * (270f + gap) + h) * d), Paint(Paint.FILTER_BITMAP_FLAG))
