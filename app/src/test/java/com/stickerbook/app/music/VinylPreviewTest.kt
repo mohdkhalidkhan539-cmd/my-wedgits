@@ -94,7 +94,7 @@ class VinylPreviewTest {
     fun animations() {
         fun run(v: View, vararg at: Long): List<Bitmap> { var t = 0L; return at.map { pass(it - t); t = it; frame(v) } }
         val change = show(scene(q = 0f, cover = two), Vinyl.Move.CHANGE, oldQ = 1f)
-        val c = run(change, 0, 1150, 1700, 2300)
+        val c = run(change, 0, 1150, 1250, 1600, 2300)
         val start = run(show(scene(q = 0f), Vinyl.Move.START), 0, 350, 800, 1550)
         sheet("music-vinyl-moves", listOf(c, start))
     }

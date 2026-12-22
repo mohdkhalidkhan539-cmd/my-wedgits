@@ -13,10 +13,13 @@
         android:scaleType="fitXY" />
     <FrameLayout
         android:id="@+id/vinyl_record_place"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
         <FrameLayout
             android:id="@+id/vinyl_record"
+            android:clipChildren="false"
             android:layout_width="match_parent"
             android:layout_height="match_parent">
             <ImageView
@@ -31,6 +34,8 @@
                 android:layout_height="match_parent" />
             <FrameLayout
                 android:id="@+id/vinyl_swap"
+        android:clipChildren="false"
+        android:clipToPadding="false"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent" />
         </FrameLayout>
