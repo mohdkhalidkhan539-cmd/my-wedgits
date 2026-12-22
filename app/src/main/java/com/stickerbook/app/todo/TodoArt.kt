@@ -18,7 +18,6 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.cos
-import kotlin.math.min
 import kotlin.math.sin
 
 /** The faces used by the widget and the Tasks app: Plus Jakarta Sans for words, DM Mono for labels. */
@@ -85,70 +84,67 @@ fun Pal.at(hour: Float): Pal {
 }
 
 /**
- * Draws the whole to-do card as one picture (a widget can't use its own fonts any other way). Everything is
- * measured in dp, and [geo] says where the rows and buttons are, so the widget can lay its invisible tap areas
- * exactly over them.
+ * Draws the whole to-do card as one picture (a widget can't use its own fonts any other way), words first: a thin line
+ * for how much is done, each task in full on as many lines as it needs with a small circle on the right, and the list's
+ * name and slider at the bottom. Everything is measured in dp, and [lay] says where the rows and keys are, so the widget
+ * can lay its invisible tap areas exactly over them.
  */
 object TodoArt {
-    class Geo(
-        val w: Float, val h: Float, val card: RectF, val wide: Boolean,
-        /** the dial's square: big in the wide layout, a small one beside the title otherwise */
-        val dial: RectF,
-        val titleX: Float, val titleCy: Float, val titleAlign: Paint.Align, val dateCy: Float?,
-        val switch: RectF?, val button: RectF?,
-        val rowsLeft: Float, val rowsTop: Float, val rowH: Float, val maxRows: Int, val numbers: Boolean,
+    /** One task: its words line by line, and its due date (or ROUTINE), after the last words or on a line of its own. */
+    class Row(val task: Task, val top: Float, val bottom: Float, val words: List<String>, val meta: String?, val metaBelow: Boolean)
+
+    class Lay(
+        val card: RectF, val left: Float, val right: Float, val bar: RectF, val rows: List<Row>, val more: Int,
+        val size: Float, val lineH: Float, val listTop: Float, val footCy: Float, val switch: RectF?, val button: RectF?,
     )
 
-    /** One line in the list: a task, or the "+N more" note when the widget is too small to show them all. */
-    class Line(val task: Task?, val more: Int = 0)
-
     private const val PAD = 14f
+    private const val GAP = 4.5f // above and below a task's words
+    private const val TICK = 5f // the circle's radius
+    private const val META_H = 11f
 
-    fun geo(w: Float, h: Float): Geo {
+    fun lay(ctx: Context, w: Float, h: Float, list: String, tasks: List<Task>): Lay {
         val card = RectF(4f, 2f, w - 4f, h - 6f)
-        val avail = card.height() - PAD * 2
-        val x = card.left + PAD
-        val y0 = card.top + PAD
-        if (w >= 300f && h >= 150f) {
-            val colW = if (w >= 330f) 108f else 100f
-            val withButton = avail >= 200f
-            val bottom = 26f + (if (withButton) 6f + 30f else 0f)
-            var withDate = true
-            var d = avail - bottom - (8f + 20f + 14f) - 8f
-            if (d < 56f) { withDate = false; d += 14f }
-            if (d >= 46f) {
-                d = min(d, min(colW - 6f, 100f))
-                val cx = x + colW / 2f
-                val dial = RectF(cx - d / 2f, y0, cx + d / 2f, y0 + d)
-                val titleCy = dial.bottom + 8f + 10f
-                val sTop = card.bottom - PAD - bottom
-                val switch = RectF(x, sTop, x + colW, sTop + 26f)
-                val button = if (withButton) RectF(x, card.bottom - PAD - 30f, x + colW, card.bottom - PAD) else null
-                val rowH = if (avail >= 230f) 40f else if (avail >= 170f) 36f else 32f
-                return Geo(w, h, card, true, dial, cx, titleCy, Paint.Align.CENTER, if (withDate) titleCy + 15f else null,
-                    switch, button, x + colW + 12f, y0, rowH, (avail / rowH).toInt().coerceAtLeast(0), true)
-            }
-        }
-        val headerH = 46f
-        val hcy = card.top + headerH / 2f + 1f
-        // a narrow card has no room for the little dial beside the title
-        val dial = if (w >= 210f) RectF(x, hcy - 15f, x + 30f, hcy + 15f) else RectF(x, hcy, x, hcy)
-        val switch = if (w >= 170f) RectF(card.right - PAD - 66f, hcy - 12f, card.right - PAD, hcy + 12f) else null
-        val big = h >= 200f && w >= 150f
-        val button = if (big) RectF(x, card.bottom - PAD - 30f, card.right - PAD, card.bottom - PAD) else null
-        val rowsTop = card.top + headerH + 4f
-        val bottom = button?.let { it.top - 6f } ?: (card.bottom - 10f)
-        val rowH = if (w < 190f) 29f else 32f
-        val rows = ((bottom - rowsTop) / rowH).toInt().coerceAtLeast(0)
-        return Geo(w, h, card, false, dial, if (dial.width() > 0f) dial.right + 9f else x, hcy - 5f, Paint.Align.LEFT, hcy + 9f,
-            switch, button, x, rowsTop, rowH, rows, card.width() >= 200f)
-    }
+        val left = card.left + PAD; val right = card.right - PAD
+        val bar = RectF(left, card.top + 12f, right, card.top + 15f)
+        val tall = h >= 200f
+        // the add key: beside the slider if there is room, else a strip of its own; on a low widget the whole card is the key
+        val strip = if (tall && w < 230f) RectF(left, card.bottom - 12f - 28f, right, card.bottom - 12f) else null
+        val footCy = (strip?.let { it.top - 5f } ?: (card.bottom - 9f)) - 10f
+        val switch = if (w >= 150f) RectF(right - 61f, footCy - 10f, right, footCy + 10f) else null
+        val button = strip ?: if (tall && switch != null) RectF(switch.left - 8f - 54f, footCy - 10f, switch.left - 8f, footCy + 10f) else null
+        val listTop = bar.bottom + 4f; val room = footCy - 12f - listTop
+        val width = right - left - 2 * TICK - 9f
+        val pm = mono(ctx, 8.5f, 0, 0.08f)
 
-    fun lines(tasks: List<Task>, maxRows: Int): List<Line> = when {
-        maxRows <= 0 -> emptyList()
-        tasks.size <= maxRows -> tasks.map { Line(it) }
-        maxRows == 1 -> listOf(Line(tasks.first()))
-        else -> tasks.take(maxRows - 1).map { Line(it) } + Line(null, tasks.size - (maxRows - 1))
+        fun rows(size: Float, lineH: Float): List<Row> {
+            val pt = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply { textSize = size; typeface = TodoFonts.medium(ctx) }
+            val out = ArrayList<Row>()
+            var y = listTop
+            for (t in tasks) {
+                var words = wrap(t.title, pt, width)
+                val due = if (list == Lists.UPCOMING) TodoStore.dueLabel(t.due)?.uppercase() else null
+                var meta = due ?: if (t.routine && list != Lists.UPCOMING) "ROUTINE" else null
+                val beside = meta != null && pt.measureText(words.last()) + 8f + pm.measureText(meta) <= width
+                if (!beside && due == null) meta = null // a date is always worth a line, ROUTINE isn't
+                val below = meta != null && !beside
+                fun height() = 2 * GAP + words.size * lineH + if (below) META_H else 0f
+                if (y + height() > listTop + room) {
+                    if (out.isNotEmpty()) break
+                    // one task longer than the whole widget: only then is it cut
+                    val n = ((room - 2 * GAP - if (below) META_H else 0f) / lineH).toInt().coerceAtLeast(1)
+                    if (words.size > n) words = words.take(n - 1) + fit(words.drop(n - 1).joinToString(" "), pt, width)
+                }
+                out.add(Row(t, y, y + height(), words, meta, below))
+                y = out.last().bottom
+            }
+            return out
+        }
+        var size = if (w >= 300f) 13.4f else 12.2f
+        var rows = rows(size, size * 1.2f)
+        // smaller words before cut words
+        while (size > 10f && rows.firstOrNull()?.let { it.words.last().endsWith("…") && !it.task.title.endsWith("…") } == true) { size -= 0.8f; rows = rows(size, size * 1.2f) }
+        return Lay(card, left, right, bar, rows, tasks.size - rows.size, size, size * 1.2f, listTop, footCy, switch, button)
     }
 
     // ---- the dial -------------------------------------------------------------------------------------------
@@ -205,20 +201,23 @@ object TodoArt {
         return if (lo == 0) "" else t.substring(0, lo).trimEnd() + "…"
     }
 
-    /** Breaks [t] on word boundaries into at most [maxLines] lines, the last one ellipsized. */
-    private fun wrap(t: String, p: Paint, width: Float, maxLines: Int): List<String> {
-        if (maxLines <= 1 || p.measureText(t) <= width) return listOf(fit(t, p, width))
-        val words = t.split(' ').filter { it.isNotEmpty() }
+    /** Breaks [t] into as many lines as it needs, between words; only a word wider than a line is split. */
+    fun wrap(t: String, p: Paint, width: Float): List<String> {
         val out = ArrayList<String>()
-        var start = 0
-        for (line in 0 until maxLines) {
-            if (start >= words.size) break
-            if (line == maxLines - 1) { out.add(fit(words.subList(start, words.size).joinToString(" "), p, width)); start = words.size; break }
-            var end = start + 1
-            while (end < words.size && p.measureText(words.subList(start, end + 1).joinToString(" ")) <= width) end++
-            out.add(fit(words.subList(start, end).joinToString(" "), p, width))
-            start = end
+        var line = ""
+        for (word in t.split(' ', '\n').filter { it.isNotEmpty() }) {
+            val joined = if (line.isEmpty()) word else "$line $word"
+            if (p.measureText(joined) <= width) { line = joined; continue }
+            if (line.isNotEmpty()) out.add(line)
+            var rest = word
+            while (p.measureText(rest) > width && rest.length > 1) {
+                var n = p.breakText(rest, true, width, null).coerceIn(1, rest.length - 1)
+                if (n > 1 && Character.isHighSurrogate(rest[n - 1])) n-- // never half an emoji
+                out.add(rest.substring(0, n)); rest = rest.substring(n)
+            }
+            line = rest
         }
+        if (line.isNotEmpty() || out.isEmpty()) out.add(line)
         return out
     }
 
@@ -241,8 +240,7 @@ object TodoArt {
 
     /** [hour] overrides the time of day (for previews). */
     fun render(ctx: Context, w: Float, h: Float, list: String, tasks: List<Task>, dark: Boolean, hour: Float? = null): Bitmap {
-        val g = geo(w, h)
-        val shown = lines(tasks, g.maxRows)
+        val g = lay(ctx, w, h, list, tasks)
         val p = Pal.of(dark).at(hour ?: hourNow())
 
         val s = com.stickerbook.app.widget.Crisp.scale(ctx, w, h)
@@ -253,9 +251,8 @@ object TodoArt {
         cv.scale(bw / w, bh / h)
 
         val card = g.card
-        val r = if (g.wide) 28f else 24f
-        val hr = hour ?: hourNow()
-        val reg = TodoFonts.regular(ctx); val med = TodoFonts.medium(ctx); val semi = TodoFonts.semibold(ctx)
+        val r = 24f
+        val med = TodoFonts.medium(ctx); val semi = TodoFonts.semibold(ctx)
         fun tp(size: Float, color: Int, tf: Typeface) = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply {
             textSize = size; this.color = color; typeface = tf
         }
@@ -285,22 +282,22 @@ object TodoArt {
         stroke.color = if (dark) 0x40FFFFFF else 0x14000000; stroke.strokeWidth = 0.9f
         cv.drawRoundRect(RectF(card.left + 0.5f, card.top + 0.5f, card.right - 0.5f, card.bottom - 0.5f), r - 0.5f, r - 0.5f, stroke)
 
-        // the dial
-        val (frac, big, small) = dialText(list, tasks)
-        val dl = g.dial
-        if (g.wide) drawDial(cv, ctx, dl.centerX(), dl.centerY(), dl.width(), frac, big, small, hr, p)
-        else if (dl.width() > 0f) drawDial(cv, ctx, dl.centerX(), dl.centerY(), dl.width(), frac ?: 0f, null, null, hr, p)
+        // how much is done, as a line
+        val frac = dialText(list, tasks).first ?: 0f
+        fill.color = p.rule
+        cv.drawRoundRect(g.bar, 1.5f, 1.5f, fill)
+        if (frac > 0f) { fill.color = p.ink; cv.drawRoundRect(RectF(g.bar.left, g.bar.top, g.bar.left + maxOf(3f, g.bar.width() * frac), g.bar.bottom), 1.5f, 1.5f, fill) }
 
-        // title and date
-        val name = Lists.label(list)
-        val pTitle = tp(if (g.wide) 18f else if (g.dial.width() > 0f) 16f else 15f, p.ink, semi)
-        val titleMax = if (g.wide) 100f else (g.switch?.left ?: (card.right - PAD)) - g.titleX - 8f
-        text(fit(name, pTitle, titleMax), g.titleX, g.titleCy, pTitle, g.titleAlign)
-        g.dateCy?.let { dcy ->
-            val label = if (g.wide) bestDate("EEEdMMM").uppercase() else if (frac == null) "$big AHEAD" else "$big DONE"
-            val pd = mono(ctx, 9f, p.mut, 0.12f)
-            text(fit(label, pd, if (g.wide) 100f else titleMax), g.titleX, dcy, pd, g.titleAlign)
-        }
+        // the list's name, and how many tasks didn't fit; shorter words when it's narrow, never cut ones
+        val pName = mono(ctx, 9f, p.ink, 0.1f); val pMore = mono(ctx, 9f, p.mut, 0.1f)
+        val room = (listOfNotNull(g.button?.takeIf { it.bottom < g.footCy + 12f }?.left, g.switch?.left, g.right + 8f).min()) - 8f - g.left
+        val name = Lists.label(list).uppercase()
+        val names = listOf(name, if (list == Lists.UPCOMING) "AHEAD" else name, "")
+        val mores = if (g.more > 0) listOf("+${g.more} MORE", "+${g.more}") else listOf("")
+        fun wide(n: String, m: String) = (if (n.isEmpty()) 0f else pName.measureText(n) + 5f) + pMore.measureText(m)
+        val (nm, mr) = names.flatMap { n -> mores.map { n to it } }.firstOrNull { wide(it.first, it.second) <= room } ?: ("" to mores.last())
+        text(nm, g.left, g.footCy, pName)
+        text(mr, g.left + wide(nm, ""), g.footCy, pMore)
 
         // the list switch: T U A
         g.switch?.let { sw ->
@@ -308,88 +305,54 @@ object TodoArt {
             cv.drawRoundRect(sw, sw.height() / 2f, sw.height() / 2f, fill)
             val cell = sw.width() / 3f
             val idx = Lists.all.indexOf(list).coerceAtLeast(0)
-            val knob = RectF(sw.left + cell * idx + 2.5f, sw.top + 2.5f, sw.left + cell * (idx + 1) - 2.5f, sw.bottom - 2.5f)
+            val knob = RectF(sw.left + cell * idx + 2f, sw.top + 2f, sw.left + cell * (idx + 1) - 2f, sw.bottom - 2f)
             fill.color = 0x26000000
             cv.drawRoundRect(RectF(knob.left, knob.top + 1f, knob.right, knob.bottom + 1f), knob.height() / 2f, knob.height() / 2f, fill)
             fill.color = p.knob
             cv.drawRoundRect(knob, knob.height() / 2f, knob.height() / 2f, fill)
             Lists.all.forEachIndexed { i, l ->
-                val pt = mono(ctx, 10f, if (i == idx) p.ink else p.mut, 0.04f)
+                val pt = mono(ctx, 9f, if (i == idx) p.ink else p.mut, 0.04f)
                 text(Lists.label(l).take(1), sw.left + cell * i + cell / 2f, sw.centerY(), pt, Paint.Align.CENTER)
             }
         }
 
-        // the rows
-        val rightEdge = card.right - PAD
-        val numW = if (g.numbers) 18f else 0f
-        val checkCx = g.rowsLeft + numW + 8f
-        val textX = checkCx + 8f + 9f
-        val pRow = tp(13f, p.ink, med)
-        val pRow2 = tp(12f, p.ink, med)
-        val pDone = tp(13f, p.mut, reg).apply { isStrikeThruText = true }
-        val pDone2 = tp(12f, p.mut, reg).apply { isStrikeThruText = true }
+        // the tasks
+        val pRow = tp(g.size, p.ink, med)
+        val pDone = tp(g.size, p.mut, med).apply { isStrikeThruText = true }
         val pMeta = mono(ctx, 8.5f, p.mut, 0.08f)
-        val pNum = mono(ctx, 9f, p.mut)
-        if (shown.isEmpty() && g.maxRows > 0) {
+        if (tasks.isEmpty()) {
             val head = when (list) { Lists.UPCOMING -> "Nothing ahead"; Lists.ANYTIME -> "A blank page"; else -> "All clear" }
             val hint = if (g.button == null) "TAP TO ADD_" else "USE + ADD_"
-            val ph = tp(15f, p.ink, semi)
-            text(fit(head, ph, rightEdge - g.rowsLeft), g.rowsLeft, g.rowsTop + g.rowH / 2f + 4f, ph)
-            if (g.maxRows >= 2) text(fit(hint, pMeta, rightEdge - g.rowsLeft), g.rowsLeft, g.rowsTop + g.rowH * 1.5f, pMeta)
+            text(head, g.left, g.listTop + 14f, tp(15f, p.ink, semi))
+            if (g.listTop + 36f < g.footCy - 10f) text(hint, g.left, g.listTop + 31f, pMeta)
         }
         stroke.color = p.rule; stroke.strokeWidth = 0.9f
-        shown.forEachIndexed { i, ln ->
-            val top = g.rowsTop + i * g.rowH
-            val cy = top + g.rowH / 2f
-            cv.drawLine(g.rowsLeft, top, rightEdge, top, stroke)
-            val t = ln.task
-            if (t == null) {
-                text("+${ln.more} MORE", g.rowsLeft + numW, cy, pMeta)
-                return@forEachIndexed
-            }
-            if (g.numbers) text("%02d".format(i + 1), g.rowsLeft, cy, pNum)
+        val cx = g.right - TICK
+        g.rows.forEachIndexed { i, row ->
+            val t = row.task
+            if (i > 0) cv.drawLine(g.left, row.top, g.right, row.top, stroke)
+            val pt = if (t.done) pDone else pRow
+            var cy = row.top + GAP + g.lineH / 2f
+            // the circle, level with the first line. Red: a priority.
             if (t.done) {
                 fill.color = p.ink
-                cv.drawCircle(checkCx, cy, 8f, fill)
-                val ck = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = p.paper; strokeWidth = 1.8f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
-                cv.drawPath(Path().apply { moveTo(checkCx - 3.6f, cy + 0.2f); lineTo(checkCx - 1f, cy + 2.9f); lineTo(checkCx + 3.8f, cy - 2.7f) }, ck)
+                cv.drawCircle(cx, cy, TICK, fill)
+                cv.drawPath(Path().apply { moveTo(cx - 2.2f, cy + 0.1f); lineTo(cx - 0.6f, cy + 1.8f); lineTo(cx + 2.4f, cy - 1.7f) },
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = p.paper; strokeWidth = 1.2f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND })
             } else {
-                val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.6f; color = p.ink }
-                cv.drawCircle(checkCx, cy, 7.4f, ring)
+                if (t.priority) { fill.color = ColorUtils.setAlphaComponent(p.red, 0x2E); cv.drawCircle(cx, cy, TICK, fill) }
+                cv.drawCircle(cx, cy, TICK - 0.7f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.4f; color = if (t.priority) p.red else p.ink })
             }
-            var right = rightEdge
-            if (t.priority && !t.done) {
-                fill.color = p.red
-                cv.drawCircle(right - 3.5f, cy, 3.5f, fill)
-                right -= 11f
-            }
-            val meta = when {
-                list == Lists.UPCOMING -> TodoStore.dueLabel(t.due)?.uppercase()
-                t.routine -> "ROUTINE"
-                else -> null
-            }
-            var avail = right - textX
-            if (meta != null) {
-                val mw = pMeta.measureText(meta)
-                if (avail - mw - 8f >= 60f) { text(meta, right, cy, pMeta, Paint.Align.RIGHT); right -= mw + 8f; avail = right - textX }
-            }
-            val main = if (t.done) pDone else pRow
-            val small2 = if (t.done) pDone2 else pRow2
-            if (g.rowH >= 36f && main.measureText(t.title) > avail) {
-                val parts = wrap(t.title, small2, avail, 2)
-                if (parts.size == 2) {
-                    text(parts[0], textX, cy - 7.5f, small2)
-                    text(parts[1], textX, cy + 7.5f, small2)
-                } else text(parts[0], textX, cy, small2)
-            } else text(fit(t.title, main, avail), textX, cy, main)
+            row.words.forEach { text(it, g.left, cy, pt); cy += g.lineH }
+            row.meta?.let { m -> if (row.metaBelow) text(m, g.left, cy - g.lineH / 2f + META_H / 2f, pMeta) else text(m, g.left + pt.measureText(row.words.last()) + 8f, cy - g.lineH, pMeta) }
         }
 
         // the Add/Edit button: a dark pill
         g.button?.let { b ->
             fill.color = p.btn
             cv.drawRoundRect(b, b.height() / 2f, b.height() / 2f, fill)
-            val pb = mono(ctx, 10f, p.btnText, 0.1f)
-            text(if (g.wide) "+ ADD/EDIT" else "+ ADD / EDIT", b.centerX(), b.centerY(), pb, Paint.Align.CENTER)
+            val pb = mono(ctx, if (b.width() < 80f) 9f else 10f, p.btnText, 0.1f)
+            text(if (b.width() < 80f) "+ ADD" else "+ ADD / EDIT", b.centerX(), b.centerY(), pb, Paint.Align.CENTER)
         }
         return bmp
     }

@@ -71,6 +71,41 @@ class PreviewTest {
         }
     }
 
+    /** Long and awkward tasks at the real sizes: every word of every task that is shown must be there. */
+    @Test
+    fun wordsAreComplete() {
+        val far = "Ask the landlord about the washing machine, the hallway light, the broken letterbox and when the painters are coming back"
+        val today = listOf(
+            Task("1", "Call the plumber about the kitchen tap before noon", priority = true), Task("2", "Buy oranges, bread and milk on the way home"),
+            Task("3", "Send Maya the photos from Sunday"), Task("4", "Stretch for ten minutes", routine = true), Task("5", "Morning walk", done = true),
+        )
+        val upcoming = listOf(
+            Task("6", "Book flights for the trip to see everyone", list = Lists.UPCOMING, due = TodoStore.inDays(1)), Task("7", "Dentist", list = Lists.UPCOMING, due = TodoStore.inDays(4)),
+            Task("8", "https://example.com/a-very-long-address-without-any-space", list = Lists.UPCOMING, due = TodoStore.inDays(12)),
+        )
+        val sets = listOf(Triple("a", Lists.TODAY, today), Triple("b", Lists.UPCOMING, upcoming), Triple("c", Lists.TODAY, listOf(Task("9", far, priority = true)) + today), Triple("d", Lists.TODAY, emptyList()))
+        val sizes = listOf(264f to 178f, 170f to 178f, 356f to 270f, 170f to 270f, 120f to 120f)
+        val d = ctx.resources.displayMetrics.density; val gap = 14f
+        val sheet = Bitmap.createBitmap(((gap + sizes.sumOf { (it.first + gap).toDouble() }.toFloat()) * d).toInt(), ((gap + sets.size * (270f + gap)) * d).toInt(), Bitmap.Config.ARGB_8888)
+        val c = Canvas(sheet); wallpaper(c, sheet.width.toFloat(), sheet.height.toFloat(), false)
+        sets.forEachIndexed { row, (_, list, tasks) ->
+            var x = gap
+            for ((w, h) in sizes) {
+                val g = TodoArt.lay(ctx, w, h, list, tasks)
+                org.junit.Assert.assertEquals(tasks.size, g.rows.size + g.more)
+                if (tasks.isNotEmpty()) org.junit.Assert.assertTrue("$w x $h shows nothing", g.rows.isNotEmpty())
+                g.rows.forEach { r ->
+                    if (w >= 160f) org.junit.Assert.assertEquals(r.task.title.replace(" ", ""), r.words.joinToString("").replace(" ", ""))
+                    org.junit.Assert.assertTrue("a task must not lie under the slider", r.bottom <= g.footCy - 10f)
+                }
+                val art = TodoArt.render(ctx, w, h, list, tasks, row == 1, 9f)
+                c.drawBitmap(art, null, RectF(x * d, (gap + row * (270f + gap)) * d, (x + w) * d, (gap + row * (270f + gap) + h) * d), Paint(Paint.FILTER_BITMAP_FLAG))
+                x += w + gap
+            }
+        }
+        save(sheet, "todo-words.png")
+    }
+
     @Test
     fun widget() {
         TodoStore.save(ctx, sample())

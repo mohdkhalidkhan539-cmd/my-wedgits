@@ -36,7 +36,7 @@ class PickerPreviewTest {
     fun pictures() {
         val hour = 9f
         val tasks = listOf(
-            Task("1", "Call the plumber", priority = true), Task("2", "Buy oranges and bread"),
+            Task("1", "Call the plumber about the kitchen tap before noon", priority = true), Task("2", "Buy oranges and bread"),
             Task("3", "Water the plants", routine = true), Task("4", "Morning walk", done = true, routine = true), Task("5", "Reply to Maya", done = true),
         )
         val week = listOf(6200, 9100, 4300, 11800, 8050, 7400, 5321).mapIndexed { i, v -> StepStore.keyDaysAgo(6 - i) to v }

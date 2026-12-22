@@ -71,7 +71,9 @@ Every widget is one card built the same way:
 2. **Identity:** a title in the sans, a mono caption under it (date or count).
 3. **No day ring or strip.** Dials are a flat face with one progress arc. Never a ring around something the user chose
    to make special (a favourite).
-4. **Content:** hairline rows or a single large item, ink on grey.
+4. **Content:** hairline rows or a single large item, ink on grey. What the owner wrote is never cut: it takes more
+   lines, and the circles, labels and slider around it stay small (the Tasks widget: words first, circle on the right,
+   progress as a thin line on top, name and slider at the bottom).
 5. **Control:** at most one slider and one key (`+ ADD / EDIT`). If there is no room for the key, the whole widget is
    the key.
 6. **Sizes:** design the *smallest* size first; bigger sizes add rows and the dial, they never add decoration.

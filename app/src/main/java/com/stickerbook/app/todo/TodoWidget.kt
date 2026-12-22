@@ -48,8 +48,8 @@ import kotlinx.coroutines.withContext
 /**
  * The to-do list on the home screen. The card is drawn as one picture that fits the widget's size
  * (a bigger widget shows more tasks), with invisible tap areas over it:
- * - a task's row ticks it
- * - the switch in the header steps through Today, Upcoming and Anytime (each widget remembers its own)
+ * - a task, anywhere on it, ticks it
+ * - the slider at the bottom steps through Today, Upcoming and Anytime (each widget remembers its own)
  * - Add/Edit Task opens the Tasks app; on a widget too small for that button, the rest of the card does
  *
  * Each widget keeps a small state (which list, and a counter). Bumping the counter is what makes a widget
@@ -73,26 +73,18 @@ class TodoWidget : GlanceAppWidget() {
         val w = size.width.value.coerceAtLeast(80f)
         val h = size.height.value.coerceAtLeast(80f)
         val tasks = TodoStore.shown(TodoStore.load(ctx), list)
-        val g = TodoArt.geo(w, h)
-        val shown = TodoArt.lines(tasks, g.maxRows)
+        val g = TodoArt.lay(ctx, w, h, list, tasks)
         val art = TodoArt.render(ctx, w, h, list, tasks, isDark(ctx))
         val open = actionStartActivity<OpenScreen>(actionParametersOf(OpenScreen.SCREEN to OpenScreen.TASKS, LIST to list))
 
-        val root = if (g.button == null) GlanceModifier.fillMaxSize().clickable(open) else GlanceModifier.fillMaxSize()
-        Box(root) {
+        // anywhere that isn't a task or the slider opens the Tasks app
+        Box(GlanceModifier.fillMaxSize().clickable(open)) {
             Image(ImageProvider(art), "To-do list: ${Lists.label(list)}", GlanceModifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
             // invisible tap areas, each placed exactly over what the picture draws there
-            g.switch?.let { sw ->
-                Hit(sw.left - 4f, sw.top - 4f, sw.width() + 8f, sw.height() + 8f, actionRunCallback<SwitchList>())
-            }
-            shown.forEachIndexed { i, ln ->
-                val t = ln.task
-                if (t != null) {
-                    Hit(g.rowsLeft - 6f, g.rowsTop + i * g.rowH, g.card.right - g.rowsLeft + 6f, g.rowH,
-                        actionRunCallback<ToggleTask>(actionParametersOf(TASK to t.id)))
-                }
-            }
-            g.button?.let { b -> Hit(b.left - 3f, b.top - 3f, b.width() + 6f, b.height() + 6f, open) }
+            g.rows.forEach { r -> Hit(g.card.left, r.top, g.card.width(), r.bottom - r.top, actionRunCallback<ToggleTask>(actionParametersOf(TASK to r.task.id))) }
+            // last, so it wins where they touch
+            g.switch?.let { sw -> Hit(sw.left - 6f, sw.top - 3f, sw.width() + 12f, sw.height() + 9f, actionRunCallback<SwitchList>()) }
+            g.button?.let { b -> Hit(b.left - 2f, b.top - 1f, b.width() + 2f, b.height() + 6f, open) }
         }
     }
 
