@@ -24,11 +24,13 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 /**
@@ -132,7 +134,11 @@ object MusicHub {
     private fun changed(c: Context, song: Boolean) {
         if (song) songDirty = true
         job?.cancel()
-        job = scope.launch { delay(150); look(c) }
+        job = scope.launch {
+            delay(150)
+            // from here on it must finish: cut off between saving and drawing, the widget would keep the old button
+            withContext(NonCancellable) { look(c) }
+        }
     }
 
     private suspend fun look(c: Context) {
@@ -144,9 +150,9 @@ object MusicHub {
                 ?: (if (old == null) list.firstOrNull { !titleOf(it.metadata).isNullOrBlank() } else null)
             if (m == null) {
                 // the app was closed: keep its last song, stopped where it was
-                if (old == null || !old.playing) return@withLock false
+                if (old == null || (!old.playing && !old.live)) return@withLock false
                 val now = SystemClock.elapsedRealtime()
-                MusicStore.save(c, old.copy(playing = false, pos = old.posNow(now), posAt = now))
+                MusicStore.save(c, old.turned(false, now).copy(live = false))
                 return@withLock true
             }
             val meta = m.metadata
@@ -161,7 +167,7 @@ object MusicHub {
             }
             MusicStore.save(c, new)
             val now = SystemClock.elapsedRealtime()
-            song || cover || new.playing != old?.playing || new.dur != old.dur || abs(new.posNow(now) - old.posNow(now)) > 3000
+            song || cover || new.playing != old?.playing || !old.live || new.dur != old.dur || abs(new.posNow(now) - old.posNow(now)) > 3000
         }
         if (redraw) MusicWidget.refreshAll(c)
     }
@@ -188,7 +194,7 @@ object MusicHub {
         return Track(
             m.packageName, titleOf(meta) ?: app,
             text(meta, MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, MediaMetadata.METADATA_KEY_AUTHOR) ?: app,
-            playing(st), pos, now, meta?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0L) ?: 0L, speed,
+            playing(st), pos, now, meta?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0L) ?: 0L, speed, live = true,
         )
     }
 
@@ -207,19 +213,38 @@ object MusicHub {
         }.getOrNull()
     }
 
+    /** Asks the app that played last to play, even if its player is gone. */
+    fun playKey(c: Context) {
+        val am = c.getSystemService(AudioManager::class.java)
+        press(KeyEvent.KEYCODE_MEDIA_PLAY) { am.dispatchMediaKeyEvent(it) }
+    }
+
+    private fun press(code: Int, send: (KeyEvent) -> Unit) {
+        send(KeyEvent(KeyEvent.ACTION_DOWN, code)); send(KeyEvent(KeyEvent.ACTION_UP, code))
+    }
+
     /** The button: pauses what's playing, else carries on with the last song. */
     suspend fun playPause(c: Context) {
+        val old = MusicStore.load(c)
         val list = active(c)
-        val m = list.firstOrNull { playing(it.playbackState) } ?: list.firstOrNull { it.packageName == MusicStore.load(c)?.pkg }
-        if (m != null) {
-            if (playing(m.playbackState)) m.transportControls.pause() else m.transportControls.play()
-        } else {
-            // its player is gone: Android passes the play key on to the app that played last
-            val am = c.getSystemService(AudioManager::class.java)
-            am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY))
-            am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY))
-        }
-        delay(400)
+        val m = list.firstOrNull { playing(it.playbackState) } ?: list.firstOrNull { it.packageName == old?.pkg }
+        val on = !playing(m?.playbackState)
+        // turn the button over at once, so the press is seen; the app's own answer corrects it below
+        if (old != null) lock.withLock { MusicStore.save(c, old.turned(on, SystemClock.elapsedRealtime())) }
+        if (m == null) playKey(c) else if (on) m.transportControls.play() else m.transportControls.pause()
+        MusicWidget.refreshAll(c)
+        if (m != null && !settled(m, on)) {
+            // some apps only listen to a headset's buttons
+            press(if (on) KeyEvent.KEYCODE_MEDIA_PLAY else KeyEvent.KEYCODE_MEDIA_PAUSE) { m.dispatchMediaButtonEvent(it) }
+            settled(m, on)
+        } else if (m == null) delay(1500)
         look(c)
+        MusicWidget.refreshAll(c)
+    }
+
+    /** Waits up to a second for the app to do as asked. */
+    private suspend fun settled(m: MediaController, on: Boolean): Boolean {
+        repeat(10) { if (playing(m.playbackState) == on) return true; delay(100) }
+        return playing(m.playbackState) == on
     }
 }

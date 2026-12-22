@@ -72,4 +72,37 @@ class MusicTapLogicTest {
         Robolectric.buildActivity(OpenMusic::class.java).create()
         assertEquals(player, shadowOf(app).nextStartedActivity?.component)
     }
+
+    private fun allowed(t: Track) {
+        shadowOf(app.getSystemService(NotificationManager::class.java)).setNotificationListenerAccessGranted(MusicStore.component(app), true)
+        MusicStore.save(app, t)
+    }
+
+    @Test
+    fun keyReachesThePlayer() {
+        allowed(Track("com.example.player", "Song", "Artist", true, live = true))
+        val t = taps()
+        assertEquals(2, t.size)
+        t[1].performClick(); shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(null, shadowOf(app).nextStartedActivity)
+        assertTrue(shadowOf(app).broadcastIntents.any { it.component?.className?.contains("ActionCallback") == true })
+    }
+
+    @Test
+    fun keyOpensAClosedPlayer() {
+        allowed(Track("com.example.player", "Song", "Artist", false, live = false))
+        val t = taps()
+        t[1].performClick(); shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(shadowOf(app).nextStartedActivity.getBooleanExtra("play", false))
+        t[0].performClick(); shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(false, shadowOf(app).nextStartedActivity.getBooleanExtra("play", false))
+    }
+
+    @Test
+    fun buttonNeverLiesAboutAPlayerThatIsGone() {
+        allowed(Track("com.example.player", "Song", "Artist", true, pos = 5_000, dur = 100_000, live = true))
+        runBlocking { MusicHub.playPause(app) } // no player answers here: it must still end, stopped, and say so
+        val now = MusicStore.load(app)!!
+        assertEquals(false, now.playing); assertEquals(false, now.live)
+    }
 }

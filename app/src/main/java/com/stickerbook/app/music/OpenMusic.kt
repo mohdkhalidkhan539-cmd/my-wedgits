@@ -13,6 +13,7 @@ class OpenMusic : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val t = MusicStore.load(this)
+        if (t != null && intent.getBooleanExtra("play", false)) runCatching { MusicHub.playKey(this) }
         when {
             !MusicStore.allowed(this) -> {
                 val opened = MusicApps.allow(this).any(::open)

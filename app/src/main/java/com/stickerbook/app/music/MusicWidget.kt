@@ -13,6 +13,7 @@ import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -67,7 +68,10 @@ class MusicWidget : GlanceAppWidget() {
             // the key, exactly over the one in the picture (a little bigger, so it's easy to hit)
             if (t != null) MusicArt.geo(w, h).key?.let { k ->
                 Box(GlanceModifier.fillMaxSize().padding(start = (k.left - 4f).dp, top = (k.top - 4f).dp)) {
-                    Box(GlanceModifier.width((k.width() + 8f).dp).height((k.height() + 8f).dp).clickable(actionRunCallback<PlayPause>())) {}
+                    Box(GlanceModifier.width((k.width() + 8f).dp).height((k.height() + 8f).dp).clickable(
+                        // the music app was closed: only opening it is sure to work, so do that and ask it to play
+                        if (t.live) actionRunCallback<PlayPause>() else actionStartActivity<OpenMusic>(actionParametersOf(PLAY to true)),
+                    )) {}
                 }
             }
         }
@@ -75,6 +79,8 @@ class MusicWidget : GlanceAppWidget() {
 
     companion object {
         val REV = intPreferencesKey("rev")
+        /** passed to [OpenMusic]: also start playing */
+        val PLAY = ActionParameters.Key<Boolean>("play")
 
         suspend fun refreshAll(c: Context) {
             val ids = runCatching { GlanceAppWidgetManager(c).getGlanceIds(MusicWidget::class.java) }.getOrDefault(emptyList())
