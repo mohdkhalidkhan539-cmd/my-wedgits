@@ -116,6 +116,31 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/music_widget_info" />
         </receiver>
+        <!-- The same music on a record player -->
+        <receiver
+            android:name=".music.VinylWidget"
+            android:exported="true"
+            android:label="@string/widget_vinyl_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/vinyl_widget_info" />
+        </receiver>
+        <receiver android:name=".music.VinylTap" android:exported="false" />
+        <!-- Opened by the home screen when the widget is placed or edited: picks its background -->
+        <activity
+            android:name=".music.VinylSetup"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/widget_vinyl_name"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Tasks">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
         <!-- Android shows other apps' players only to an app with notification access. The filter below asks it to
              keep the notifications themselves to itself. -->
         <service

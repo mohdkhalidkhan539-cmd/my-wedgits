@@ -11,5 +11,7 @@
     <string name="widget_todo_description">Your to-do lists, Today, Upcoming and Anytime: tick tasks right on your home screen</string>
     <string name="widget_music_name">Music</string>
     <string name="widget_music_description">What\'s playing in any app, or what played last. Play and pause here; tap to open the music app.</string>
+    <string name="widget_vinyl_name">Vinyl</string>
+    <string name="widget_vinyl_description">Your music on a record player. Tap the record to play or pause; tap beside it to open the music app.</string>
     <string name="music_access_name">Music widget</string>
 </resources>

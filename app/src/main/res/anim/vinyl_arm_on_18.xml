@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rotate xmlns:android="http://schemas.android.com/apk/res/android" android:duration="750" android:fromDegrees="-18" android:interpolator="@android:interpolator/fast_out_slow_in" android:pivotX="87.647%" android:pivotY="12.921%" android:toDegrees="0" />

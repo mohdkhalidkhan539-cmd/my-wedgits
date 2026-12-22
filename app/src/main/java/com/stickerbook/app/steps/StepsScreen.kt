@@ -161,7 +161,7 @@ private fun DialView(dial: Dp, frac: Float?, big: String, small: String?, scale:
 
 /** A few choices as a slider: the knob glides to the one you pick. */
 @Composable
-private fun OptionSlider(options: List<String>, idx: Int, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
+internal fun OptionSlider(options: List<String>, idx: Int, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
     val at by animateFloatAsState(idx.toFloat(), tween(260, easing = FastOutSlowInEasing), label = "opt")
     BoxWithConstraints(modifier.height(40.dp).clip(CircleShape).background(Track)) {
         val segW = maxWidth / options.size

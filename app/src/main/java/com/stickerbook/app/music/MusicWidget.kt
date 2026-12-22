@@ -82,7 +82,9 @@ class MusicWidget : GlanceAppWidget() {
         /** passed to [OpenMusic]: also start playing */
         val PLAY = ActionParameters.Key<Boolean>("play")
 
+        /** Redraws everything that shows the music: these widgets and the Vinyl ones. */
         suspend fun refreshAll(c: Context) {
+            Vinyl.refresh(c)
             val ids = runCatching { GlanceAppWidgetManager(c).getGlanceIds(MusicWidget::class.java) }.getOrDefault(emptyList())
             ids.forEach { id ->
                 runCatching {

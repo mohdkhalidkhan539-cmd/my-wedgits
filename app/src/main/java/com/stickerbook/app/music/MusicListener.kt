@@ -98,7 +98,8 @@ object MusicHub {
             val power = c.getSystemService(PowerManager::class.java)
             var idle = 0
             while (true) {
-                delay(10_000)
+                // the white line on the record is seen growing, so it moves more often than the ring
+                repeat(5) { delay(2_000); if (power.isInteractive) Vinyl.tick(c) }
                 idle++
                 if (power.isInteractive && (MusicStore.load(c)?.playing == true || idle >= 60)) { idle = 0; MusicWidget.refreshAll(c) }
             }

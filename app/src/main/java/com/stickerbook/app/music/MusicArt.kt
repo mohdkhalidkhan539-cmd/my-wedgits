@@ -178,7 +178,7 @@ object MusicArt {
     }
 
     /** Two joined notes, about [size] across. */
-    private fun note(cv: Canvas, cx: Float, cy: Float, size: Float, color: Int) {
+    internal fun note(cv: Canvas, cx: Float, cy: Float, size: Float, color: Int) {
         val u = size / 12f
         val x = cx - 6f * u; val y = cy - 5.8f * u
         val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = Paint.Style.STROKE; strokeWidth = 1.4f * u; strokeJoin = Paint.Join.ROUND }

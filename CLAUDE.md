@@ -1,7 +1,7 @@
 # Stickerbook: how to work on this app
 
-One Android app (Kotlin, Compose, Glance) with four home screen widgets. Three open their own app: the moodboard
-(stickers), Tasks and Steps. Music shows what any app is playing and opens that app. No launcher icon. It is a personal app for one person's phone.
+One Android app (Kotlin, Compose, Glance) with five home screen widgets. Three open their own app: the moodboard
+(stickers), Tasks and Steps. Music shows what any app is playing and opens that app; Vinyl shows the same music as a record player. No launcher icon. It is a personal app for one person's phone.
 
 ## How the owner wants to work
 
@@ -42,4 +42,7 @@ and blur, a ring around favourites, the orange design, decorative extras, the fl
 - Music needs notification access (`music/MusicListener.kt`). It must never read notifications, only players.
 - A widget tap must open one of our own activities, never a settings page or another app directly (see
   `music/OpenMusic.kt`): the direct tap was silently lost on the owner's phone.
+- Vinyl (`music/VinylWidget.kt`) uses plain RemoteViews, not Glance: the home screen runs its animations (`res/anim`,
+  through `layoutAnimation`). A full update restarts them, so the white line moves with partial updates. The arm's
+  turning point is written in both `VinylArt` and `res/anim/vinyl_arm_*`: change them together.
 - Notification numbers: 7 is the moodboard's unlock service, 8 is the Steps nudge.
