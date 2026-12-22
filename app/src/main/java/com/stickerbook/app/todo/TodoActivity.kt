@@ -15,14 +15,15 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.stickerbook.app.backLeaves
 import com.stickerbook.app.ui.Tone
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
 /**
- * The Tasks app. It has no icon of its own: it opens only from the Tasks widget (Add/Edit Task), in its
- * own task so it stays apart from the Stickerbook moodboard. Every change redraws the widgets.
+ * The Tasks app. It has no icon of its own: it opens from the Tasks widget (Add/Edit Task), as one
+ * of the screens of the one Stickerbook app (see OpenScreen). Every change redraws the widgets.
  */
 class TodoActivity : ComponentActivity() {
     private var all by mutableStateOf<List<Task>>(emptyList())
@@ -33,6 +34,7 @@ class TodoActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        backLeaves()
         val kept = savedInstanceState?.getString("tab")
         if (kept != null) tab = kept else openOn(intent)
         reload()

@@ -33,12 +33,18 @@
             android:name="com.google.mlkit.vision.DEPENDENCIES"
             android:value="subject_segment" />
 
+        <!-- The one way in: the icon, the widgets and shares all arrive here, and it opens the right screen in the one
+             Stickerbook task. All screens below share that task, so recent apps show a single Stickerbook: give them no
+             taskAffinity and no singleTask (that would close the screens above). -->
         <activity
-            android:name=".MainActivity"
+            android:name=".OpenScreen"
             android:exported="true"
             android:launchMode="singleTask"
-            android:windowSoftInputMode="adjustResize">
-            <!-- The icon in the app drawer is the widget collection below; the moodboard opens from its widget -->
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
             <!-- "Share to Stickerbook" from the gallery or any app -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -57,39 +63,34 @@
             </intent-filter>
         </activity>
 
-        <!-- The icon in the app drawer: the collection of widgets, each ready to be put on the home screen -->
+        <!-- The moodboard -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- The collection of widgets, each ready to be put on the home screen: what the icon opens -->
         <activity
             android:name=".gallery.GalleryActivity"
-            android:exported="true"
+            android:exported="false"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
-            android:launchMode="singleTask"
-            android:taskAffinity="com.stickerbook.app.gallery"
-            android:theme="@style/Theme.Tasks">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Tasks" />
 
-        <!-- The Tasks app: opens only from the Tasks widget, in its own task, apart from the moodboard -->
         <activity
             android:name=".todo.TodoActivity"
             android:exported="false"
-            android:label="@string/todo_app_name"
-            android:taskAffinity="com.stickerbook.app.tasks"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
-            android:launchMode="singleTask"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.Tasks"
             android:windowSoftInputMode="adjustResize" />
 
-        <!-- Steps: opens only from its widget, in its own task, with no icon of its own -->
         <activity
             android:name=".steps.StepsActivity"
             android:exported="false"
-            android:label="@string/steps_app_name"
-            android:taskAffinity="com.stickerbook.app.steps"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
-            android:launchMode="singleTask"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.Tasks" />
 
         <receiver

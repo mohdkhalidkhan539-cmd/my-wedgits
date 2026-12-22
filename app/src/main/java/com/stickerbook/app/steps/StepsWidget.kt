@@ -17,6 +17,7 @@ import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
+import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -31,6 +32,7 @@ import androidx.glance.layout.ContentScale
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
+import com.stickerbook.app.OpenScreen
 import com.stickerbook.app.R
 import com.stickerbook.app.todo.isDark
 import kotlinx.coroutines.CoroutineScope
@@ -62,7 +64,7 @@ class StepsWidget : GlanceAppWidget() {
         val art = StepsArt.render(
             ctx, w, h, StepStore.steps(ctx), StepStore.goal(ctx), StepStore.lastDays(ctx, 7), StepStore.status(ctx), isDark(ctx),
         )
-        Box(GlanceModifier.fillMaxSize().clickable(actionStartActivity<StepsActivity>())) {
+        Box(GlanceModifier.fillMaxSize().clickable(actionStartActivity<OpenScreen>(actionParametersOf(OpenScreen.SCREEN to OpenScreen.STEPS)))) {
             Image(ImageProvider(art), "Steps today", GlanceModifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
         }
     }
@@ -155,7 +157,7 @@ object StepsNudge {
     fun post(c: Context, left: Int) {
         val nm = c.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("steps", "Steps", NotificationManager.IMPORTANCE_DEFAULT))
-        val open = PendingIntent.getActivity(c, 5, Intent(c, StepsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
+        val open = PendingIntent.getActivity(c, 5, OpenScreen.intent(c, OpenScreen.STEPS), PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(c, "steps")
             .setSmallIcon(R.drawable.ic_stat_steps)
             .setContentTitle("${StepsArt.fmt(left)} steps to your goal")

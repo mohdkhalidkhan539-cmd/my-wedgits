@@ -22,6 +22,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.stickerbook.app.backLeaves
 import com.stickerbook.app.todo.TodoStore
 import com.stickerbook.app.ui.Tone
 import kotlinx.coroutines.Dispatchers
@@ -36,8 +37,8 @@ class StepsUi(
 )
 
 /**
- * The Steps app. It has no icon of its own: it opens only from the Steps widget, in its own task so it stays
- * apart from the moodboard.
+ * The Steps app. It has no icon of its own: it opens from the Steps widget, as one of the screens of
+ * the one Stickerbook app (see OpenScreen).
  */
 class StepsActivity : ComponentActivity() {
     private var ui by mutableStateOf<StepsUi?>(null)
@@ -63,6 +64,7 @@ class StepsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        backLeaves()
         load()
         // keeps the count live, only while the screen is in front of you
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.RESUMED) { while (true) { refresh(); delay(4000) } } }

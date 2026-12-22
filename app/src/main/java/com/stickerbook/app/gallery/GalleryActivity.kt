@@ -13,6 +13,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.stickerbook.app.backLeaves
 import com.stickerbook.app.R
 import com.stickerbook.app.music.MusicWidgetReceiver
 import com.stickerbook.app.music.VinylWidget
@@ -41,6 +42,7 @@ class GalleryActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        backLeaves()
         look()
         setContent {
             val sysDark = isSystemInDarkTheme()

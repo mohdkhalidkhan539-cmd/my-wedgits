@@ -37,6 +37,7 @@ import androidx.glance.layout.padding
 import androidx.glance.layout.width
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
+import com.stickerbook.app.OpenScreen
 import com.stickerbook.app.steps.StepTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -75,7 +76,7 @@ class TodoWidget : GlanceAppWidget() {
         val g = TodoArt.geo(w, h)
         val shown = TodoArt.lines(tasks, g.maxRows)
         val art = TodoArt.render(ctx, w, h, list, tasks, isDark(ctx))
-        val open = actionStartActivity<TodoActivity>(actionParametersOf(LIST to list))
+        val open = actionStartActivity<OpenScreen>(actionParametersOf(OpenScreen.SCREEN to OpenScreen.TASKS, LIST to list))
 
         val root = if (g.button == null) GlanceModifier.fillMaxSize().clickable(open) else GlanceModifier.fillMaxSize()
         Box(root) {

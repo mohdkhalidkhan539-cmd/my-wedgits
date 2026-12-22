@@ -1,6 +1,6 @@
 # Stickerbook: how to work on this app
 
-One Android app (Kotlin, Compose, Glance) with five home screen widgets. Three open their own app: the moodboard
+One Android app (Kotlin, Compose, Glance) with five home screen widgets. Three open their own screen of the app: the moodboard
 (stickers), Tasks and Steps. Music shows what any app is playing and opens that app; Vinyl shows the same music as a record player. The icon in the app drawer opens the widget
 collection (`gallery/`), which only shows the widgets and adds them; the apps still open from their widgets. It is a personal app for one person's phone.
 
@@ -43,6 +43,8 @@ and blur, a ring around favourites, the orange design, decorative extras, the fl
 - Music needs notification access (`music/MusicListener.kt`). It must never read notifications, only players.
 - A widget tap must open one of our own activities, never a settings page or another app directly (see
   `music/OpenMusic.kt`): the direct tap was silently lost on the owner's phone.
+- One card in recent apps: the icon, widgets, notifications and shares all go through `OpenScreen.kt`, which moves the
+  asked screen to the top of the one task without closing the others. Back always leaves for the home screen.
 - Vinyl (`music/VinylWidget.kt`) uses plain RemoteViews, not Glance: the home screen runs its animations (`res/anim`,
   through `layoutAnimation`). Any update, even a partial one, makes the home screen apply the whole widget again, so
   whatever an update adds starts over: the turning light is therefore a fixed ProgressBar in the layout, and a finished

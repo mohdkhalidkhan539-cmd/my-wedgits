@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        backLeaves()
         // Android may close the app while the camera is open: remember where the photo is going
         cameraUri = savedInstanceState?.getString("camera")?.let(Uri::parse)
         preferFastestRefresh()

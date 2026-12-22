@@ -11,6 +11,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
+import androidx.glance.action.actionParametersOf
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.compose.runtime.Composable
@@ -47,7 +48,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
-import com.stickerbook.app.MainActivity
+import com.stickerbook.app.OpenScreen
 import com.stickerbook.app.data.Library
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -108,7 +109,7 @@ class StickerWidget : GlanceAppWidget() {
             val sz = LocalSize.current
             val art = if (style == "none") floating(bmp) else onDial(ctx, bmp, sz.width.value.coerceAtLeast(60f), sz.height.value.coerceAtLeast(60f))
             Box(
-                GlanceModifier.fillMaxSize().clickable(actionStartActivity<MainActivity>()),
+                GlanceModifier.fillMaxSize().clickable(actionStartActivity<OpenScreen>(actionParametersOf(OpenScreen.SCREEN to OpenScreen.BOARD))),
                 contentAlignment = Alignment.Center,
             ) {
                 Image(ImageProvider(art), "Sticker", GlanceModifier.fillMaxSize(), contentScale = if (style == "none") ContentScale.Fit else ContentScale.FillBounds)
@@ -116,7 +117,7 @@ class StickerWidget : GlanceAppWidget() {
         } else {
             Box(
                 GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(Color(0xE61F1F21)).padding(16.dp)
-                    .clickable(actionStartActivity<MainActivity>()),
+                    .clickable(actionStartActivity<OpenScreen>(actionParametersOf(OpenScreen.SCREEN to OpenScreen.BOARD))),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

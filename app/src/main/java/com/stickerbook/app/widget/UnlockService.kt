@@ -14,7 +14,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import com.stickerbook.app.MainActivity
+import com.stickerbook.app.OpenScreen
 import com.stickerbook.app.R
 import kotlinx.coroutines.launch
 
@@ -38,7 +38,7 @@ class UnlockService : Service() {
             description = "Lets the Stickerbook widget change when you unlock your phone"
             setShowBadge(false)
         })
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val open = PendingIntent.getActivity(this, 0, OpenScreen.intent(this, OpenScreen.BOARD), PendingIntent.FLAG_IMMUTABLE)
         val n = Notification.Builder(this, "unlock")
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle("Sticker widget")
