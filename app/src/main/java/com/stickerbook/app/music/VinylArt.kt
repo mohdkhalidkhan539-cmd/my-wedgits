@@ -14,7 +14,7 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Shader
 import android.util.LruCache
-import com.stickerbook.app.RAD
+import com.stickerbook.app.R
 import com.stickerbook.app.todo.Pal
 import com.stickerbook.app.todo.TodoArt
 import com.stickerbook.app.todo.TodoFonts
