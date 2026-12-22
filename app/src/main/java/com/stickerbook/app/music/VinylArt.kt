@@ -14,7 +14,7 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Shader
 import android.util.LruCache
-import com.stickerbook.app.R
+import com.stickerbook.app.RAD
 import com.stickerbook.app.todo.Pal
 import com.stickerbook.app.todo.TodoArt
 import com.stickerbook.app.todo.TodoFonts
@@ -38,13 +38,13 @@ import kotlin.math.sqrt
 object VinylArt {
     const val W = 170f; const val H = 178f
     /** the record's centre and radius, its cover's radius, and the square around it (with room for its shadow) */
-    const val CX = 85f; const val CY = 87f; const val R = 67f
-    const val L = R * 0.46f
+    const val CX = 85f; const val CY = 87f; const val RAD = 67f
+    const val L = RAD * 0.46f
     const val HALF = 77f
     /** the arm's bearing and length. The arm's animations in res/anim turn about this same point. */
     private const val PX = 149f; private const val PY = 23f; private const val ARM = 86f
     private const val ARM_DRAWN = 100f // which way it lies in its picture, in degrees
-    private const val FIRST = R * 0.955f; private const val LAST = L * 1.17f
+    private const val FIRST = RAD * 0.955f; private const val LAST = L * 1.17f
     private const val GAP = 2.42f
 
     enum class Style { LIGHT, DARK, NONE }
@@ -60,7 +60,7 @@ object VinylArt {
         val dx = CX - PX; val dy = CY - PY; val d2 = dx * dx + dy * dy
         return ((atan2(dy, dx) - acos((ARM * ARM + d2 - dist * dist) / (2 * ARM * sqrt(d2)))) * 180 / PI).toFloat()
     }
-    val parked = aim(R + 6f)
+    val parked = aim(RAD + 6f)
     fun playing(q: Float) = aim(groove(q))
 
     /** Where the sheet sits in a widget of [w] x [h] dp: scale, left, top. */
@@ -113,7 +113,7 @@ object VinylArt {
             // the light on the record comes from the top left: a little of it falls on the card too
             c.drawRoundRect(card, r, r, paint { shader = LinearGradient(card.left, card.top, card.right, card.bottom, if (dark) 0x0CFFFFFF else 0x4DFFFFFF, if (dark) 0x1F000000 else 0x0D000000, Shader.TileMode.CLAMP) })
             c.save(); c.translate(ox, oy); c.scale(k, k)
-            hollow(c, CX, CY, R + 5f, dark); hollow(c, PX, PY, 13.5f, dark)
+            hollow(c, CX, CY, RAD + 5f, dark); hollow(c, PX, PY, 13.5f, dark)
             c.restore(); c.restore()
             c.drawRoundRect(RectF(card.left + .5f, card.top + .5f, card.right - .5f, card.bottom - .5f), r - .5f, r - .5f, paint { this.style = Paint.Style.STROKE; strokeWidth = .9f; color = if (dark) 0x40FFFFFF else 0x14000000 })
         }
@@ -140,8 +140,8 @@ object VinylArt {
     fun record(ctx: Context, s: Float, q: Float): Bitmap {
         val (out, c) = sheet(s, 2 * HALF, 2 * HALF)
         c.translate(HALF, HALF)
-        c.drawCircle(.8f, 1.3f, R - .2f, paint { color = 0x9E000000.toInt(); maskFilter = blur(2.2f) })
-        val half = R * 58f / 56f; val px = ceil(2 * half * s).toInt()
+        c.drawCircle(.8f, 1.3f, RAD - .2f, paint { color = 0x9E000000.toInt(); maskFilter = blur(2.2f) })
+        val half = RAD * 58f / 56f; val px = ceil(2 * half * s).toInt()
         c.drawBitmap(sprite(ctx, R.drawable.vinyl_record, px), null, box(0f, 0f, half), paint())
         val n = floor((FIRST - LAST) / GAP).toInt(); val at = q.coerceIn(0f, 1f) * n
         if (at > 0f) {
@@ -178,7 +178,7 @@ object VinylArt {
             }
         }
         // cut out (not clipped, which leaves jagged edges), then the edge where it meets the vinyl
-        c.drawPath(Path().apply { fillType = Path.FillType.INVERSE_EVEN_ODD; addCircle(0f, 0f, L * .985f, Path.Direction.CW); addCircle(0f, 0f, R * .031f, Path.Direction.CW) },
+        c.drawPath(Path().apply { fillType = Path.FillType.INVERSE_EVEN_ODD; addCircle(0f, 0f, L * .985f, Path.Direction.CW); addCircle(0f, 0f, RAD * .031f, Path.Direction.CW) },
             paint { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
         c.drawCircle(0f, 0f, L * .985f - .3f, paint { style = Paint.Style.STROKE; strokeWidth = .6f; color = 0x59000000 })
         return out
