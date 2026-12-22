@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -80,7 +81,7 @@ fun GalleryScreen(pieces: List<Piece>, placed: Set<String>, dark: Boolean, onAdd
             Text(now.tip, fontFamily = Mono, fontSize = 11.sp, letterSpacing = .08.em, color = Color(p.mut), maxLines = 1, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp))
             HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 50.dp), beyondViewportPageCount = 1) { i ->
                 Box(Modifier.fillMaxSize().padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                    Image(pictures[i], pieces[i].name, Modifier.fillMaxWidth().graphicsLayer {
+                    Image(pictures[i], pieces[i].name, Modifier.fillMaxWidth().aspectRatio(pictures[i].width / pictures[i].height.toFloat()).graphicsLayer {
                         val off = abs(pager.currentPage + pager.currentPageOffsetFraction - i).coerceAtMost(1f)
                         scaleX = 1f - .16f * off; scaleY = scaleX; alpha = 1f - .45f * off
                     }, contentScale = ContentScale.Fit)

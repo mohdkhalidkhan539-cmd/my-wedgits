@@ -42,12 +42,16 @@ class PickerPreviewTest {
         val week = listOf(6200, 9100, 4300, 11800, 8050, 7400, 5321).mapIndexed { i, v -> StepStore.keyDaysAgo(6 - i) to v }
         val song = MusicView(MusicView.Kind.SONG, "Copper Moon", "The Low Tides", true, .42f, pic("cover"), null)
         val dir = File("build/previews").apply { mkdirs() }
-        for (dark in listOf(false, true)) mapOf(
+        for (dark in listOf(false, true)) {
+            // the sticker card reads the light / dark setting by itself
+            ctx.getSharedPreferences("look", Context.MODE_PRIVATE).edit().putString("theme", if (dark) "dark" else "light").commit()
+            mapOf(
             "sticker" to onDial(ctx, pic("sticker"), 170f, 178f),
             "tasks" to TodoArt.render(ctx, 264f, 178f, Lists.TODAY, tasks, dark, hour),
             "steps" to StepsArt.render(ctx, 170f, 84f, 5321, 8000, week, StepStatus.OK, dark, hour),
             "music" to MusicArt.render(ctx, 170f, 178f, song, dark, hour),
             "vinyl" to VinylArt.whole(ctx, 170f, 178f, if (dark) VinylArt.Style.DARK else VinylArt.Style.LIGHT, hour, .42f, pic("cover"), VinylArt.Blank.NOTE, true),
-        ).forEach { (n, b) -> if (!dark || n != "sticker") File(dir, "picker-$n${if (dark) "-dark" else ""}.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        ).forEach { (n, b) -> File(dir, "picker-$n${if (dark) "-dark" else ""}.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        }
     }
 }
