@@ -57,7 +57,7 @@ jobs:
         run: |
           ./gradlew testDebugUnitTest --tests '*PreviewTest*' --tests '*LogicTest*' --no-daemon
           # also print them into the log, for tools that can read logs but not artifacts
-          for f in app/build/previews/*.jpg; do
+          for f in app/build/previews/*.jpg app/build/previews/picker-*.png; do
             echo "=====BEGIN $(basename "$f")"
             base64 -w 120 "$f"
             echo "=====END"
