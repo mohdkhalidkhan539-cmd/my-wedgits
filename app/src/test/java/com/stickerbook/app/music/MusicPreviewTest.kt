@@ -58,6 +58,30 @@ class MusicPreviewTest {
         }
     }
 
+    /** The moodboard's card and the others' must be the same size on the home screen. */
+    @Test
+    fun moodboardCardMatches() {
+        val d = ctx.resources.displayMetrics.density
+        fun edges(b: Bitmap): List<Int> {
+            val solid = { x: Int, y: Int -> (b.getPixel(x, y) ushr 24) > 250 }
+            val my = b.height / 2; val mx = b.width / 2
+            return listOf((0 until b.width).first { solid(it, my) }, (0 until b.width).last { solid(it, my) }, (0 until b.height).first { solid(mx, it) }, (0 until b.height).last { solid(mx, it) })
+        }
+        val gap = 12f
+        val sheet = Bitmap.createBitmap(((3 * gap + 2 * 170f) * d).toInt(), ((3 * gap + 184f + 150f) * d).toInt(), Bitmap.Config.ARGB_8888)
+        val c = Canvas(sheet); c.drawColor(0xFF5B6FC0.toInt())
+        var y = gap
+        for (h in listOf(184f, 150f)) {
+            val a = MusicArt.render(ctx, 170f, h, MusicView.ALLOW, false)
+            val b = com.stickerbook.app.widget.onDial(ctx, cover(), 170f, h)
+            assertEquals(edges(a), edges(b))
+            c.drawBitmap(a, gap * d, y * d, null); c.drawBitmap(b, (2 * gap + 170f) * d, y * d, null)
+            y += h + gap
+        }
+        File("build/previews").mkdirs()
+        File("build/previews/music-beside-moodboard.jpg").outputStream().use { sheet.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+    }
+
     @Test
     fun ring() {
         val t = Track("a", "Song", "Artist", true, pos = 10_000, posAt = 1_000, dur = 100_000)

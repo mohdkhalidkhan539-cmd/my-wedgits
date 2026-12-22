@@ -68,14 +68,12 @@ class StickerWidget : GlanceAppWidget() {
         if (bmp != null) {
             val ctx = LocalContext.current
             val sz = LocalSize.current
-            val side = minOf(sz.width.value, sz.height.value).coerceAtLeast(60f)
-            val px = (side * ctx.resources.displayMetrics.density).toInt().coerceIn(160, 900)
-            val art = if (style == "none") floating(bmp) else onDial(ctx, bmp, px)
+            val art = if (style == "none") floating(bmp) else onDial(ctx, bmp, sz.width.value.coerceAtLeast(60f), sz.height.value.coerceAtLeast(60f))
             Box(
                 GlanceModifier.fillMaxSize().clickable(actionStartActivity<MainActivity>()),
                 contentAlignment = Alignment.Center,
             ) {
-                Image(ImageProvider(art), "Sticker", GlanceModifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                Image(ImageProvider(art), "Sticker", GlanceModifier.fillMaxSize(), contentScale = if (style == "none") ContentScale.Fit else ContentScale.FillBounds)
             }
         } else {
             Box(
@@ -103,28 +101,29 @@ private fun shadow(c: Canvas, shape: Bitmap, x: Float, y: Float, blur: Float, al
 }
 
 /**
- * The Dial look: a warm grey tile with a hairline edge and the sticker on it. Light or dark follows the moodboard's own setting.
+ * The Dial look: the sticker on the same card as the other widgets (same margins, corners and shadow, so they line up
+ * side by side on the home screen). [w] and [h] are the widget's size in dp. Light or dark follows the moodboard's setting.
  */
-private fun onDial(ctx: Context, sticker: Bitmap, px: Int): Bitmap {
+internal fun onDial(ctx: Context, sticker: Bitmap, w: Float, h: Float): Bitmap {
     val pal = com.stickerbook.app.todo.Pal.of(com.stickerbook.app.todo.isDark(ctx)).at(com.stickerbook.app.todo.TodoArt.hourNow())
-    val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+    var s = ctx.resources.displayMetrics.density
+    if (w * h * s * s > 1_300_000f) s = kotlin.math.sqrt(1_300_000f / (w * h))
+    val out = Bitmap.createBitmap((w * s).toInt().coerceAtLeast(1), (h * s).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
     val c = Canvas(out)
-    val m = px * 0.05f
-    val tile = RectF(m, m * 0.7f, px - m, px - m * 1.3f)
-    val r = tile.width() * 0.2f
-    c.drawRoundRect(RectF(tile.left + m * 0.3f, tile.top + m * 0.6f, tile.right - m * 0.3f, tile.bottom + m * 0.5f), r, r,
-        Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x30000000; maskFilter = BlurMaskFilter(m * 0.9f, BlurMaskFilter.Blur.NORMAL) })
-    c.drawRoundRect(tile, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pal.bg })
-    c.drawRoundRect(tile, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = px / 220f + 0.5f; color = if (pal.dark) 0x40FFFFFF else 0x1A000000
+    val card = RectF(4f * s, 2f * s, out.width - 4f * s, out.height - 6f * s)
+    val r = minOf(26f * s, card.height() / 2.4f)
+    c.drawRoundRect(RectF(card.left + 3f * s, card.top + 4f * s, card.right - 3f * s, card.bottom + 3f * s), r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = if (pal.dark) 0x66000000 else 0x26000000; maskFilter = BlurMaskFilter(4f * s, BlurMaskFilter.Blur.NORMAL)
     })
-    // the sticker, as large as the tile allows
-    val d = tile.width()
-    val box = d * 0.74f
-    val k = minOf(box / sticker.width, box / sticker.height)
-    val sw = sticker.width * k; val sh = sticker.height * k
-    val scaled = Bitmap.createScaledBitmap(sticker, sw.toInt().coerceAtLeast(1), sh.toInt().coerceAtLeast(1), true)
-    val x = tile.centerX() - scaled.width / 2f; val y = tile.centerY() - scaled.height / 2f
+    c.drawRoundRect(card, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pal.bg })
+    c.drawRoundRect(RectF(card.left + 0.5f * s, card.top + 0.5f * s, card.right - 0.5f * s, card.bottom - 0.5f * s), r - 0.5f * s, r - 0.5f * s, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 0.9f * s; color = if (pal.dark) 0x40FFFFFF else 0x14000000
+    })
+    // the sticker, as large as the card allows
+    val k = minOf(card.width() * 0.78f / sticker.width, card.height() * 0.78f / sticker.height)
+    val scaled = Bitmap.createScaledBitmap(sticker, (sticker.width * k).toInt().coerceAtLeast(1), (sticker.height * k).toInt().coerceAtLeast(1), true)
+    val x = card.centerX() - scaled.width / 2f; val y = card.centerY() - scaled.height / 2f
+    val d = minOf(card.width(), card.height())
     shadow(c, scaled, x, y + d * 0.015f, d * 0.02f, 90)
     c.drawBitmap(scaled, x, y, Paint(Paint.FILTER_BITMAP_FLAG))
     return out

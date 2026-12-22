@@ -17,7 +17,6 @@ import androidx.glance.ExperimentalGlanceApi
 import androidx.glance.appwidget.compose
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,12 +49,9 @@ class MusicTapLogicTest {
         assertTrue("nothing to tap", t.isNotEmpty())
         t.first().performClick(); shadowOf(Looper.getMainLooper()).idle()
         val i = shadowOf(app).nextStartedActivity
-        assertEquals(MusicAllowActivity::class.java.name, i?.component?.className)
+        assertEquals(OpenMusic::class.java.name, i?.component?.className)
 
-        Robolectric.buildActivity(MusicAllowActivity::class.java).create()
-        assertEquals(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS, shadowOf(app).nextStartedActivity?.action)
-        // still not allowed: the second try shows the whole list
-        Robolectric.buildActivity(MusicAllowActivity::class.java).create()
+        Robolectric.buildActivity(OpenMusic::class.java).create()
         assertEquals(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS, shadowOf(app).nextStartedActivity?.action)
     }
 
@@ -72,7 +68,8 @@ class MusicTapLogicTest {
         assertEquals("the app and the play key", 2, t.size)
         t.first().performClick(); shadowOf(Looper.getMainLooper()).idle()
         val i = shadowOf(app).nextStartedActivity
-        assertNotNull("the tap did nothing", i)
-        assertEquals(player, i.component)
+        assertEquals("the tap did nothing", OpenMusic::class.java.name, i?.component?.className)
+        Robolectric.buildActivity(OpenMusic::class.java).create()
+        assertEquals(player, shadowOf(app).nextStartedActivity?.component)
     }
 }

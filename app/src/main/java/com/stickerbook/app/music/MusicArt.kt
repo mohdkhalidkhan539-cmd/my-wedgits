@@ -26,7 +26,7 @@ class MusicView(
     enum class Kind { ALLOW, EMPTY, SONG }
 
     companion object {
-        val ALLOW = MusicView(Kind.ALLOW, "See your music", "TAP TO ALLOW_")
+        val ALLOW = MusicView(Kind.ALLOW, "Your music", "TAP TO ALLOW_")
         val EMPTY = MusicView(Kind.EMPTY, "All quiet", "PLAY A SONG_")
     }
 }
