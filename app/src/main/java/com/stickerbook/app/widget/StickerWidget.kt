@@ -27,7 +27,16 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.state.updateAppWidgetState
+import androidx.glance.currentState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -49,9 +58,14 @@ class StickerWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val bmp = withContext(Dispatchers.IO) { load(context) }
-        val style = Shuffler.style(context)
-        provideContent { Content(bmp, style) }
+        val first = withContext(Dispatchers.IO) { load(context) }
+        provideContent {
+            // Glance keeps this running for a while after an update, and later updates only arrive as a new REV
+            val rev = currentState<Preferences>()[REV] ?: 0
+            val firstRev = remember { rev }
+            val bmp by produceState(first, rev) { if (rev != firstRev) value = withContext(Dispatchers.IO) { load(context) } }
+            key(rev) { Content(bmp, Shuffler.style(context)) }
+        }
     }
 
     private suspend fun load(c: Context): Bitmap? {
@@ -59,8 +73,32 @@ class StickerWidget : GlanceAppWidget() {
         val d = Library.readFresh(c)
         if (sid == null || d.stickers.none { it.id == sid }) sid = Shuffler.pick(c)
         if (sid == null) return null
-        val f = Library.smallFile(c, sid)
-        return if (f.exists()) BitmapFactory.decodeFile(f.path) else null
+        // the small copy is for the board: on the home screen it would be stretched
+        return read(Library.fullFile(c, sid)) ?: read(Library.smallFile(c, sid))
+    }
+
+    private fun read(f: java.io.File): Bitmap? {
+        if (!f.exists()) return null
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(f.path, o)
+        o.inJustDecodeBounds = false; o.inSampleSize = 1
+        while (maxOf(o.outWidth, o.outHeight) / (o.inSampleSize * 2) >= 640) o.inSampleSize *= 2
+        return BitmapFactory.decodeFile(f.path, o)
+    }
+
+    companion object {
+        val REV = intPreferencesKey("rev")
+
+        /** Redraws every Sticker widget with the sticker, the style and the colours as they are now. */
+        suspend fun refreshAll(c: Context) {
+            val ids = runCatching { GlanceAppWidgetManager(c).getGlanceIds(StickerWidget::class.java) }.getOrDefault(emptyList())
+            ids.forEach { id ->
+                runCatching {
+                    updateAppWidgetState(c, id) { it[REV] = (it[REV] ?: 0) + 1 }
+                    StickerWidget().update(c, id)
+                }
+            }
+        }
     }
 
     @Composable
@@ -106,8 +144,7 @@ private fun shadow(c: Canvas, shape: Bitmap, x: Float, y: Float, blur: Float, al
  */
 internal fun onDial(ctx: Context, sticker: Bitmap, w: Float, h: Float): Bitmap {
     val pal = com.stickerbook.app.todo.Pal.of(com.stickerbook.app.todo.isDark(ctx)).at(com.stickerbook.app.todo.TodoArt.hourNow())
-    var s = ctx.resources.displayMetrics.density
-    if (w * h * s * s > 1_300_000f) s = kotlin.math.sqrt(1_300_000f / (w * h))
+    val s = Crisp.scale(ctx, w, h)
     val out = Bitmap.createBitmap((w * s).toInt().coerceAtLeast(1), (h * s).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
     val c = Canvas(out)
     val card = RectF(4f * s, 2f * s, out.width - 4f * s, out.height - 6f * s)
@@ -121,7 +158,7 @@ internal fun onDial(ctx: Context, sticker: Bitmap, w: Float, h: Float): Bitmap {
     })
     // the sticker, as large as the card allows
     val k = minOf(card.width() * 0.78f / sticker.width, card.height() * 0.78f / sticker.height)
-    val scaled = Bitmap.createScaledBitmap(sticker, (sticker.width * k).toInt().coerceAtLeast(1), (sticker.height * k).toInt().coerceAtLeast(1), true)
+    val scaled = Crisp.shrink(sticker, (sticker.width * k).toInt(), (sticker.height * k).toInt())
     val x = card.centerX() - scaled.width / 2f; val y = card.centerY() - scaled.height / 2f
     val d = minOf(card.width(), card.height())
     shadow(c, scaled, x, y + d * 0.015f, d * 0.02f, 90)

@@ -20,7 +20,6 @@ import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 /** The faces used by the widget and the Tasks app: Plus Jakarta Sans for words, DM Mono for labels. */
 object TodoFonts {
@@ -246,8 +245,7 @@ object TodoArt {
         val shown = lines(tasks, g.maxRows)
         val p = Pal.of(dark).at(hour ?: hourNow())
 
-        var s = ctx.resources.displayMetrics.density
-        if (w * h * s * s > 1_300_000f) s = sqrt(1_300_000f / (w * h))
+        val s = com.stickerbook.app.widget.Crisp.scale(ctx, w, h)
         val bw = (w * s).toInt().coerceAtLeast(1)
         val bh = (h * s).toInt().coerceAtLeast(1)
         val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)

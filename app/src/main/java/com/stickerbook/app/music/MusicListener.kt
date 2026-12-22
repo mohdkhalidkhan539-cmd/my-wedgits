@@ -20,6 +20,7 @@ import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.util.Log
 import android.view.KeyEvent
+import com.stickerbook.app.widget.Shuffler
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -59,7 +60,7 @@ class MusicListener : NotificationListenerService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (newConfig.uiMode != night) { night = newConfig.uiMode; MusicHub.redraw(applicationContext) } // light / dark
+        if (newConfig.uiMode != night) { night = newConfig.uiMode; MusicHub.scope.launch { Shuffler.redrawAll(applicationContext) } } // light / dark
     }
 
     private fun end() {
@@ -99,7 +100,7 @@ object MusicHub {
             var idle = 0
             while (true) {
                 // the white line on the record is seen growing, so it moves more often than the ring
-                repeat(5) { delay(2_000); if (power.isInteractive) Vinyl.tick(c) }
+                repeat(4) { delay(3_000); if (power.isInteractive) Vinyl.tick(c) }
                 idle++
                 if (power.isInteractive && (MusicStore.load(c)?.playing == true || idle >= 60)) { idle = 0; MusicWidget.refreshAll(c) }
             }
@@ -201,15 +202,16 @@ object MusicHub {
 
     private fun art(c: Context, m: MediaMetadata?): Bitmap? {
         if (m == null) return null
+        // players often send a small copy beside the real one: take the largest
         listOf(MediaMetadata.METADATA_KEY_ALBUM_ART, MediaMetadata.METADATA_KEY_ART, MediaMetadata.METADATA_KEY_DISPLAY_ICON)
-            .firstNotNullOfOrNull { m.getBitmap(it) }?.let { return it }
+            .mapNotNull { m.getBitmap(it) }.maxByOrNull { minOf(it.width, it.height) }?.let { return it }
         val uri = text(m, MediaMetadata.METADATA_KEY_ALBUM_ART_URI, MediaMetadata.METADATA_KEY_ART_URI, MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI) ?: return null
         if (!uri.startsWith("content:")) return null
         return runCatching {
             val u = Uri.parse(uri)
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             c.contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it, null, o) }
-            var s = 1; while (minOf(o.outWidth, o.outHeight) / (s * 2) >= 400) s *= 2
+            var s = 1; while (minOf(o.outWidth, o.outHeight) / (s * 2) >= 640) s *= 2
             c.contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = s }) }
         }.getOrNull()
     }

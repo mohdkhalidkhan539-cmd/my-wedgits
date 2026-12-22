@@ -5,10 +5,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Rect
 import android.os.SystemClock
+import com.stickerbook.app.widget.Crisp
 import java.io.File
 import kotlin.math.min
 
@@ -76,9 +74,8 @@ object MusicStore {
         val soft = if (b.config == Bitmap.Config.HARDWARE) b.copy(Bitmap.Config.ARGB_8888, false) ?: return else b
         val side = min(soft.width, soft.height)
         val x = (soft.width - side) / 2; val y = (soft.height - side) / 2
-        val out = min(side, 400).coerceAtLeast(1)
-        val sq = Bitmap.createBitmap(out, out, Bitmap.Config.ARGB_8888)
-        Canvas(sq).drawBitmap(soft, Rect(x, y, x + side, y + side), Rect(0, 0, out, out), Paint(Paint.FILTER_BITMAP_FLAG))
+        val out = min(side, 640).coerceAtLeast(1)
+        val sq = Crisp.shrink(Bitmap.createBitmap(soft, x, y, side, side), out, out)
         cover = sq; coverRead = true
         runCatching { f.outputStream().use { sq.compress(Bitmap.CompressFormat.PNG, 100, it) } }
     }

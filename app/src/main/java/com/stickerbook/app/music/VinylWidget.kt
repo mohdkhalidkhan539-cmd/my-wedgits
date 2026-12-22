@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
+import android.view.View
 import android.widget.RemoteViews
 import com.stickerbook.app.R
 import com.stickerbook.app.todo.isDark
@@ -25,7 +26,11 @@ import kotlin.math.roundToInt
 
 /**
  * The music on a record player. It isn't built with Glance like the others: the vinyl turns, the arm swings and the
- * records change with view animations that the home screen runs by itself, and Glance would restart them on every update.
+ * records change with animations that the home screen runs by itself.
+ *
+ * Whatever we send, even a small partial update, Android hands the home screen the whole widget again. So the turning
+ * part is a fixed piece of the layout (a ProgressBar, which simply goes on), and an arm or a record that has finished
+ * moving is replaced by a still one: anything put in by an update starts again with every later update.
  */
 class VinylWidget : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = later { Vinyl.draw(c.applicationContext, afresh = true) }
@@ -47,8 +52,8 @@ private fun BroadcastReceiver.later(block: suspend () -> Unit) {
 }
 
 object Vinyl {
-    /** What a widget shows now, so an update only moves what changed. */
-    private class Shown(val look: List<Any?>, val song: Track?, val cover: Bitmap?, val playing: Boolean, val q: Float, val turn: Float, val since: Long)
+    /** What a widget shows now, so an update only moves what changed. [until]: when the arm has finished swinging. */
+    private class Shown(val look: List<Any?>, val song: Track?, val cover: Bitmap?, val playing: Boolean, val q: Float, val until: Long)
 
     /** What a widget should show. */
     class Scene(val w: Float, val h: Float, val style: VinylArt.Style, val hour: Float, val song: Track?, val cover: Bitmap?, val blank: VinylArt.Blank, val playing: Boolean, val q: Float) {
@@ -58,8 +63,7 @@ object Vinyl {
     /** How the last scene gives way to this one. */
     enum class Move { NONE, START, STOP, CHANGE }
 
-    private const val SPIN_MS = 3000L // as in res/anim/vinyl_spin.xml
-    private const val STOP_DEG = 36f // as in res/anim/vinyl_stop.xml
+    private const val SWING_MS = 900L // a little longer than the slowest arm in res/anim
     private const val CHANGE_MS = 2350L // the arm off, one record out, the next one down
 
     private val shown = HashMap<Int, Shown>()
@@ -101,19 +105,19 @@ object Vinyl {
             if (awake && ids.any { i -> shown[i]?.let { o -> runCatching { scene(c, m, i) }.getOrNull()?.let { move(o.song, o.playing, it, true) } } == Move.CHANGE }) delay(400)
             var changing = false
             for (id in ids) runCatching {
-                val s = scene(c, m, id); val old = shown[id]
+                val s = scene(c, m, id); val old = shown[id]; val now = SystemClock.elapsedRealtime()
                 val move = move(old?.song, old?.playing ?: false, s, old != null && awake)
                 if (move == Move.CHANGE) changing = true
+                if (old != null && move == Move.NONE && now < old.until) return@runCatching // let the arm finish; the draw after it catches up
                 if (old != null && move == Move.NONE && old.look == s.look && same(old.cover, s.cover) && old.playing == s.playing) {
                     if (old.q != s.q) m.partiallyUpdateAppWidget(id, moved(c, s, old.q))
-                    shown[id] = Shown(old.look, s.song, old.cover, old.playing, s.q, old.turn, old.since)
+                    shown[id] = Shown(old.look, s.song, old.cover, old.playing, s.q, 0L)
                 } else {
-                    val now = SystemClock.elapsedRealtime()
-                    val at = turnNow(old, now)
-                    val rest = if (move == Move.STOP) at + STOP_DEG else at
-                    m.updateAppWidget(id, views(c, id, s, move, rest, old?.cover, old?.q ?: 0f))
-                    // during a change nothing spins yet: the next round, below, draws the settled player and starts it
-                    shown[id] = Shown(if (move == Move.CHANGE) emptyList() else s.look, s.song, s.cover, s.playing && move != Move.CHANGE, s.q, rest, now)
+                    m.updateAppWidget(id, views(c, id, s, move, old?.cover, old?.q ?: 0f))
+                    val swing = move == Move.START || move == Move.STOP
+                    if (swing) MusicHub.scope.launch { delay(SWING_MS + 50); draw(c) } // then lay the arm still
+                    // after a move the whole widget is drawn once more. During a change nothing spins yet: the next round, below, starts it
+                    shown[id] = Shown(if (move == Move.NONE) s.look else emptyList(), s.song, s.cover, s.playing && move != Move.CHANGE, s.q, if (swing) now + SWING_MS else 0L)
                 }
             }.onFailure { Log.w("Music", "Vinyl update failed", it) }
             if (changing) delay(CHANGE_MS)
@@ -129,13 +133,6 @@ object Vinyl {
         s.playing && !wasPlaying -> Move.START
         !s.playing && wasPlaying -> Move.STOP
         else -> Move.NONE
-    }
-
-    /** How far round the vinyl is by now. */
-    private fun turnNow(o: Shown?, now: Long): Float = when {
-        o == null -> 0f
-        !o.playing -> o.turn
-        else -> (o.turn + (now - o.since) % SPIN_MS * 360f / SPIN_MS) % 360f
     }
 
     private fun scene(c: Context, m: AppWidgetManager, id: Int): Scene {
@@ -161,8 +158,8 @@ object Vinyl {
         if (s.playing && (deg * 3).roundToInt() != (VinylArt.playing(oldQ) * 3).roundToInt()) setImageViewBitmap(R.id.vinyl_arm_img, VinylArt.arm(c, px, deg))
     }
 
-    /** The whole widget. [turn] is how far round the vinyl lies when it is still; the old record is only needed for a change. */
-    fun views(c: Context, id: Int, s: Scene, move: Move, turn: Float, oldCover: Bitmap? = null, oldQ: Float = 0f): RemoteViews {
+    /** The whole widget. The old record is only needed for a change. */
+    fun views(c: Context, id: Int, s: Scene, move: Move, oldCover: Bitmap? = null, oldQ: Float = 0f): RemoteViews {
         val pkg = c.packageName
         val v = RemoteViews(pkg, R.layout.vinyl_widget)
         val (k, ox, oy) = VinylArt.place(s.w, s.h)
@@ -174,7 +171,7 @@ object Vinyl {
         v.setViewPadding(R.id.vinyl_record_place, p(ox + (VinylArt.CX - VinylArt.HALF) * k), p(oy + (VinylArt.CY - VinylArt.HALF) * k),
             p(s.w - ox - (VinylArt.CX + VinylArt.HALF) * k), p(s.h - oy - (VinylArt.CY + VinylArt.HALF) * k))
         val rim = p((VinylArt.HALF - VinylArt.RAD) * k)
-        v.setViewPadding(R.id.vinyl_shine, rim, rim, rim, rim)
+        v.setViewPadding(R.id.vinyl_shine, rim, rim, rim, rim); v.setViewPadding(R.id.vinyl_spin, rim, rim, rim, rim)
         v.setViewPadding(R.id.vinyl_arm, p(ox), p(oy), p(s.w - ox - VinylArt.W * k), p(s.h - oy - VinylArt.H * k))
 
         fun put(place: Int, layout: Int, img: Int, b: Bitmap) = v.addView(place, RemoteViews(pkg, layout).apply { setImageViewBitmap(img, b) })
@@ -182,16 +179,17 @@ object Vinyl {
         v.setImageViewBitmap(R.id.vinyl_card, VinylArt.card(c, s.w, s.h, s.style, s.hour))
 
         val change = move == Move.CHANGE
-        val hide = if (change) android.view.View.INVISIBLE else android.view.View.VISIBLE
-        v.setViewVisibility(R.id.vinyl_record_img, hide); v.setViewVisibility(R.id.vinyl_shine, hide)
-        v.setImageViewBitmap(R.id.vinyl_record_img, VinylArt.pressed(c, px, s.q, s.cover, s.blank))
+        fun show(place: Int, on: Boolean) = v.setViewVisibility(place, if (on) View.VISIBLE else View.INVISIBLE)
+        show(R.id.vinyl_record_img, !change)
+        show(R.id.vinyl_spin, s.playing && !change) // starts turning from where the still one lies
+        show(R.id.vinyl_shine, !s.playing && !change)
+        // the same picture twice counts once towards Android's limit
+        val record = VinylArt.pressed(c, px, if (change) 0f else s.q, s.cover, s.blank)
+        v.setImageViewBitmap(R.id.vinyl_record_img, record)
         if (change) {
             put(R.id.vinyl_swap, R.layout.vinyl_swap_leave, R.id.vinyl_swap_img, VinylArt.pressed(c, px, oldQ, oldCover))
-            put(R.id.vinyl_swap, R.layout.vinyl_swap_arrive, R.id.vinyl_swap_img, VinylArt.pressed(c, px, 0f, s.cover))
-        } else {
-            val how = when { s.playing -> R.layout.vinyl_shine_spin; move == Move.STOP -> R.layout.vinyl_shine_stop; else -> R.layout.vinyl_shine_still }
-            put(R.id.vinyl_shine, how, R.id.vinyl_shine_img, VinylArt.shine(px, turn))
-        }
+            put(R.id.vinyl_swap, R.layout.vinyl_swap_arrive, R.id.vinyl_swap_img, record)
+        } else if (!s.playing) v.addView(R.id.vinyl_shine, RemoteViews(pkg, if (move == Move.STOP) R.layout.vinyl_shine_stop else R.layout.vinyl_shine_still))
 
         val down = s.playing && !change
         val arm = when {

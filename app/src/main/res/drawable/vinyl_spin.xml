@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The light on the record's grooves, going round: four turns for each run of the ProgressBar that shows it (12 s), always the same way -->
+<rotate xmlns:android="http://schemas.android.com/apk/res/android" android:fromDegrees="0" android:pivotX="50%" android:pivotY="50%" android:toDegrees="1440">
+    <bitmap android:antialias="true" android:filter="true" android:gravity="fill" android:mipMap="true" android:src="@drawable/vinyl_shine" />
+</rotate>

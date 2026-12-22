@@ -16,7 +16,6 @@ import com.stickerbook.app.todo.TodoArt
 import com.stickerbook.app.todo.TodoFonts
 import com.stickerbook.app.todo.at
 import kotlin.math.min
-import kotlin.math.sqrt
 
 /** What the Music widget shows. */
 class MusicView(
@@ -81,8 +80,7 @@ object MusicArt {
     fun render(ctx: Context, w: Float, h: Float, v: MusicView, dark: Boolean, hour: Float? = null): Bitmap {
         val p = Pal.of(dark).at(hour ?: TodoArt.hourNow())
         val g = geo(w, h)
-        var s = ctx.resources.displayMetrics.density
-        if (w * h * s * s > 1_300_000f) s = sqrt(1_300_000f / (w * h))
+        val s = com.stickerbook.app.widget.Crisp.scale(ctx, w, h)
         val bw = (w * s).toInt().coerceAtLeast(1); val bh = (h * s).toInt().coerceAtLeast(1)
         val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)

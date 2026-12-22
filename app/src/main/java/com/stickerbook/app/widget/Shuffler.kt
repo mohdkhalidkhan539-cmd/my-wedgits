@@ -9,7 +9,6 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.updateAll
 import com.stickerbook.app.data.Library
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -79,7 +78,13 @@ object Shuffler {
     /** Picks a different sticker and redraws the widget. */
     suspend fun shuffle(c: Context) {
         pick(c)
-        StickerWidget().updateAll(c)
+        StickerWidget.refreshAll(c)
+    }
+
+    /** Light or dark has changed: every widget follows. */
+    suspend fun redrawAll(c: Context) {
+        StickerWidget.refreshAll(c)
+        com.stickerbook.app.todo.TodoWidget.refreshAll(c); com.stickerbook.app.steps.StepsWidget.refreshAll(c); com.stickerbook.app.music.MusicWidget.refreshAll(c)
     }
 
     /** Called when stickers are added or removed: keep the widget showing something that exists. */
@@ -87,7 +92,7 @@ object Shuffler {
         val d = Library.readFresh(c)
         val pool = pool(c, d)
         val now = currentId(c)
-        if (now == null || pool.none { it.id == now }) shuffle(c) else StickerWidget().updateAll(c)
+        if (now == null || pool.none { it.id == now }) shuffle(c) else StickerWidget.refreshAll(c)
     }
 }
 

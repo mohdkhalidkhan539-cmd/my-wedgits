@@ -13,13 +13,13 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.SweepGradient
 import android.util.LruCache
 import com.stickerbook.app.R
 import com.stickerbook.app.todo.Pal
 import com.stickerbook.app.todo.TodoArt
 import com.stickerbook.app.todo.TodoFonts
 import com.stickerbook.app.todo.at
+import com.stickerbook.app.widget.Crisp
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.acos
@@ -71,8 +71,17 @@ object VinylArt {
         return Triple(k, (w - W * k) / 2f, ((2f + h - 6f) / 2f - CY * k).coerceIn(0f, (h - H * k).coerceAtLeast(0f)))
     }
 
+    /**
+     * Pixels for one dp: finer than the screen, so it stays sharp when the home screen stretches it, as long as the
+     * layers (the card, the arm, and two records during a change) stay together under Android's limit for a widget.
+     */
+    private fun fine(ctx: Context, w: Float, h: Float): Float {
+        val k = place(w, h).first
+        return min(ctx.resources.displayMetrics.density * 1.5f, sqrt(Crisp.screen(ctx) * 1.35f / (w * h + k * k * (W * H + 2 * 4 * HALF * HALF))))
+    }
+
     /** Pixels for one unit of the sheet. */
-    fun scale(ctx: Context, w: Float, h: Float) = min(ctx.resources.displayMetrics.density * place(w, h).first, 5f)
+    fun scale(ctx: Context, w: Float, h: Float) = fine(ctx, w, h) * place(w, h).first
 
     private val sprites = object : LruCache<String, Bitmap>(8 * 1024 * 1024) { override fun sizeOf(k: String, v: Bitmap) = v.byteCount }
 
@@ -97,8 +106,7 @@ object VinylArt {
     /** The bottom layer: the shared card with its two hollows and the arm's bearing. [w] and [h] are the widget's size in dp. */
     fun card(ctx: Context, w: Float, h: Float, style: Style, hour: Float): Bitmap {
         val dark = style == Style.DARK
-        var s = ctx.resources.displayMetrics.density
-        if (w * h * s * s > 1_300_000f) s = sqrt(1_300_000f / (w * h))
+        val s = fine(ctx, w, h)
         val (out, c) = sheet(s, w, h)
         val (k, ox, oy) = place(w, h)
         val card = RectF(4f, 2f, w - 4f, h - 6f); val r = min(26f, card.height() / 2.4f)
@@ -161,24 +169,6 @@ object VinylArt {
         return out
     }
 
-    /**
-     * What turns: glints and fine wear on the grooves. The cover stays upright, and a record is the same all the way
-     * round, so without these it would look still. Light and dark, to be seen on black vinyl and on the white line.
-     */
-    fun shine(s: Float, turn: Float): Bitmap {
-        val (out, c) = sheet(s, 2 * RAD, 2 * RAD)
-        c.translate(RAD, RAD); c.rotate(turn)
-        val lit = 0x4DFFFFFF; val dim = 0x66000000
-        c.drawCircle(0f, 0f, RAD, paint {
-            shader = SweepGradient(0f, 0f, intArrayOf(0, lit, 0, 0, dim, 0, 0, 0x2EFFFFFF, 0, 0, dim, 0, 0), floatArrayOf(0f, .055f, .12f, .2f, .27f, .34f, .46f, .52f, .58f, .7f, .77f, .84f, 1f))
-        })
-        val wear = paint { style = Paint.Style.STROKE; strokeWidth = .45f; strokeCap = Paint.Cap.ROUND; color = 0x59FFFFFF }
-        for ((r, from, sweep) in listOf(Triple(.9f, 20f, 26f), Triple(.82f, 150f, 16f), Triple(.74f, 255f, 30f), Triple(.66f, 80f, 20f), Triple(.6f, 320f, 24f))) c.drawArc(box(0f, 0f, RAD * r), from, sweep, false, wear)
-        c.drawPath(Path().apply { fillType = Path.FillType.INVERSE_EVEN_ODD; addCircle(0f, 0f, RAD * .975f, Path.Direction.CW); addCircle(0f, 0f, L * 1.08f, Path.Direction.CW) },
-            paint { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
-        return out
-    }
-
     /** The cover, cut round with a hole for the spindle. It always stays upright. */
     private fun label(ctx: Context, s: Float, cover: Bitmap?, blank: Blank): Bitmap {
         val (out, c) = sheet(s, 2 * L, 2 * L)
@@ -222,7 +212,9 @@ object VinylArt {
         val (k, ox, oy) = place(w, h); c.translate(ox, oy); c.scale(k, k)
         val s = scale(ctx, w, h)
         c.drawBitmap(pressed(ctx, s, q, cover, blank), null, box(CX, CY, HALF), paint())
-        c.drawBitmap(shine(s, 200f), null, box(CX, CY, RAD), paint())
+        c.save(); c.rotate(200f, CX, CY)
+        c.drawBitmap(sprite(ctx, R.drawable.vinyl_shine, ceil(2 * RAD * s).toInt()), null, box(CX, CY, RAD), paint())
+        c.restore()
         c.drawBitmap(arm(ctx, s, if (playing) playing(q) else parked), null, RectF(0f, 0f, W, H), paint())
         return out
     }

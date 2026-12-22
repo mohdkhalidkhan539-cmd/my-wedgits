@@ -51,7 +51,7 @@ class VinylPreviewTest {
     private fun show(s: Vinyl.Scene, move: Vinyl.Move = Vinyl.Move.NONE, oldQ: Float = 0f): View {
         val a = Robolectric.buildActivity(Activity::class.java).setup().get()
         val root = FrameLayout(a)
-        val v = Vinyl.views(app, 1, s, move, 0f, one, oldQ).apply(a, root)
+        val v = Vinyl.views(app, 1, s, move, one, oldQ).apply(a, root)
         root.addView(v, FrameLayout.LayoutParams((s.w * d).toInt(), (s.h * d).toInt()))
         a.setContentView(root)
         shadowOf(Looper.getMainLooper()).idle()
@@ -99,23 +99,39 @@ class VinylPreviewTest {
         sheet("music-vinyl-moves", listOf(c, start))
     }
 
-    /** The vinyl turns while playing, a third of a turn a second, and lies still when paused. The cover never turns. */
+    /** The vinyl keeps turning through every update, and lies still when paused. The cover never turns. */
     @Test
     fun vinylTurns() {
-        fun angle(v: View): Float {
-            val i = v.findViewById<ImageView>(R.id.vinyl_shine_img)
-            val t = android.view.animation.Transformation()
-            i.animation?.getTransformation(android.os.SystemClock.uptimeMillis(), t) ?: return 0f
-            val m = FloatArray(9); t.matrix.getValues(m)
-            return ((Math.toDegrees(kotlin.math.atan2(m[3].toDouble(), m[0].toDouble())) + 360) % 360).toFloat()
-        }
-        val v = show(scene()); frame(v)
-        val a = angle(v); pass(1000); val b = angle(v); pass(60_000); val c = angle(v)
-        assertEquals(120f, (b - a + 360) % 360, 4f)
-        assertEquals(b, c, 4f) // still going round a minute later
+        val v = show(scene(q = .2f)); frame(v)
+        val bar = v.findViewById<android.widget.ProgressBar>(R.id.vinyl_spin)
+        fun angle(): Float { frame(v); return bar.indeterminateDrawable.level / 10_000f * 1440f % 360f }
+        fun gone(from: Float, to: Float) = (to - from + 360f) % 360f
+        val a = angle(); pass(1000); val b = angle()
+        assertEquals(120f, gone(a, b), 4f)
+        // Android hands the home screen the whole widget again, whatever changed: it must turn on from where it is
+        Vinyl.views(app, 1, scene(q = .25f), Vinyl.Move.NONE).reapply(app, v); shadowOf(Looper.getMainLooper()).idle()
+        assertTrue("the same turning piece must stay", bar === v.findViewById<View>(R.id.vinyl_spin))
+        assertEquals(gone(a, b), gone(a, angle()), 4f)
+        pass(1000); assertEquals(240f, gone(a, angle()), 6f)
+        assertEquals("a settled arm must not swing again", null, v.findViewById<ViewGroup>(R.id.vinyl_arm).let { (it.getChildAt(0) as ViewGroup).layoutAnimation })
         assertEquals(null, v.findViewById<View>(R.id.vinyl_record_img).animation)
-        val p = show(scene(t = song.copy(playing = false))); frame(p); pass(700)
-        assertEquals(0f, angle(p), 0f)
+        val p = show(scene(t = song.copy(playing = false)))
+        assertEquals(View.INVISIBLE, p.findViewById<View>(R.id.vinyl_spin).visibility)
+    }
+
+    /** Android refuses a widget whose pictures together are larger than one and a half screens. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
+    fun picturesFitTheLimit() {
+        val m = app.resources.displayMetrics; val limit = 1.5f * m.widthPixels * m.heightPixels
+        for ((w, h) in listOf(150f to 160f, 170f to 178f, 340f to 178f, 340f to 380f, 340f to 600f)) {
+            val px = VinylArt.scale(app, w, h); val r = VinylArt.pressed(app, px, .5f, one); val arm = VinylArt.arm(app, px, 90f)
+            val card = VinylArt.card(app, w, h, VinylArt.Style.LIGHT, 9f)
+            val all = 2 * r.width * r.height + arm.width * arm.height + card.width * card.height
+            assertTrue("$w x $h: $all of $limit", all < limit)
+            val s = com.stickerbook.app.widget.Crisp.scale(app, w, h)
+            assertTrue(2 * w * h * s * s < limit)
+        }
     }
 
     /** The needle sits where the white line ends, all the way through the song. */

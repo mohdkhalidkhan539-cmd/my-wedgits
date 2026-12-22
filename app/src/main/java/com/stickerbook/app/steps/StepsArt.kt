@@ -17,7 +17,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.min
-import kotlin.math.sqrt
 
 /** The Steps widget, drawn as one picture in the Dial look (see DESIGN.md). Works from 2 x 1 cells upward. */
 object StepsArt {
@@ -40,8 +39,7 @@ object StepsArt {
         status: StepStatus, dark: Boolean, hour: Float? = null,
     ): Bitmap {
         val p = Pal.of(dark).at(hour ?: TodoArt.hourNow())
-        var s = ctx.resources.displayMetrics.density
-        if (w * h * s * s > 1_300_000f) s = sqrt(1_300_000f / (w * h))
+        val s = com.stickerbook.app.widget.Crisp.scale(ctx, w, h)
         val bw = (w * s).toInt().coerceAtLeast(1); val bh = (h * s).toInt().coerceAtLeast(1)
         val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)

@@ -28,6 +28,17 @@
                 android:layout_height="match_parent"
                 android:importantForAccessibility="no"
                 android:scaleType="fitXY" />
+            <!-- turns by itself while it is visible, whatever else is updated -->
+            <ProgressBar
+                android:id="@+id/vinyl_spin"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:indeterminateBehavior="repeat"
+                android:indeterminateDrawable="@drawable/vinyl_spin"
+                android:indeterminateDuration="12000"
+                android:indeterminateOnly="true"
+                android:visibility="invisible" />
             <FrameLayout
                 android:id="@+id/vinyl_shine"
                 android:layout_width="match_parent"

@@ -1,6 +1,5 @@
 package com.stickerbook.app.ui
 
-import androidx.glance.appwidget.updateAll
 import android.app.Application
 import android.content.ContentValues
 import android.content.Intent
@@ -1163,15 +1162,15 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
         if (m == themeMode) return
         themeMode = m
         ctx.getSharedPreferences("look", android.content.Context.MODE_PRIVATE).edit().putString("theme", m).apply()
-        // the other widgets follow this setting
-        Shuffler.scope.launch { com.stickerbook.app.todo.TodoWidget.refreshAll(ctx); com.stickerbook.app.steps.StepsWidget.refreshAll(ctx); com.stickerbook.app.music.MusicWidget.refreshAll(ctx) }
+        // the widgets follow this setting
+        Shuffler.scope.launch { Shuffler.redrawAll(ctx) }
     }
 
     var widgetStyle by mutableStateOf(Shuffler.style(app))
         private set
     fun chooseWidgetStyle(value: String) {
         widgetStyle = value; Shuffler.setStyle(ctx, value)
-        viewModelScope.launch { com.stickerbook.app.widget.StickerWidget().updateAll(ctx) }
+        viewModelScope.launch { com.stickerbook.app.widget.StickerWidget.refreshAll(ctx) }
     }
 
     // ---------- first-run walkthrough ----------

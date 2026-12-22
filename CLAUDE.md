@@ -44,6 +44,10 @@ and blur, a ring around favourites, the orange design, decorative extras, the fl
 - A widget tap must open one of our own activities, never a settings page or another app directly (see
   `music/OpenMusic.kt`): the direct tap was silently lost on the owner's phone.
 - Vinyl (`music/VinylWidget.kt`) uses plain RemoteViews, not Glance: the home screen runs its animations (`res/anim`,
-  through `layoutAnimation`). A full update restarts them, so the white line moves with partial updates. The arm's
+  through `layoutAnimation`). Any update, even a partial one, makes the home screen apply the whole widget again, so
+  whatever an update adds starts over: the turning light is therefore a fixed ProgressBar in the layout, and a finished
+  arm is replaced by a still one. The arm's
   turning point is written in both `VinylArt` and `res/anim/vinyl_arm_*`: change them together.
+- Widget pictures are drawn at the size `widget/Crisp.kt` gives: finer than the screen, but under Android's limit.
+- Glance widgets only redraw soon after another update if their `REV` changes: use their `refreshAll`.
 - Notification numbers: 7 is the moodboard's unlock service, 8 is the Steps nudge.

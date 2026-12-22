@@ -27,7 +27,7 @@ import java.io.File
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w400dp-h860dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "w400dp-h860dp-xxxhdpi")
 class PickerPreviewTest {
     private val ctx: Context get() = RuntimeEnvironment.getApplication()
     private fun pic(name: String): Bitmap = javaClass.getResourceAsStream("/picker/$name.webp")!!.use { BitmapFactory.decodeStream(it) }
