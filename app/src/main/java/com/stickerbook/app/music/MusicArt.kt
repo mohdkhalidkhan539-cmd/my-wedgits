@@ -69,7 +69,8 @@ object MusicArt {
         val x = card.left + (ch - d).coerceAtMost(28f) / 2f + 2f
         val dial = RectF(x, card.centerY() - d / 2f, x + d, card.centerY() + d / 2f)
         val kh = min(ch - 14f, 40f); val kw = if (cw >= 240f) 60f else 46f
-        val key = if (cw >= 165f) RectF(card.right - 12f - kw, card.centerY() - kh / 2f, card.right - 12f, card.centerY() + kh / 2f) else null
+        // too narrow for the key and the song name: then the whole strip opens the music app
+        val key = if (cw >= 200f) RectF(card.right - 12f - kw, card.centerY() - kh / 2f, card.right - 12f, card.centerY() + kh / 2f) else null
         return Geo(card, min(26f, ch / 2.4f), dial, null, key, dial.right + 11f, (key?.left ?: card.right) - 10f, card.centerY(), if (small) 13f else 15f)
     }
 
@@ -133,7 +134,8 @@ object MusicArt {
         val titleCy = if (song) g.textCy + half - g.titleSize / 2f else g.textCy - half + g.titleSize / 2f
         var lx = g.textX
         if (song && v.playing) { cv.drawCircle(lx + 2.5f, labelCy, 2.5f, fill.apply { color = p.red }); lx += 10f }
-        fun text(t: String, x: Float, cy: Float, pa: Paint) = cv.drawText(TodoArt.fit(t, pa, g.textRight - x), x, cy - (pa.ascent() + pa.descent()) / 2f, pa)
+        val right = if (v.kind == MusicView.Kind.EMPTY) card.right - PAD else g.textRight // no key to keep clear of
+        fun text(t: String, x: Float, cy: Float, pa: Paint) = cv.drawText(TodoArt.fit(t, pa, right - x), x, cy - (pa.ascent() + pa.descent()) / 2f, pa)
         text(v.label.uppercase(), lx, labelCy, pl)
         text(v.title, g.textX, titleCy, pt)
 
@@ -161,7 +163,7 @@ object MusicArt {
         val d = b.width(); val cx = b.centerX(); val cy = b.centerY()
         val sw = (d * 0.065f).coerceIn(2.4f, 7f)
         val arc = RectF(b.left + sw / 2f, b.top + sw / 2f, b.right - sw / 2f, b.bottom - sw / 2f)
-        val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = sw; color = p.ring }
+        val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = sw; color = p.track }
         cv.drawArc(arc, 0f, 360f, false, ring)
         val f = v.frac ?: 0f
         if (f > 0.002f) cv.drawArc(arc, -90f, 360f * f.coerceAtMost(1f), false, ring.apply { color = p.ink; strokeCap = Paint.Cap.ROUND })
