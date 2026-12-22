@@ -81,7 +81,12 @@ class TodoWidget : GlanceAppWidget() {
         Box(GlanceModifier.fillMaxSize().clickable(open)) {
             Image(ImageProvider(art), "To-do list: ${Lists.label(list)}", GlanceModifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
             // invisible tap areas, each placed exactly over what the picture draws there
-            g.rows.forEach { r -> Hit(g.card.left, r.top, g.card.width(), r.bottom - r.top, actionRunCallback<ToggleTask>(actionParametersOf(TASK to r.task.id))) }
+            // in groups: Glance drops everything after the tenth piece of a Box
+            g.rows.chunked(8).forEach { some ->
+                Box(GlanceModifier.fillMaxSize()) {
+                    some.forEach { r -> Hit(g.card.left, r.top, g.card.width(), r.bottom - r.top, actionRunCallback<ToggleTask>(actionParametersOf(TASK to r.task.id))) }
+                }
+            }
             // last, so it wins where they touch
             g.switch?.let { sw -> Hit(sw.left - 6f, sw.top - 3f, sw.width() + 12f, sw.height() + 9f, actionRunCallback<SwitchList>()) }
             g.button?.let { b -> Hit(b.left - 2f, b.top - 1f, b.width() + 2f, b.height() + 6f, open) }

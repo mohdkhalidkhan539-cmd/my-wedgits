@@ -283,9 +283,10 @@ object TodoArt {
         cv.drawRoundRect(RectF(card.left + 0.5f, card.top + 0.5f, card.right - 0.5f, card.bottom - 0.5f), r - 0.5f, r - 0.5f, stroke)
 
         // how much is done, as a line
-        val frac = dialText(list, tasks).first ?: 0f
+        val done = dialText(list, tasks).first // none for Upcoming
+        val frac = done ?: 0f
         fill.color = p.rule
-        cv.drawRoundRect(g.bar, 1.5f, 1.5f, fill)
+        if (done != null) cv.drawRoundRect(g.bar, 1.5f, 1.5f, fill)
         if (frac > 0f) { fill.color = p.ink; cv.drawRoundRect(RectF(g.bar.left, g.bar.top, g.bar.left + maxOf(3f, g.bar.width() * frac), g.bar.bottom), 1.5f, 1.5f, fill) }
 
         // the list's name, and how many tasks didn't fit; shorter words when it's narrow, never cut ones
