@@ -63,6 +63,29 @@ class Pal(
 }
 
 /**
+ * The time-of-day tint: the card background drifts through the day (cool night, peach dawn, warm morning,
+ * pale-blue day, amber evening, violet dusk). It is a quiet wash over the neutral grey, not a decoration.
+ */
+object DayTint {
+    private val H = floatArrayOf(0f, 5f, 7.5f, 12f, 17f, 19.5f, 22f, 24f)
+    private val C = intArrayOf(0xFF2B3A67.toInt(), 0xFFF2A07A.toInt(), 0xFFFFD68A.toInt(), 0xFF9FC7EF.toInt(), 0xFFFF8F5A.toInt(), 0xFF6A4A9C.toInt(), 0xFF2B3A67.toInt(), 0xFF2B3A67.toInt())
+
+    fun colorAt(hour: Float): Int {
+        val h = hour.coerceIn(0f, 23.99f)
+        var i = 0
+        while (i < H.size - 2 && h >= H[i + 1]) i++
+        return ColorUtils.blendARGB(C[i], C[i + 1], ((h - H[i]) / (H[i + 1] - H[i])).coerceIn(0f, 1f))
+    }
+}
+
+/** This palette with its background washed with the tint for [hour]. */
+fun Pal.at(hour: Float): Pal {
+    val t = DayTint.colorAt(hour)
+    val k = if (dark) 0.16f else 0.22f
+    return Pal(ColorUtils.blendARGB(bg, t, k), paper, ink, mut, rule, track, knob, red, ring, btn, btnText, dark)
+}
+
+/**
  * Draws the whole to-do card as one picture (a widget can't use its own fonts any other way). Everything is
  * measured in dp, and [geo] says where the rows and buttons are, so the widget can lay its invisible tap areas
  * exactly over them.
@@ -221,7 +244,7 @@ object TodoArt {
     fun render(ctx: Context, w: Float, h: Float, list: String, tasks: List<Task>, dark: Boolean, hour: Float? = null): Bitmap {
         val g = geo(w, h)
         val shown = lines(tasks, g.maxRows)
-        val p = Pal.of(dark)
+        val p = Pal.of(dark).at(hour ?: hourNow())
 
         var s = ctx.resources.displayMetrics.density
         if (w * h * s * s > 1_300_000f) s = sqrt(1_300_000f / (w * h))

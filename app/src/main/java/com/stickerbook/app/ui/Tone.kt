@@ -1,5 +1,6 @@
 package com.stickerbook.app.ui
 
+import com.stickerbook.app.todo.at
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,7 +19,7 @@ object Tone {
 }
 
 /** The Dial style's colours for the current light / dark. */
-internal val dialPal: com.stickerbook.app.todo.Pal get() = com.stickerbook.app.todo.Pal.of(!Tone.light)
+internal val dialPal: com.stickerbook.app.todo.Pal get() = com.stickerbook.app.todo.Pal.of(!Tone.light).at(com.stickerbook.app.todo.TodoArt.hourNow())
 
 /** Small mono labels in the Dial style. */
 internal val DialMono = androidx.compose.ui.text.font.FontFamily(

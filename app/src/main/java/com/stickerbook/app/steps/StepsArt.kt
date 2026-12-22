@@ -9,6 +9,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.text.TextPaint
 import com.stickerbook.app.todo.Pal
+import com.stickerbook.app.todo.at
 import com.stickerbook.app.todo.TodoArt
 import com.stickerbook.app.todo.TodoFonts
 import java.text.NumberFormat
@@ -38,7 +39,7 @@ object StepsArt {
         ctx: Context, w: Float, h: Float, steps: Int, goal: Int, week: List<Pair<String, Int>>,
         status: StepStatus, dark: Boolean, hour: Float? = null,
     ): Bitmap {
-        val p = Pal.of(dark)
+        val p = Pal.of(dark).at(hour ?: TodoArt.hourNow())
         var s = ctx.resources.displayMetrics.density
         if (w * h * s * s > 1_300_000f) s = sqrt(1_300_000f / (w * h))
         val bw = (w * s).toInt().coerceAtLeast(1); val bh = (h * s).toInt().coerceAtLeast(1)

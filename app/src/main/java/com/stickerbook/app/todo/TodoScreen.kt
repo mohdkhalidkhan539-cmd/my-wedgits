@@ -102,7 +102,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 // "Dial": warm grey hardware, mono labels, one red dot. The same colours as the widget (see Pal).
-private val P: Pal get() = Pal.of(!Tone.light)
+private val P: Pal get() = Pal.of(!Tone.light).at(TodoArt.hourNow())
 private val Bg: Color get() = Color(P.bg)
 private val Paper: Color get() = Color(P.paper)
 private val Ink: Color get() = Color(P.ink)

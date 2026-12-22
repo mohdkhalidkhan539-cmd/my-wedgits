@@ -1,5 +1,6 @@
 package com.stickerbook.app.widget
 
+import com.stickerbook.app.todo.at
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -105,7 +106,7 @@ private fun shadow(c: Canvas, shape: Bitmap, x: Float, y: Float, blur: Float, al
  * The Dial look: a warm grey tile with a hairline edge and the sticker on it. Light or dark follows the moodboard's own setting.
  */
 private fun onDial(ctx: Context, sticker: Bitmap, px: Int): Bitmap {
-    val pal = com.stickerbook.app.todo.Pal.of(com.stickerbook.app.todo.isDark(ctx))
+    val pal = com.stickerbook.app.todo.Pal.of(com.stickerbook.app.todo.isDark(ctx)).at(com.stickerbook.app.todo.TodoArt.hourNow())
     val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
     val c = Canvas(out)
     val m = px * 0.05f

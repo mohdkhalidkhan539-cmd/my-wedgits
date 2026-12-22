@@ -896,7 +896,7 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDaylight(hour:
     val sx = (0.15f + (hour - 6f) / 12f * 0.7f).coerceIn(0.08f, 0.92f) // the light moves across the day
     // light mode: a pale, warm sheet that the day's glow still tints
     if (Tone.dial) {
-        // Dial: a flat warm grey, with the day as a thin strip along the top and a tick for now
+        // Dial: a flat warm grey washed with the time of day
         drawRect(Color(dialPal.bg))
         return
     }

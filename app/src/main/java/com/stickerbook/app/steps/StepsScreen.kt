@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.stickerbook.app.R
 import com.stickerbook.app.todo.Pal
+import com.stickerbook.app.todo.at
 import com.stickerbook.app.todo.TodoArt
 import com.stickerbook.app.ui.Tone
 import java.text.SimpleDateFormat
@@ -74,7 +75,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val P: Pal get() = Pal.of(!Tone.light)
+private val P: Pal get() = Pal.of(!Tone.light).at(TodoArt.hourNow())
 private val Bg: Color get() = Color(P.bg)
 private val Paper: Color get() = Color(P.paper)
 private val Ink: Color get() = Color(P.ink)
