@@ -97,6 +97,14 @@
         </receiver>
         <receiver android:name=".steps.StepsNudgeReceiver" android:exported="false" />
 
+        <!-- Invisible: a tap on the Music widget lands here, and it opens the music app or the access page -->
+        <activity
+            android:name=".music.OpenMusic"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
         <receiver
             android:name=".music.MusicWidgetReceiver"
             android:exported="true"

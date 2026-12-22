@@ -40,4 +40,6 @@ and blur, a ring around favourites, the orange design, decorative extras, the fl
 - Widgets are one picture with invisible tap areas. Bump the widget's `REV` to force a redraw.
 - Step and nudge dates are worked out in `steps/StepTime.kt`, with tests in `LogicTest`.
 - Music needs notification access (`music/MusicListener.kt`). It must never read notifications, only players.
+- A widget tap must open one of our own activities, never a settings page or another app directly (see
+  `music/OpenMusic.kt`): the direct tap was silently lost on the owner's phone.
 - Notification numbers: 7 is the moodboard's unlock service, 8 is the Steps nudge.

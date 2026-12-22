@@ -13,6 +13,7 @@ import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
@@ -20,7 +21,6 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.currentState
@@ -61,8 +61,7 @@ class MusicWidget : GlanceAppWidget() {
             t == null -> MusicView.EMPTY
             else -> MusicView(MusicView.Kind.SONG, t.title, t.artist, t.playing, t.frac(SystemClock.elapsedRealtime()), MusicStore.cover(ctx), MusicApps.badge(ctx, t.pkg))
         }
-        val go = if (!allowed) MusicApps.allow(ctx) else t?.let { MusicApps.open(ctx, it.pkg) }
-        val root = GlanceModifier.fillMaxSize().let { if (go != null) it.clickable(actionStartActivity(go)) else it }
+        val root = GlanceModifier.fillMaxSize().clickable(actionStartActivity<OpenMusic>())
         Box(root) {
             Image(ImageProvider(MusicArt.render(ctx, w, h, v, isDark(ctx))), if (t != null) "${t.title}, ${t.artist}" else v.title, GlanceModifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
             // the key, exactly over the one in the picture (a little bigger, so it's easy to hit)

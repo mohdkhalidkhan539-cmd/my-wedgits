@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 
 /** The music app itself: its name, its icon, and how to open it. */
@@ -23,14 +24,16 @@ object MusicApps {
 
     fun open(c: Context, pkg: String): Intent? = c.packageManager.getLaunchIntentForPackage(pkg)
 
-    /** The page with this app's notification access switch (or the list of apps, on older phones). */
-    fun allow(c: Context): Intent {
-        if (Build.VERSION.SDK_INT >= 30) {
-            val i = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
-                .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, MusicStore.component(c).flattenToString())
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (i.resolveActivity(c.packageManager) != null) return i
-        }
-        return Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    /** Pages with this app's notification access switch, the most dependable first: the list of apps, then its own page. */
+    fun allow(c: Context): List<Intent> {
+        val me = MusicStore.component(c).flattenToString()
+        return listOfNotNull(
+            // the extras make most phones scroll to our line and flash it
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).putExtra(":settings:fragment_args_key", me)
+                .putExtra(":settings:show_fragment_args", Bundle().apply { putString(":settings:fragment_args_key", me) }),
+            if (Build.VERSION.SDK_INT >= 30) Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, me) else null,
+            Intent(Settings.ACTION_SETTINGS),
+        )
     }
 }
