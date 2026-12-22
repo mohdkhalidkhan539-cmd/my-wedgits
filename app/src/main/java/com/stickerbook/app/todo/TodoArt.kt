@@ -347,6 +347,7 @@ object TodoArt {
         val name = Lists.label(list)
         val pTitle = tp(if (g.wide) 18f else if (g.dial.width() > 0f) 16f else 15f, p.ink, semi)
         val titleMax = if (g.wide) 100f else (g.switch?.left ?: (card.right - PAD)) - g.titleX - 8f
+        while (pTitle.textSize > 11f && pTitle.measureText(name) > titleMax) pTitle.textSize -= 0.5f // smaller, not cut
         text(fit(name, pTitle, titleMax), g.titleX, g.titleCy, pTitle, g.titleAlign)
         g.dateCy?.let { dcy ->
             val pd = mono(ctx, 9f, p.mut, 0.12f)
