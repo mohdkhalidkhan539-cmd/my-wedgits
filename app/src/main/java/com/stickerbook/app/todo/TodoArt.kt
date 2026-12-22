@@ -81,7 +81,7 @@ object DayTint {
 /** This palette with its background washed with the tint for [hour]. */
 fun Pal.at(hour: Float): Pal {
     val t = DayTint.colorAt(hour)
-    val k = if (dark) 0.16f else 0.22f
+    val k = if (dark) 0.16f else 0.18f
     return Pal(ColorUtils.blendARGB(bg, t, k), paper, ink, mut, rule, track, knob, red, ring, btn, btnText, dark)
 }
 
