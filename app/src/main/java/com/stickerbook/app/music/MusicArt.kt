@@ -37,9 +37,11 @@ object MusicArt {
     class Geo(
         val card: RectF, val radius: Float, val dial: RectF, val badge: RectF?, val key: RectF?,
         val textX: Float, val textRight: Float, val textCy: Float, val titleSize: Float,
+        /** tall only: where the cover goes while there is a song, which then needs no words or badge */
+        val big: RectF? = null,
     )
 
-    /** Tall: as in the picture this came from. Wide: the dial beside the words. Row: one strip. */
+    /** Tall: the cover and the key. Wide: the dial beside the words. Row: one strip. */
     fun geo(w: Float, h: Float): Geo {
         val card = RectF(4f, 2f, w - 4f, h - 6f)
         val cw = card.width(); val ch = card.height()
@@ -52,7 +54,11 @@ object MusicArt {
             val d = min(key.top - 9f - block - 8f - (card.top + 12f), cw - 2 * PAD - 38f).coerceAtLeast(30f)
             val dial = RectF(x, card.top + 12f, x + d, card.top + 12f + d)
             val b = if (d >= 80f) 30f else 24f
-            return Geo(card, 26f, dial, RectF(right - b, card.top + 13f, right, card.top + 13f + b), key, x, right, (dial.bottom + key.top) / 2f, size)
+            val room = key.top - 8f - (card.top + 10f)
+            val bd = min(room, cw - 2 * PAD).coerceAtLeast(30f)
+            val top = card.top + 10f + (room - bd) / 2f
+            val big = RectF(card.centerX() - bd / 2f, top, card.centerX() + bd / 2f, top + bd)
+            return Geo(card, 26f, dial, RectF(right - b, card.top + 13f, right, card.top + 13f + b), key, x, right, (dial.bottom + key.top) / 2f, size, big)
         }
         if (ch >= 110f && cw >= 230f) {
             val d = min(ch - 2 * PAD, cw * 0.42f)
@@ -103,9 +109,10 @@ object MusicArt {
         cv.drawRoundRect(RectF(card.left + 0.5f, card.top + 0.5f, card.right - 0.5f, card.bottom - 0.5f), r - 0.5f, r - 0.5f,
             Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.9f; color = if (dark) 0x40FFFFFF else 0x14000000 })
 
-        drawDial(cv, g.dial, v, p)
+        val coverOnly = g.big.takeIf { v.kind == MusicView.Kind.SONG }
+        drawDial(cv, coverOnly ?: g.dial, v, p)
 
-        if (v.kind == MusicView.Kind.SONG) g.badge?.let { b ->
+        if (v.kind == MusicView.Kind.SONG && coverOnly == null) g.badge?.let { b ->
             val cx = b.centerX(); val cy = b.centerY(); val br = b.width() / 2f
             fill.color = p.ink
             cv.drawCircle(cx, cy, br, fill)
@@ -131,11 +138,13 @@ object MusicArt {
         val labelCy = if (song) g.textCy - half + 4.5f else g.textCy + half - 4.5f
         val titleCy = if (song) g.textCy + half - g.titleSize / 2f else g.textCy - half + g.titleSize / 2f
         var lx = g.textX
-        if (song && v.playing) { cv.drawCircle(lx + 2.5f, labelCy, 2.5f, fill.apply { color = p.red }); lx += 10f }
+        if (song && v.playing && coverOnly == null) { cv.drawCircle(lx + 2.5f, labelCy, 2.5f, fill.apply { color = p.red }); lx += 10f }
         val right = if (v.kind == MusicView.Kind.EMPTY) card.right - PAD else g.textRight // no key to keep clear of
         fun text(t: String, x: Float, cy: Float, pa: Paint) = cv.drawText(TodoArt.fit(t, pa, right - x), x, cy - (pa.ascent() + pa.descent()) / 2f, pa)
-        text(v.label.uppercase(), lx, labelCy, pl)
-        text(v.title, g.textX, titleCy, pt)
+        if (coverOnly == null) {
+            text(v.label.uppercase(), lx, labelCy, pl)
+            text(v.title, g.textX, titleCy, pt)
+        }
 
         g.key?.takeIf { v.kind != MusicView.Kind.EMPTY }?.let { k ->
             cv.drawRoundRect(k, k.height() / 2f, k.height() / 2f, fill.apply { color = p.btn })
