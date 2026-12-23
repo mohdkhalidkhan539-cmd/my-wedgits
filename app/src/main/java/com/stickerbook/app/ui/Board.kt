@@ -192,14 +192,14 @@ fun BoardScreen(vm: BoardViewModel, onGallery: () -> Unit, onCamera: () -> Unit,
     var ripple by remember { mutableStateOf<Offset?>(null) }
     val card = remember { Animatable(0f) }
     val searchK by animateFloatAsState(if (vm.searching) 0.6f else 0f, tween(240), label = "searchBlur")
-    // buttons fade away after a few seconds without a touch: the board becomes a wallpaper
+    // buttons go quiet after a few seconds without a touch, but stay readable and work on the first tap
     var touches by remember { mutableStateOf(0) }
     var idle by remember { mutableStateOf(false) }
     LaunchedEffect(touches, vm.cardId, sheetOpen, menuOpen, vm.searching, vm.timeline, vm.linkSheet, touring) {
         idle = false; delay(4500)
         idle = !touring && vm.cardId == null && !sheetOpen && !menuOpen && !vm.searching && vm.query.isEmpty() && vm.typeFilter == null && !vm.linkSheet
     }
-    val btnA by animateFloatAsState(if (idle) 0f else 1f, tween(if (idle) 700 else 200), label = "buttons")
+    val btnA by animateFloatAsState(if (idle) 0.55f else 1f, tween(if (idle) 700 else 200), label = "buttons")
     // one slow clock for every sticker's glint (read only while drawing)
     val glint = rememberInfiniteTransition(label = "glint").animateFloat(0f, 1f, infiniteRepeatable(tween(11000, easing = LinearEasing)), label = "t")
     // the light follows the time of day
@@ -342,20 +342,20 @@ fun BoardScreen(vm: BoardViewModel, onGallery: () -> Unit, onCamera: () -> Unit,
             // tap the count to step to the next collection: All, then yours, then back to All
             CountBubble(
                 Modifier.align(Alignment.TopStart).graphicsLayer { alpha = btnA }.onGloballyPositioned { marks["counter"] = it.boundsInRoot() }, vm.currentStickers.size, if (busy) "" else vm.data.current?.name ?: "",
-                enabled = !idle && !vm.timeline && vm.data.collections.size > 1,
+                enabled = !vm.timeline && vm.data.collections.size > 1,
             ) { menuOpen = false; sheetOpen = false; vm.nextCollection() }
-            RoundButton(Modifier.align(Alignment.TopEnd).graphicsLayer { alpha = btnA }.onGloballyPositioned { marks["gear"] = it.boundsInRoot() }, if (sheetOpen) "Close settings" else "Settings", enabled = !idle, onClick = { menuOpen = false; sheetOpen = !sheetOpen }) {
+            RoundButton(Modifier.align(Alignment.TopEnd).graphicsLayer { alpha = btnA }.onGloballyPositioned { marks["gear"] = it.boundsInRoot() }, if (sheetOpen) "Close settings" else "Settings", onClick = { menuOpen = false; sheetOpen = !sheetOpen }) {
                 val turn by animateFloatAsState(if (sheetOpen) 90f else 0f, Motion.settle(), label = "gear")
                 Icon(Icons.Gear, null, Modifier.size(28.dp).graphicsLayer { rotationZ = turn }, tint = Ink)
             }
             RoundButton(
                 Modifier.align(Alignment.BottomStart).graphicsLayer { alpha = bottomA }.onGloballyPositioned { val b = it.boundsInRoot(); plusCenter = b.center; marks["plus"] = b },
-                if (menuOpen) "Close menu" else "Add", enabled = !idle, onClick = { sheetOpen = false; menuOpen = !menuOpen },
+                if (menuOpen) "Close menu" else "Add", onClick = { sheetOpen = false; menuOpen = !menuOpen },
             ) {
                 val turn by animateFloatAsState(if (menuOpen) 45f else 0f, Motion.pop(), label = "plus")
                 Icon(Icons.Plus, null, Modifier.size(28.dp).graphicsLayer { rotationZ = turn }, tint = Ink)
             }
-            RoundButton(Modifier.align(Alignment.BottomEnd).graphicsLayer { alpha = bottomA }.onGloballyPositioned { marks["camera"] = it.boundsInRoot() }, "Take a photo", enabled = !idle, onClick = { sheetOpen = false; menuOpen = false; onCamera() }) { LineIcon(Icons.Camera) }
+            RoundButton(Modifier.align(Alignment.BottomEnd).graphicsLayer { alpha = bottomA }.onGloballyPositioned { marks["camera"] = it.boundsInRoot() }, "Take a photo", onClick = { sheetOpen = false; menuOpen = false; onCamera() }) { LineIcon(Icons.Camera) }
             ProgressPill(vm, Modifier.align(Alignment.TopCenter).padding(top = (Fab - 46.dp) / 2))
 
             AnimatedVisibility(
