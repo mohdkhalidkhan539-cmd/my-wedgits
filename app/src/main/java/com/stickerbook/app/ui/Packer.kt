@@ -35,36 +35,73 @@ object Packer {
         }
         val px = IntArray(d * d); b.getPixels(px, 0, d, 0, 0, d, d)
         val half = d / 2
-        val cells = ArrayList<Int>()
-        for (y in 0 until d) for (x in 0 until d) if ((px[y * d + x] ushr 24) > 40) { cells += x - half; cells += y - half }
-        val grown = HashSet<Long>()
+        var n = 0
+        val cells = IntArray(d * d * 2)
+        for (y in 0 until d) for (x in 0 until d) if ((px[y * d + x] ushr 24) > 40) { cells[n++] = x - half; cells[n++] = y - half }
+        // the outline grown by the breathing room, marked on a plain grid (quick, unlike a set of numbers)
+        val reach = half + GAP + 1
+        val side = reach * 2 + 1
+        val grown = BooleanArray(side * side)
         var i = 0
-        while (i < cells.size) {
-            val cx = cells[i]; val cy = cells[i + 1]; i += 2
-            for (dy in -GAP..GAP) for (dx in -GAP..GAP) if (dx * dx + dy * dy <= GAP * GAP + 1) grown += key(cx + dx, cy + dy)
+        while (i < n) {
+            val at = (cells[i + 1] + reach) * side + cells[i] + reach; i += 2
+            for (o in gapSteps(side)) grown[at + o] = true
         }
-        val test = grown.map { intArrayOf(kx(it), ky(it)) }.sortedBy { it[0] * it[0] + it[1] * it[1] }
-        val t = IntArray(test.size * 2); test.forEachIndexed { j, p -> t[j * 2] = p[0]; t[j * 2 + 1] = p[1] }
-        return Shape(cells.toIntArray(), t)
+        var m = 0
+        val found = LongArray(side * side)
+        for (at in grown.indices) if (grown[at]) { val x = at % side - reach; val y = at / side - reach; found[m++] = ((x * x + y * y).toLong() shl 32) or at.toLong() }
+        found.sort(0, m) // nearest the middle first: an overlap shows up sooner
+        val t = IntArray(m * 2)
+        for (k in 0 until m) { val at = (found[k] and 0xffffffffL).toInt(); t[k * 2] = at % side - reach; t[k * 2 + 1] = at / side - reach }
+        return Shape(cells.copyOf(n), t)
     }
 
-    private fun key(x: Int, y: Int): Long = (x + 40000).toLong() * 80000L + (y + 40000)
-    private fun kx(k: Long) = (k / 80000L).toInt() - 40000
-    private fun ky(k: Long) = (k % 80000L).toInt() - 40000
+    /** The cells within GAP of one cell, as steps in a grid [side] wide. */
+    private fun gapSteps(side: Int): IntArray {
+        val out = ArrayList<Int>()
+        for (dy in -GAP..GAP) for (dx in -GAP..GAP) if (dx * dx + dy * dy <= GAP * GAP + 1) out += dy * side + dx
+        return out.toIntArray()
+    }
+
+    /** Which cells are taken: one bit each, far wider than any board. */
+    private class Taken {
+        private val bits = java.util.BitSet(SPAN * SPAN)
+        private fun at(x: Int, y: Int) = if (x in -SPAN / 2 until SPAN / 2 && y in -SPAN / 2 until SPAN / 2) (y + SPAN / 2) * SPAN + x + SPAN / 2 else -1
+        fun add(x: Int, y: Int) { val i = at(x, y); if (i >= 0) bits.set(i) }
+        fun has(x: Int, y: Int): Boolean { val i = at(x, y); return i >= 0 && bits.get(i) }
+    }
+    private const val SPAN = 4096
+
+    /** The places to try at each distance from the middle, nearest first. Always the same, so worked out once. */
+    private val rings = ArrayList<IntArray>()
+    @Synchronized
+    private fun ring(r: Int): IntArray {
+        while (rings.size <= r) {
+            val q = rings.size
+            val pts = ArrayList<IntArray>()
+            if (q == 0) pts += intArrayOf(0, 0) else for (i in -q..q) {
+                pts += intArrayOf(i, -q); pts += intArrayOf(i, q)
+                if (i > -q && i < q) { pts += intArrayOf(-q, i); pts += intArrayOf(q, i) }
+            }
+            pts.sortBy { it[0] * it[0] + it[1] * it[1] * 1.6 }
+            rings += IntArray(pts.size * 2) { pts[it / 2][it % 2] }
+        }
+        return rings[r]
+    }
 
     /**
      * Places stickers in order (oldest first): each one in the nearest free spot to the cluster's middle.
      * fixed: stickers that stay exactly where they are (arranged by hand); the rest are packed around them.
      */
     fun layout(list: List<Pair<String, Shape>>, fixed: Map<String, Offset> = emptyMap()): Map<String, Offset> {
-        val occ = HashSet<Long>()
+        val occ = Taken()
         var sx = 0.0; var sy = 0.0; var sn = 0.0
         val out = LinkedHashMap<String, Offset>()
         for ((id, shape) in list) {
             val f = fixed[id] ?: continue
             val gx = (f.x / CELL).roundToInt(); val gy = (f.y / CELL).roundToInt()
             var j = 0
-            while (j < shape.cells.size) { occ += key(gx + shape.cells[j], gy + shape.cells[j + 1]); j += 2 }
+            while (j < shape.cells.size) { occ.add(gx + shape.cells[j], gy + shape.cells[j + 1]); j += 2 }
             val n = shape.cells.size / 2
             sx += gx.toDouble() * n; sy += gy.toDouble() * n; sn += n
             out[id] = f
@@ -77,18 +114,14 @@ object Packer {
                 var found = false
                 var r = 0
                 while (!found && r < 600) {
-                    val pts = ArrayList<IntArray>()
-                    if (r == 0) pts += intArrayOf(0, 0) else for (i in -r..r) {
-                        pts += intArrayOf(i, -r); pts += intArrayOf(i, r)
-                        if (i > -r && i < r) { pts += intArrayOf(-r, i); pts += intArrayOf(r, i) }
-                    }
-                    pts.sortBy { it[0] * it[0] + it[1] * it[1] * 1.6 }
-                    for (p in pts) {
-                        val px = cx + p[0] * 2; val py = cy + p[1] * 2
+                    val pts = ring(r)
+                    var q = 0
+                    while (q < pts.size) {
+                        val px = cx + pts[q] * 2; val py = cy + pts[q + 1] * 2; q += 2
                         var hit = false
                         var j = 0
                         while (j < shape.test.size) {
-                            if (occ.contains(key(px + shape.test[j], py + shape.test[j + 1]))) { hit = true; break }
+                            if (occ.has(px + shape.test[j], py + shape.test[j + 1])) { hit = true; break }
                             j += 2
                         }
                         if (!hit) { gx = px; gy = py; found = true; break }
@@ -97,7 +130,7 @@ object Packer {
                 }
             }
             var j = 0
-            while (j < shape.cells.size) { occ += key(gx + shape.cells[j], gy + shape.cells[j + 1]); j += 2 }
+            while (j < shape.cells.size) { occ.add(gx + shape.cells[j], gy + shape.cells[j + 1]); j += 2 }
             val n = shape.cells.size / 2
             sx += gx.toDouble() * n; sy += gy.toDouble() * n; sn += n
             out[id] = Offset(gx * CELL.toFloat(), gy * CELL.toFloat())

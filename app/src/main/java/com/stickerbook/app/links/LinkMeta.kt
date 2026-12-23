@@ -66,6 +66,14 @@ object LinkMeta {
         }
     }
 
+    /** A film page's link somewhere in shared text, if there is one. */
+    fun movieIn(text: String?): String? = parseUrl(text)?.takeIf(::isMovie)
+
+    /** A page's title, unless it's only the title of a "checking your browser" or error page. */
+    fun usableTitle(t: String?): String? = t?.trim()?.takeIf {
+        it.isNotEmpty() && !Regex("""^(just a moment|attention required|access denied|robot check|are you a robot|403|404|429|503|error)\b""", RegexOption.IGNORE_CASE).containsMatchIn(it)
+    }
+
     fun typeOf(url: String, ogType: String?, hasPrice: Boolean = false): String {
         val h = host(url); val p = runCatching { URI(url).path ?: "" }.getOrDefault("")
         val o = ogType?.lowercase() ?: ""

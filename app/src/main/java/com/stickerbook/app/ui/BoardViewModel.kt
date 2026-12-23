@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.MediaStore
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -133,9 +134,11 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch { StickerMaker.prepare(ctx) }
         viewModelScope.launch(Dispatchers.Default) { delay(2500); runCatching { Tagger.backfill(ctx) } }
+        viewModelScope.launch { delay(3000); Library.load(ctx); runCatching { retryPosters() } }
     }
 
-    val currentStickers: List<Sticker> get() = data.inCurrent()
+    /** Worked out once per change: it's asked for on every finger movement. */
+    val currentStickers: List<Sticker> by derivedStateOf { data.inCurrent() }
 
     // ---------- loading fast: pictures, outlines and layouts are kept between collections ----------
     // Switching collections used to throw all of it away and redo it one sticker at a time. Now a sticker that's in
@@ -237,7 +240,6 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
         // nothing that decides where stickers go has changed (a caption, a note on the back, a tag…): keep the layout as it is
         val sig = sigOf(col, list, heroes, dragging)
         if (sig == layoutSig && list.all { it.id in positions }) return
-        layoutSig = sig
         // by hand: everything stays where you put it; only stickers without a spot yet get packed in around them
         val fixed = if (manual) col!!.pos.mapValues { Offset(it.value.x, it.value.y) } + (dragging?.let { d -> positions[d]?.let { mapOf(d to it) } } ?: emptyMap()) else emptyMap()
         // a board seen before (or got ready in the background) comes straight back
@@ -256,6 +258,7 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
         val before = positions.toMap()
         (positions.keys - placed.keys).forEach { positions.remove(it) }
         positions.putAll(placed)
+        layoutSig = sig // only now: a layout cut off half way by the next change must be done again
         val cid = data.current?.id
         val newOnes = placed.keys - before.keys
         if (cid != null && fittedFor != cid && screen != Size.Zero) { fittedFor = cid; fitAll(animate = false) }
@@ -710,7 +713,7 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------- links, Raindrop-style ----------
-    class Snap(val id: String, val url: String, val needTitle: Boolean, val needCover: Boolean, val needPoster: Boolean = false)
+    class Snap(val id: String, val url: String, val needTitle: Boolean, val needCover: Boolean, val needPoster: Boolean = false, val again: Boolean = false)
     /** Pages waiting to be opened in the hidden browser (one at a time). */
     val snaps = mutableStateListOf<Snap>()
     var linkSheet by mutableStateOf(false)
@@ -755,15 +758,41 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
         // a film site that blocks plain downloads (IMDb, Moctale…): the hidden browser reads its poster instead.
         // No screenshot for films: a picture of the page wouldn't look like a poster (it keeps a title card).
         val movie = (m?.type ?: s0.ltype) == "Movie"
-        if (m?.title == null || !gotCover) snaps += Snap(s0.id, s0.url, needTitle = m?.title == null, needCover = !gotCover && !movie, needPoster = !gotCover && movie)
+        if (m?.title == null || !gotCover) snap(Snap(s0.id, s0.url, needTitle = m?.title == null, needCover = !gotCover && !movie, needPoster = !gotCover && movie))
+    }
+
+    /** Queues a page for the hidden browser: what you just shared goes ahead of second tries. */
+    private fun snap(job: Snap) {
+        if (snaps.any { it.id == job.id }) return
+        val at = if (job.again) -1 else snaps.indices.firstOrNull { it > 0 && snaps[it].again } ?: -1
+        if (at < 0) snaps.add(job) else snaps.add(at, job)
+    }
+
+    /** Films whose poster never came (no network, a slow page, the app closed too soon): try again, a few each time. */
+    private suspend fun retryPosters() {
+        val missing = Library.state.value.stickers
+            .filter { it.isLink && it.ltype == "Movie" && !LinkArt.coverFile(ctx, it.id).exists() && System.currentTimeMillis() - it.t > 60_000 }
+            .sortedByDescending { it.t }.take(5)
+        for (s in missing) {
+            val b = LinkMeta.fetch(s.url)?.image?.let { LinkMeta.image(it) }
+            if (b != null) {
+                withContext(Dispatchers.IO) { LinkArt.saveCover(ctx, s.id, b) }
+                redrawLink(s.id)
+            } else snap(Snap(s.id, s.url, needTitle = false, needCover = false, needPoster = true, again = true))
+        }
     }
 
     /** The hidden browser has looked at the page. */
-    fun snapDone(job: Snap, title: String?, desc: String?, shot: Bitmap?, poster: String? = null) {
+    fun snapDone(job: Snap, title: String?, desc: String?, shot: Bitmap?, poster: String? = null, page: String? = null) {
         snaps.remove(job)
         viewModelScope.launch {
             if (shot != null) withContext(Dispatchers.IO) { LinkArt.saveCover(ctx, job.id, shot) }
-            if (job.needPoster && !poster.isNullOrBlank()) LinkMeta.image(LinkMeta.bigPoster(poster))?.let { b -> withContext(Dispatchers.IO) { LinkArt.saveCover(ctx, job.id, b) } }
+            // a short link that turned out to lead to a film's page: it becomes a poster after all
+            val became = page != null && !poster.isNullOrBlank() && LinkMeta.isMovie(page) && Library.state.value.stickers.any { it.id == job.id && it.ltype != "Movie" }
+            if ((job.needPoster || became) && !poster.isNullOrBlank()) LinkMeta.image(LinkMeta.bigPoster(poster))?.let { b ->
+                withContext(Dispatchers.IO) { LinkArt.saveCover(ctx, job.id, b) }
+                if (became) Library.edit(ctx, job.id) { s -> s.copy(ltype = "Movie", ar = LinkArt.arFor("Movie"), title = LinkMeta.cleanMovieTitle(s.title), tags = ((s.tags ?: emptyList()) + "Movie").distinct()) }
+            }
             if (job.needTitle && !title.isNullOrBlank()) Library.edit(ctx, job.id) { s -> s.copy(title = (if (s.ltype == "Movie") LinkMeta.cleanMovieTitle(title) else title).take(140), desc = if (s.desc.isBlank()) desc?.take(240) ?: "" else s.desc) }
             redrawLink(job.id)
         }
@@ -858,9 +887,13 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
     /** sticker id -> when (ms after it's first shown) it drops onto the board */
     val intro = mutableStateMapOf<String, Int>()
     private val introDone = HashSet<String>()
+    private var noIntro = false
+    /** Opened by a share: show the board as it is, don't drop every sticker in again. */
+    fun skipIntro() { noIntro = true }
     private fun planIntro(placed: Set<String>) {
         val cid = data.current?.id ?: return
         if (cid in introDone) return
+        if (noIntro) { introDone += cid; return }
         // only the very first board after opening the app drops in; switching collections shows the board at once
         if (introDone.isNotEmpty()) { introDone += cid; return }
         val list = data.inCurrent()

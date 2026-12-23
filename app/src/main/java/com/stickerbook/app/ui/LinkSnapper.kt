@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
+import com.stickerbook.app.links.LinkMeta
 import org.json.JSONArray
 
 /**
@@ -34,6 +35,8 @@ fun LinkSnapper(vm: BoardViewModel) {
     key(job.id) {
         val state = remember { arrayOfNulls<Any>(1) } // [WebView]
         val done = remember { booleanArrayOf(false) }
+        val tries = remember { intArrayOf(0) }
+        val late = remember { booleanArrayOf(false) }
         fun finish(w: WebView?, title: String?, desc: String?, poster: String? = null, loaded: Boolean = true) {
             if (done[0]) return
             done[0] = true
@@ -43,7 +46,7 @@ fun LinkSnapper(vm: BoardViewModel) {
                     Bitmap.createBitmap(w.width, w.height, Bitmap.Config.ARGB_8888).also { w.draw(Canvas(it)) }
                 }.getOrNull()
             }
-            vm.snapDone(job, title, desc, shot, poster)
+            vm.snapDone(job, title, desc, shot, poster, w?.url)
             runCatching { w?.stopLoading(); w?.destroy() }
         }
         fun read(w: WebView) {
@@ -63,10 +66,19 @@ fun LinkSnapper(vm: BoardViewModel) {
                    return JSON.stringify([m('og:title')||document.title||'', m('og:description')||m('description')||'', poster]);})()""",
             ) { res ->
                 val arr = runCatching { JSONArray(JSONArray("[$res]").getString(0)) }.getOrNull()
-                finish(w, arr?.optString(0)?.trim()?.ifEmpty { null }, arr?.optString(1)?.trim()?.ifEmpty { null }, arr?.optString(2)?.trim()?.ifEmpty { null })
+                val title = LinkMeta.usableTitle(arr?.optString(0))
+                val poster = arr?.optString(2)?.trim()?.ifEmpty { null }
+                // film sites first show a "checking your browser" page, or fill the page in late: look again
+                val missing = (job.needPoster && poster == null) || (job.needTitle && title == null)
+                if (missing && !late[0] && tries[0]++ < 6) w.postDelayed({ read(w) }, 1500)
+                else finish(w, title, arr?.optString(1)?.trim()?.ifEmpty { null }, poster)
             }
         }
-        LaunchedEffect(Unit) { delay(15_000); (state[0] as? WebView)?.let { read(it) } ?: finish(null, null, null) } // give up after 15 s
+        // give up after 15 s; and if even that last look never answers, move on so the next link isn't stuck behind this one
+        LaunchedEffect(Unit) {
+            delay(15_000); late[0] = true; (state[0] as? WebView)?.let { read(it) } ?: finish(null, null, null)
+            delay(3_000); finish(state[0] as? WebView, null, null, loaded = false)
+        }
         AndroidView(
             factory = { ctx ->
                 WebView(ctx).apply {
@@ -78,6 +90,9 @@ fun LinkSnapper(vm: BoardViewModel) {
                     settings.useWideViewPort = true
                     settings.mediaPlaybackRequiresUserGesture = true
                     webViewClient = object : WebViewClient() {
+                        // a page trying to jump into its own app (intent://, imdb://): stay on the web page
+                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                            request.url.scheme?.lowercase() !in listOf("http", "https")
                         // no internet, or the page won't open: don't take the browser's error page for the real one
                         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                             if (request.isForMainFrame) view.post { finish(view, null, null, loaded = false) }

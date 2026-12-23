@@ -14,6 +14,7 @@ import androidx.activity.viewModels
 import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
+import com.stickerbook.app.links.LinkMeta
 import com.stickerbook.app.ui.BoardScreen
 import com.stickerbook.app.ui.BoardViewModel
 import com.stickerbook.app.widget.Shuffler
@@ -87,7 +88,10 @@ class MainActivity : ComponentActivity() {
     /** Photos and links shared to Stickerbook from another app. */
     private fun handleShare(i: Intent?) {
         if (i == null) return
-        when (i.action) {
+        if (i.action == Intent.ACTION_SEND || i.action == Intent.ACTION_SEND_MULTIPLE) vm.skipIntro()
+        // some apps share a film as a picture with its link beside it: that's the film, not a photo to cut out
+        val film = if (i.action == Intent.ACTION_SEND && i.type?.startsWith("text/") != true) LinkMeta.movieIn(i.getStringExtra(Intent.EXTRA_TEXT)) else null
+        if (film != null) vm.addLink(film) else when (i.action) {
             Intent.ACTION_SEND -> if (i.type?.startsWith("text/") == true) {
                 // a link shared from Chrome, YouTube, Instagram…
                 vm.addLink(i.getStringExtra(Intent.EXTRA_TEXT) ?: i.getStringExtra(Intent.EXTRA_SUBJECT))

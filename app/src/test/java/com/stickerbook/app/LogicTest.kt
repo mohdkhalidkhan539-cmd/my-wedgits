@@ -4,12 +4,15 @@ import android.content.Context
 import com.stickerbook.app.data.Library
 import com.stickerbook.app.data.LibraryData
 import com.stickerbook.app.data.Sticker
+import com.stickerbook.app.links.LinkMeta
+import com.stickerbook.app.ui.Packer
 import com.stickerbook.app.steps.StepTime
 import com.stickerbook.app.todo.Lists
 import com.stickerbook.app.todo.Task
 import com.stickerbook.app.todo.TodoStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -96,5 +99,34 @@ class LogicTest {
         assertTrue(StepTime.nudgeDue(time(10, 17, 4), null))
         assertFalse(StepTime.nudgeDue(time(10, 17, 4), today))
         assertFalse(StepTime.nudgeDue(time(10, 8), null))
+    }
+
+    @Test
+    fun aSharedFilmIsFoundInItsText() {
+        assertEquals("https://www.imdb.com/title/tt0075148/?ref_=ext_shr", LinkMeta.movieIn("Check out Rocky https://www.imdb.com/title/tt0075148/?ref_=ext_shr"))
+        assertEquals("https://letterboxd.com/film/rocky/", LinkMeta.movieIn("https://letterboxd.com/film/rocky/"))
+        assertNull(LinkMeta.movieIn("my cat at https://example.com/cat"))
+        assertNull(LinkMeta.movieIn(null))
+    }
+
+    @Test
+    fun checkingPagesAreNotTitles() {
+        assertNull(LinkMeta.usableTitle("Just a moment..."))
+        assertNull(LinkMeta.usableTitle("403 Forbidden"))
+        assertNull(LinkMeta.usableTitle("  "))
+        assertEquals("Rocky (1976)", LinkMeta.usableTitle(" Rocky (1976) "))
+    }
+
+    /** Stickers never overlap, and the same ones always land in the same places. */
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // it draws the outlines
+    fun theBoardPacksWithoutOverlap() {
+        val square = android.graphics.Bitmap.createBitmap(100, 100, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(-1) }
+        val shapes = (0 until 12).map { "$it" to Packer.shapeOf(square, 1f, 0f) }
+        val at = Packer.layout(shapes)
+        assertEquals(at, Packer.layout(shapes))
+        val w = Packer.widthOf(1f)
+        val spots = at.values.toList()
+        for (i in spots.indices) for (j in 0 until i) assertTrue(kotlin.math.abs(spots[i].x - spots[j].x) >= w || kotlin.math.abs(spots[i].y - spots[j].y) >= w)
     }
 }
