@@ -53,9 +53,9 @@ class Pal(
     val track: Int, val knob: Int, val red: Int, val ring: Int, val btn: Int, val btnText: Int, val dark: Boolean,
 ) {
     companion object {
-        val LIGHT = Pal(0xFFE4E1D8.toInt(), 0xFFEFEDE6.toInt(), 0xFF26251F.toInt(), 0xFF7B786D.toInt(), 0xFFD3D0C6.toInt(),
+        val LIGHT = Pal(0xFFE4E1D8.toInt(), 0xFFEFEDE6.toInt(), 0xFF26251F.toInt(), 0xFF5F5C52.toInt(), 0xFFD3D0C6.toInt(),
             0xFFD3D0C6.toInt(), 0xFFF4F2EC.toInt(), 0xFFE8442A.toInt(), 0xFFD8D5CB.toInt(), 0xFF26251F.toInt(), 0xFFEFEDE6.toInt(), false)
-        val DARK = Pal(0xFF2B2A26.toInt(), 0xFF34332E.toInt(), 0xFFEFEDE6.toInt(), 0xFF8F8C81.toInt(), 0xFF403E38.toInt(),
+        val DARK = Pal(0xFF2B2A26.toInt(), 0xFF34332E.toInt(), 0xFFEFEDE6.toInt(), 0xFFB0ADA2.toInt(), 0xFF403E38.toInt(),
             0xFF1C1B18.toInt(), 0xFF4A4841.toInt(), 0xFFFF5A3C.toInt(), 0xFF46443D.toInt(), 0xFFEFEDE6.toInt(), 0xFF26251F.toInt(), true)
         fun of(dark: Boolean) = if (dark) DARK else LIGHT
     }

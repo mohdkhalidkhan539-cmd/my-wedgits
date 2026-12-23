@@ -40,7 +40,7 @@ Colours (code: `Pal` in `todo/TodoArt.kt`; the moodboard reads it through `dialP
 | Surface (`bg`) | `#E4E1D8` | `#2B2A26` |
 | Panel / paper | `#EFEDE6` | `#34332E` |
 | Ink | `#26251F` | `#EFEDE6` |
-| Muted | `#7B786D` | `#8F8C81` |
+| Muted | `#5F5C52` | `#B0ADA2` |
 | Hairline | `#D3D0C6` | `#403E38` |
 | Slider track | `#D3D0C6` | `#1C1B18` |
 | Slider knob | `#F4F2EC` | `#4A4841` |
