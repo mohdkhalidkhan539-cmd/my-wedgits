@@ -88,6 +88,13 @@ object StickerMaker {
         return if (fg == null || coverage < 0.01f || coverage > 0.70f) framed(shrink(photo, side)) else dieCut(shrink(trim(fg), side))
     }
 
+    /** The subject of a photo alone, cropped to itself, or null if there isn't a clear one. */
+    suspend fun subject(photo: Bitmap): Bitmap? {
+        val src = if (photo.config == Bitmap.Config.ARGB_8888) photo else photo.copy(Bitmap.Config.ARGB_8888, false)
+        val fg = kotlinx.coroutines.withTimeoutOrNull(30_000) { segment(src) { _, _ -> } } ?: return null
+        return if (alphaCoverage(fg) in 0.02f..0.85f) shrink(trim(fg), 1000) else null
+    }
+
     fun shrink(b: Bitmap, side: Int): Bitmap {
         val k = side.toFloat() / max(b.width, b.height)
         return if (k >= 1f) b else Crisp.shrink(b, (b.width * k).roundToInt(), (b.height * k).roundToInt())

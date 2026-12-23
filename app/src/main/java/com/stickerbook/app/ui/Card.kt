@@ -37,6 +37,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -227,6 +229,8 @@ fun StickerCard(vm: BoardViewModel, p: Animatable<Float, AnimationVector1D>, onP
     }
     // a page that was redrawn (a piece edited or removed) shows its new picture
     LaunchedEffect(vm.pageVersion) { val id = shown; if (isGroup && id != null) full = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(Library.fullFile(ctx, id).path)?.asImageBitmap() } }
+    // a pack that got its photo, name or price while its card is open
+    LaunchedEffect(vm.linkVersion) { val id = shown; if (id != null && vm.noteFor(id)?.isLink == true) withContext(Dispatchers.IO) { BitmapFactory.decodeFile(Library.fullFile(ctx, id).path)?.asImageBitmap() }?.let { full = it } }
     // saves while you type
     LaunchedEffect(noteVal.text) { val id = shown; if (isNote && id != null) { delay(700); vm.typeNote(id, noteVal.text) } }
     LaunchedEffect(backText) { val id = shown; if (!isNote && id != null) { delay(700); vm.setBackNote(id, backText) } }
@@ -331,9 +335,10 @@ fun StickerCard(vm: BoardViewModel, p: Animatable<Float, AnimationVector1D>, onP
                 // the handwritten caption that sits under it on the board
                 if (s != null && !isDraft) {
                     var cap by remember(id) { mutableStateOf(s.caption) }
+                    Row(Modifier.fillMaxWidth().padding(top = 12.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     BasicTextField(
                         cap, { if (it.length <= 80) { cap = it.replace("\n", " "); vm.setCaption(id, cap) } },
-                        Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.ui.copy(alpha = 0.06f))
+                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Color.White.ui.copy(alpha = 0.06f))
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         singleLine = true,
                         textStyle = TextStyle(fontFamily = Hand, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = Color(0xFFF7F1E4).ui, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
@@ -342,11 +347,13 @@ fun StickerCard(vm: BoardViewModel, p: Animatable<Float, AnimationVector1D>, onP
                         keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
                         decorationBox = { inner ->
                             Box(contentAlignment = Alignment.Center) {
-                                if (cap.isEmpty()) Text("Add a caption…", style = TextStyle(fontFamily = Hand, fontSize = 24.sp, color = Color(0x80F7F1E4).ui))
+                                if (cap.isEmpty()) Text("Add a caption…", style = TextStyle(fontFamily = Hand, fontSize = 24.sp, color = Color(0x80F7F1E4).ui), maxLines = 1)
                                 inner()
                             }
                         },
                     )
+                    if (s.isLink && s.ltype == "Product") PriceField(id, s.price, Modifier.width(128.dp).fillMaxHeight()) { vm.setPrice(id, it) }
+                    }
                 }
                 Spacer(Modifier.height(16.dp))
                 // in All it's deleted everywhere; in your own collection (or on a page) it only comes off there

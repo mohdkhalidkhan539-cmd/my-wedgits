@@ -68,6 +68,8 @@ data class Sticker(
     // films: year, runtime, genre, director (read from the film's page), and your stars, 0..5
     val info: String = "",
     val rating: Int = 0,
+    // products: the price on the pack, as it's written there ("₹2,499"). It stays what it was when you saved it, until you type another.
+    val price: String = "",
 ) {
     val isGroup get() = kind == "group"
     val isNote get() = kind == "note"
@@ -161,6 +163,7 @@ object Library {
                     watched = x.optLong("watched", 0L),
                     info = x.optString("info", ""),
                     rating = x.optInt("rating", 0),
+                    price = x.optString("price", ""),
                 )
             },
             active = o.optString("active", ""),
@@ -198,6 +201,7 @@ object Library {
                 if (it.watched > 0) o2.put("watched", it.watched)
                 if (it.info.isNotEmpty()) o2.put("info", it.info)
                 if (it.rating > 0) o2.put("rating", it.rating)
+                if (it.price.isNotEmpty()) o2.put("price", it.price)
                 if (it.isLink) o2.put("url", it.url).put("title", it.title).put("desc", it.desc).put("site", it.site).put("ltype", it.ltype)
                 it.tags?.let { tg -> o2.put("tags", JSONArray().apply { tg.forEach { x -> put(x) } }) }
                 put(o2)
@@ -297,7 +301,7 @@ object Library {
                 val newIds = newS.map { it.id }.toSet()
                 // the pictures of the stickers that are new here
                 for (dn in backupDirs) File(tmp, dn).listFiles()?.forEach { f ->
-                    val owner = f.name.substringBefore("_s.png").substringBefore(".png").substringBefore("-cover").substringBefore("-icon")
+                    val owner = f.name.substringBefore("_s.png").substringBefore(".png").substringBefore("-cover").substringBefore("-icon").substringBefore("-cut")
                     if (owner in newIds) f.copyTo(File(File(c.filesDir, dn).apply { mkdirs() }, f.name), overwrite = true)
                 }
                 // collections new here come along; ones you already have get the restored stickers' spots
@@ -327,5 +331,6 @@ object Library {
         smallFile(c, id).delete()
         java.io.File(c.filesDir, "links/$id-cover.jpg").delete()
         java.io.File(c.filesDir, "links/$id-icon.png").delete()
+        java.io.File(c.filesDir, "links/$id-cut.png").delete()
     }
 }

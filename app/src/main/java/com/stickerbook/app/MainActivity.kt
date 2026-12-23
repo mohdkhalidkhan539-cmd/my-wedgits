@@ -90,9 +90,9 @@ class MainActivity : ComponentActivity() {
         if (i == null) return
         i.getStringExtra(OpenScreen.FILM)?.let { i.removeExtra(OpenScreen.FILM); vm.showFilm(it) }
         if (i.action == Intent.ACTION_SEND || i.action == Intent.ACTION_SEND_MULTIPLE) vm.skipIntro()
-        // some apps share a film as a picture with its link beside it: that's the film, not a photo to cut out
-        val film = if (i.action == Intent.ACTION_SEND && i.type?.startsWith("text/") != true) LinkMeta.movieIn(i.getStringExtra(Intent.EXTRA_TEXT)) else null
-        if (film != null) vm.addLink(film) else when (i.action) {
+        // some apps share a film or a product as a picture with its link beside it: that's what is meant, not a photo to cut out
+        val beside = i.getStringExtra(Intent.EXTRA_TEXT).takeIf { i.action == Intent.ACTION_SEND && i.type?.startsWith("text/") != true && LinkMeta.pageIn(it) != null }
+        if (beside != null) vm.addLink(beside) else when (i.action) {
             Intent.ACTION_SEND -> if (i.type?.startsWith("text/") == true) {
                 // a link shared from Chrome, YouTube, Instagram…
                 vm.addLink(i.getStringExtra(Intent.EXTRA_TEXT) ?: i.getStringExtra(Intent.EXTRA_SUBJECT))

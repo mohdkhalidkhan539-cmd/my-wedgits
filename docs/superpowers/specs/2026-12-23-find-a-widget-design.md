@@ -1,6 +1,6 @@
 # Widget collection: everything at once
 
-Status: picked by the owner on 2026-12-23, **queued, not built**. Wait for their word.
+Status: picked by the owner on 2026-12-23, built in build 86 (`gallery/GalleryScreen.kt`).
 
 **Why.** "It is really hard to find a specific widget." Today the collection shows one widget at a time, and only about
 five of the ten names fit in the slider.

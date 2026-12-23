@@ -2,7 +2,7 @@
 
 One Android app (Kotlin, Compose, Glance) with ten home screen widgets. Seven open their own screen of the app: the moodboard
 (stickers), Tasks, Steps, Spend, Work, Tickets and the Film roll (one photo a day). TV is a pixel man who reacts to all the others and has no screen. Music shows what any app is playing and opens that app; Vinyl shows the same music as a record player. The icon in the app drawer opens the widget
-collection (`gallery/`), which only shows the widgets and adds them; the apps still open from their widgets. It is a personal app for one person's phone.
+collection (`gallery/`): all ten on one screen, + adds one, tapping one shows it large; the apps still open from their widgets. It is a personal app for one person's phone.
 
 ## How the owner wants to work
 
@@ -51,6 +51,10 @@ with circles on the right and no dial ("words first").
   wrong one (its tests hold real answers). Apple refuses more than about 20 searches a minute.
 - Widgets can't use the app's own fonts: text in one is drawn into the picture. Work's seconds (`work/WorkWidget.kt`) are small pictures sent
   every second while the screen is on; that needs the app alive, which Music's notification access does. Without it a plain Chronometer shows.
+- Shopping links on the moodboard (`links/Shop.kt`, `PackArt.kt`, `CutOut.kt`) are drawn as a pack with a price label. What a shop's page says is read by
+  `LinkMeta.kt` and, for shops that refuse that, by `res/raw/read_page.js` in the hidden browser; check that script with `node app/src/test/js/read_page_check.js`.
+  Rather no price than a wrong one, and never overwrite a name or price the owner typed. No real product photos in this public repository
+  (`src/test/resources/shop` holds rendered ones).
 - Tickets (`tickets/`) keep nothing of their own: a ticket is a film on the moodboard marked as watched, with its stars and note. No real
   film posters in this public repository; tests paint their own (`MadeUp.kt`).
 - Film roll (`film/`): the rules about days are in `Roll.kt` (tests in `FilmLogicTest`). One photo a day; today's can be swapped until midnight

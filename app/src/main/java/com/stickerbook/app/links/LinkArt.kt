@@ -28,14 +28,16 @@ object LinkArt {
     const val MW = 600
     const val MH = 870
     const val MOVIE_AR = MH.toFloat() / MW
-    fun arFor(type: String) = if (type == "Movie") MOVIE_AR else AR
+    fun arFor(type: String) = when (type) { "Movie" -> MOVIE_AR; "Product" -> PackArt.AR; else -> AR }
 
     private fun dir(c: Context) = File(c.filesDir, "links").apply { mkdirs() }
     fun coverFile(c: Context, id: String) = File(dir(c), "$id-cover.jpg")
     fun iconFile(c: Context, id: String) = File(dir(c), "$id-icon.png")
+    /** A product without its background. */
+    fun cutFile(c: Context, id: String) = File(dir(c), "$id-cut.png")
 
     private val SITE_COLORS = intArrayOf(0xFF5B6CFF.toInt(), 0xFF00A884.toInt(), 0xFFE0592A.toInt(), 0xFFB4489B.toInt(), 0xFF2F7DD1.toInt(), 0xFFC98A00.toInt(), 0xFF6B5BD6.toInt(), 0xFFD4405A.toInt())
-    private val TYPE_COLORS = mapOf("Video" to 0xFFFF0033.toInt(), "Music" to 0xFF1DB954.toInt(), "Place" to 0xFF1A73E8.toInt(), "Product" to 0xFFF08C00.toInt(), "Article" to 0xFF2F7D5A.toInt())
+    private val TYPE_COLORS = mapOf("Video" to 0xFFFF0033.toInt(), "Music" to 0xFF1DB954.toInt(), "Place" to 0xFF1A73E8.toInt(), "Article" to 0xFF2F7D5A.toInt())
 
     fun colorFor(s: Sticker): Int = TYPE_COLORS[s.ltype] ?: SITE_COLORS[(s.site.ifEmpty { s.url }.hashCode() and 0x7fffffff) % SITE_COLORS.size]
 
@@ -79,7 +81,7 @@ object LinkArt {
         p.shader = LinearGradient(0f, cr.top, 0f, cr.top + 90f, 0x55000000, 0x00000000, Shader.TileMode.CLAMP); cv.drawRect(cr.left, cr.top, cr.right, cr.top + 90f, p); p.shader = null
         cv.restore()
         // type badge
-        val label = when (s.ltype) { "Video" -> "▶  VIDEO"; "Music" -> "♪  MUSIC"; "Place" -> "PLACE"; "Product" -> "PRODUCT"; "Article" -> "ARTICLE"; else -> "LINK" }
+        val label = when (s.ltype) { "Video" -> "▶  VIDEO"; "Music" -> "♪  MUSIC"; "Place" -> "PLACE"; "Article" -> "ARTICLE"; else -> "LINK" }
         p.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); p.textSize = 19f; p.letterSpacing = 0.08f
         val lw = p.measureText(label)
         p.color = 0x8C000000.toInt(); cv.drawRoundRect(RectF(cr.left + 18f, cr.top + 18f, cr.left + 18f + lw + 28f, cr.top + 54f), 18f, 18f, p)
@@ -201,8 +203,10 @@ object LinkArt {
     fun save(c: Context, s: Sticker) {
         val cover = coverFile(c, s.id).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
         val icon = iconFile(c, s.id).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
-        FileOutputStream(Library.fullFile(c, s.id)).use { bitmap(s, cover, icon, 2f).compress(Bitmap.CompressFormat.PNG, 100, it) }
-        FileOutputStream(Library.smallFile(c, s.id)).use { bitmap(s, cover, icon, 0.7f).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val item = if (s.ltype == "Product") cutFile(c, s.id).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) } else null
+        fun draw(k: Float) = if (s.ltype == "Product") PackArt.bitmap(c, s, item, cover, icon, k) else bitmap(s, cover, icon, k)
+        FileOutputStream(Library.fullFile(c, s.id)).use { draw(2f).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        FileOutputStream(Library.smallFile(c, s.id)).use { draw(0.7f).compress(Bitmap.CompressFormat.PNG, 100, it) }
         if (s.watched > 0) com.stickerbook.app.tickets.Pile.refresh(c) // perhaps its poster was just found
     }
 
@@ -210,6 +214,13 @@ object LinkArt {
         val sc = minOf(1f, 1200f / maxOf(b.width, b.height))
         val x = if (sc < 1f) Bitmap.createScaledBitmap(b, (b.width * sc).roundToInt(), (b.height * sc).roundToInt(), true) else b
         FileOutputStream(coverFile(c, id)).use { x.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+    }
+
+    /** Keeps a product's photo, and the product cut out of it when that works. */
+    suspend fun saveProduct(c: Context, id: String, photo: Bitmap) {
+        saveCover(c, id, photo)
+        val cut = CutOut.of(photo)
+        if (cut == null) cutFile(c, id).delete() else FileOutputStream(cutFile(c, id)).use { cut.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     fun saveIcon(c: Context, id: String, b: Bitmap) {

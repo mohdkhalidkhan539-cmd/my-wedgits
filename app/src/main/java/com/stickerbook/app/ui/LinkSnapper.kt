@@ -20,8 +20,15 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
+import androidx.compose.ui.platform.LocalContext
+import com.stickerbook.app.R
 import com.stickerbook.app.links.LinkMeta
+import com.stickerbook.app.links.Shop
 import org.json.JSONArray
+import org.json.JSONObject
+
+/** What the hidden browser saw on a page. [name] is a product's own, without the shop's words around it. */
+class Seen(val title: String?, val desc: String?, val poster: String?, val product: Boolean, val name: String?, val price: String?, val photo: String?, val page: String)
 
 /**
  * For pages that won't describe themselves to a plain download (many shops, social sites):
@@ -32,12 +39,14 @@ import org.json.JSONArray
 @Composable
 fun LinkSnapper(vm: BoardViewModel) {
     val job = vm.snaps.firstOrNull() ?: return
+    val ctx = LocalContext.current
+    val reader = remember { ctx.resources.openRawResource(R.raw.read_page).bufferedReader().use { it.readText() } }
     key(job.id) {
         val state = remember { arrayOfNulls<Any>(1) } // [WebView]
         val done = remember { booleanArrayOf(false) }
         val tries = remember { intArrayOf(0) }
         val late = remember { booleanArrayOf(false) }
-        fun finish(w: WebView?, title: String?, desc: String?, poster: String? = null, loaded: Boolean = true) {
+        fun finish(w: WebView?, seen: Seen?, loaded: Boolean = true) {
             if (done[0]) return
             done[0] = true
             var shot: Bitmap? = null
@@ -46,38 +55,29 @@ fun LinkSnapper(vm: BoardViewModel) {
                     Bitmap.createBitmap(w.width, w.height, Bitmap.Config.ARGB_8888).also { w.draw(Canvas(it)) }
                 }.getOrNull()
             }
-            vm.snapDone(job, title, desc, shot, poster, w?.url)
+            vm.snapDone(job, seen, shot)
             runCatching { w?.stopLoading(); w?.destroy() }
         }
         fun read(w: WebView) {
             if (done[0]) return
-            // the page's own title and description, once it has run its scripts; for films also the poster
-            // (from its structured data, else its share image)
-            w.evaluateJavascript(
-                """(function(){var m=function(k){var e=document.querySelector('meta[property="'+k+'"],meta[name="'+k+'"]');return e?e.content:''};
-                   var poster='';
-                   var find=function(x){if(!x)return null;if(Array.isArray(x)){for(var i=0;i<x.length;i++){var r=find(x[i]);if(r)return r}return null}
-                     if(typeof x!=='object')return null;var t=[].concat(x['@type']||'').join(',');if(/Movie|TVSeries|TVSeason|CreativeWorkSeries/.test(t))return x;
-                     return find(x['@graph'])||find(x.mainEntity)};
-                   document.querySelectorAll('script[type="application/ld+json"]').forEach(function(s){if(poster)return;
-                     try{var f=find(JSON.parse(s.textContent.replace('/* <![CDATA[ */','').replace('/* ]]> */','')));
-                       if(f){var i=f.image;if(Array.isArray(i))i=i[0];if(i&&typeof i==='object')i=i.url||i.contentUrl;if(i)poster=new URL(i,location.href).href}}catch(e){}});
-                   if(!poster){var o=m('og:image')||m('twitter:image');if(o)poster=new URL(o,location.href).href}
-                   return JSON.stringify([m('og:title')||document.title||'', m('og:description')||m('description')||'', poster]);})()""",
-            ) { res ->
-                val arr = runCatching { JSONArray(JSONArray("[$res]").getString(0)) }.getOrNull()
-                val title = LinkMeta.usableTitle(arr?.optString(0))
-                val poster = arr?.optString(2)?.trim()?.ifEmpty { null }
+            // the page's own title and description, once it has run its scripts; for films also the poster, for products the price and photo
+            w.evaluateJavascript(reader) { res ->
+                val o = runCatching { JSONObject(JSONArray("[$res]").getString(0)) }.getOrNull()
+                fun say(k: String) = o?.optString(k)?.trim()?.ifEmpty { null }
+                val page = w.url ?: job.url
+                val price = Shop.price(say("price"), say("currency"), page)
+                val seen = Seen(LinkMeta.usableTitle(say("title")), say("desc"), say("poster"), o?.optBoolean("product") == true, LinkMeta.usableTitle(say("name"))?.let(Shop::cleanTitle), price, say("photo"), page)
                 // film sites first show a "checking your browser" page, or fill the page in late: look again
-                val missing = (job.needPoster && poster == null) || (job.needTitle && title == null)
+                val missing = (job.needPoster && seen.poster == null) || (job.needTitle && seen.title == null) ||
+                    (job.product && ((job.needPhoto && seen.photo == null) || (job.needPrice && price == null)))
                 if (missing && !late[0] && tries[0]++ < 6) w.postDelayed({ read(w) }, 1500)
-                else finish(w, title, arr?.optString(1)?.trim()?.ifEmpty { null }, poster)
+                else finish(w, seen)
             }
         }
         // give up after 15 s; and if even that last look never answers, move on so the next link isn't stuck behind this one
         LaunchedEffect(Unit) {
-            delay(15_000); late[0] = true; (state[0] as? WebView)?.let { read(it) } ?: finish(null, null, null)
-            delay(3_000); finish(state[0] as? WebView, null, null, loaded = false)
+            delay(15_000); late[0] = true; (state[0] as? WebView)?.let { read(it) } ?: finish(null, null)
+            delay(3_000); finish(state[0] as? WebView, null, loaded = false)
         }
         AndroidView(
             factory = { ctx ->
@@ -95,11 +95,11 @@ fun LinkSnapper(vm: BoardViewModel) {
                             request.url.scheme?.lowercase() !in listOf("http", "https")
                         // no internet, or the page won't open: don't take the browser's error page for the real one
                         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                            if (request.isForMainFrame) view.post { finish(view, null, null, loaded = false) }
+                            if (request.isForMainFrame) view.post { finish(view, null, loaded = false) }
                         }
                         // the page crashed its own process: drop it, or Android closes the whole app
                         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                            view.post { finish(view, null, null, loaded = false) }
+                            view.post { finish(view, null, loaded = false) }
                             return true
                         }
                         override fun onPageFinished(view: WebView, url: String?) {
@@ -109,7 +109,7 @@ fun LinkSnapper(vm: BoardViewModel) {
                     loadUrl(job.url)
                 }
             },
-            modifier = Modifier.offset { IntOffset(-20000, 0) }.requiredSize(400.dp, 300.dp),
+            modifier = Modifier.offset { IntOffset(-20000, 0) }.requiredSize(400.dp, if (job.product) 800.dp else 300.dp),
         )
     }
 }

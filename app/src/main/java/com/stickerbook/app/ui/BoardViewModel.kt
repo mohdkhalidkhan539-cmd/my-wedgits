@@ -25,6 +25,7 @@ import com.stickerbook.app.cut.StickerMaker
 import com.stickerbook.app.cut.Tagger
 import com.stickerbook.app.links.LinkArt
 import com.stickerbook.app.links.LinkMeta
+import com.stickerbook.app.links.Shop
 import com.stickerbook.app.notes.Md
 import com.stickerbook.app.notes.NoteArt
 import com.stickerbook.app.notes.ScrapArt
@@ -134,7 +135,11 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch { StickerMaker.prepare(ctx) }
         viewModelScope.launch(Dispatchers.Default) { delay(2500); runCatching { Tagger.backfill(ctx) } }
-        viewModelScope.launch { delay(3000); Library.load(ctx); runCatching { retryPosters() } }
+        viewModelScope.launch {
+            delay(3000); Library.load(ctx)
+            runCatching { packs() }
+            runCatching { retryPosters() }
+        }
     }
 
     /** Worked out once per change: it's asked for on every finger movement. */
@@ -724,7 +729,12 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------- links, Raindrop-style ----------
-    class Snap(val id: String, val url: String, val needTitle: Boolean, val needCover: Boolean, val needPoster: Boolean = false, val again: Boolean = false)
+    class Snap(
+        val id: String, val url: String, val needTitle: Boolean, val needCover: Boolean, val needPoster: Boolean = false, val again: Boolean = false,
+        val product: Boolean = false, val needPhoto: Boolean = false, val needPrice: Boolean = false,
+        /** The name it had when the page was asked for: another one by now was typed by hand, and stays. */
+        val named: String? = null,
+    )
     /** Pages waiting to be opened in the hidden browser (one at a time). */
     val snaps = mutableStateListOf<Snap>()
     var linkSheet by mutableStateOf(false)
@@ -740,7 +750,7 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
             val tilt = ((Math.random() * 6 - 3) * 10).roundToInt() / 10f
             val s = Sticker(
                 Library.newId(), cid, LinkArt.arFor(type), tilt, System.currentTimeMillis(), kind = "link", cols = Library.colsFor(cid),
-                url = url, title = LinkMeta.guessTitle(url), site = site, ltype = type, tags = linkTags(type, site),
+                url = url, title = (if (type == "Product") Shop.nameInShare(text)?.take(140) else null) ?: LinkMeta.guessTitle(url), site = site, ltype = type, tags = linkTags(type, site),
             )
             withContext(Dispatchers.IO) { LinkArt.save(ctx, s) }
             fresh += s.id
@@ -752,24 +762,27 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun linkTags(type: String, site: String) = listOfNotNull(type.takeIf { it != "Link" }, site.ifBlank { null }).distinct()
 
-    /** Reads the page and fills in the card: real title, description, cover and icon. */
+    /** Reads the page and fills in the card: real title, description, cover and icon; for a product its photo and price. */
     private suspend fun enrich(s0: Sticker) {
         val m = LinkMeta.fetch(s0.url)
+        val product = (m?.type ?: s0.ltype) == "Product"
         var gotCover = false
         if (m != null) {
-            m.image?.let { LinkMeta.image(it) }?.let { b -> withContext(Dispatchers.IO) { LinkArt.saveCover(ctx, s0.id, b) }; gotCover = true }
+            m.image?.let { LinkMeta.image(it) }?.let { b -> withContext(Dispatchers.IO) { if (product) LinkArt.saveProduct(ctx, s0.id, b) else LinkArt.saveCover(ctx, s0.id, b) }; gotCover = true }
             m.icon?.let { LinkMeta.image(it, 192) }?.takeIf { it.width >= 16 }?.let { b -> withContext(Dispatchers.IO) { LinkArt.saveIcon(ctx, s0.id, b) } }
             Library.edit(ctx, s0.id) { s ->
                 val site = LinkMeta.siteName(s.url, m.site)
-                s.copy(title = m.title?.take(140) ?: s.title, desc = m.desc?.take(240) ?: s.desc, site = site, ltype = m.type, ar = LinkArt.arFor(m.type),
-                    tags = ((s.tags ?: emptyList()) + linkTags(m.type, site)).distinct())
+                s.copy(title = m.title?.take(140)?.takeIf { s.title == s0.title } ?: s.title, desc = m.desc?.take(240) ?: s.desc, site = site, ltype = m.type, ar = LinkArt.arFor(m.type),
+                    price = s.price.ifEmpty { m.price ?: "" }, tags = ((s.tags ?: emptyList()) + linkTags(m.type, site)).distinct())
             }
             redrawLink(s0.id)
         }
-        // a film site that blocks plain downloads (IMDb, Moctale…): the hidden browser reads its poster instead.
-        // No screenshot for films: a picture of the page wouldn't look like a poster (it keeps a title card).
+        // a film site or shop that blocks plain downloads (IMDb, Amazon…): the hidden browser reads its poster, photo or price instead.
+        // No screenshot for those: a picture of the page wouldn't look like a poster or a product.
         val movie = (m?.type ?: s0.ltype) == "Movie"
-        if (m?.title == null || !gotCover) snap(Snap(s0.id, s0.url, needTitle = m?.title == null, needCover = !gotCover && !movie, needPoster = !gotCover && movie))
+        val needTitle = m?.title == null; val named = Library.state.value.stickers.find { it.id == s0.id }?.title
+        if (product) { if (needTitle || !gotCover || m?.price == null) snap(Snap(s0.id, s0.url, needTitle, needCover = false, product = true, needPhoto = !gotCover, needPrice = m?.price == null, named = named)) }
+        else if (needTitle || !gotCover) snap(Snap(s0.id, s0.url, needTitle, needCover = !gotCover && !movie, needPoster = !gotCover && movie, named = named))
     }
 
     /** Queues a page for the hidden browser: what you just shared goes ahead of second tries. */
@@ -793,27 +806,79 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Products whose photo or price never came, and shop links from before there were packs: read the page again, keeping their name. */
+    private suspend fun packAgain(list: List<Sticker>) {
+        for (s in list) {
+            val had = LinkArt.coverFile(ctx, s.id).exists()
+            val m = LinkMeta.fetch(s.url)
+            val photo = m?.image?.let { LinkMeta.image(it) }
+            if (photo != null) withContext(Dispatchers.IO) { LinkArt.saveProduct(ctx, s.id, photo) }
+            if (m?.price != null) Library.edit(ctx, s.id) { x -> x.copy(price = x.price.ifEmpty { m.price }) }
+            if (photo != null || m?.price != null) redrawLink(s.id)
+            val needPhoto = photo == null && !(had && LinkArt.cutFile(ctx, s.id).exists())
+            val needPrice = m?.price == null && s.price.isEmpty()
+            if (needPhoto || needPrice) snap(Snap(s.id, s.url, needTitle = false, needCover = false, again = true, product = true, needPhoto = needPhoto, needPrice = needPrice))
+        }
+    }
+
+    /** Shop links saved as plain cards become packs, once. Until their page is read again they show the picture they had. */
+    private suspend fun packOldLinks() {
+        val old = Library.state.value.stickers.filter { it.isLink && it.ltype == "Product" }.sortedByDescending { it.t }
+        for (s in old) {
+            val cover = LinkArt.coverFile(ctx, s.id)
+            withContext(Dispatchers.IO) { if (cover.exists()) BitmapFactory.decodeFile(cover.path)?.let { LinkArt.saveProduct(ctx, s.id, it) } }
+            Library.edit(ctx, s.id) { x -> x.copy(ar = LinkArt.arFor("Product"), title = Shop.cleanTitle(x.title) ?: x.title, site = LinkMeta.siteName(x.url, x.site)) }
+            redrawLink(s.id)
+        }
+    }
+
+    /** After each start: packs that are still missing their photo or price. Only for a few days, so a shop that never tells isn't asked for ever. */
+    private suspend fun packs() {
+        val prefs = ctx.getSharedPreferences("hints", android.content.Context.MODE_PRIVATE)
+        val since = prefs.getLong("packs_at", 0L); val now = System.currentTimeMillis()
+        if (since == 0L) { packOldLinks(); prefs.edit().putLong("packs_at", now).apply() }
+        val list = Library.state.value.stickers.filter { it.isLink && it.ltype == "Product" && now - it.t > 60_000 }.sortedByDescending { it.t }
+        packAgain(if (since == 0L) list else list.filter { now - max(it.t, since) < 3 * 86_400_000L && (it.price.isEmpty() || !LinkArt.coverFile(ctx, it.id).exists()) }.take(5))
+    }
+
     /** The hidden browser has looked at the page. */
-    fun snapDone(job: Snap, title: String?, desc: String?, shot: Bitmap?, poster: String? = null, page: String? = null) {
+    fun snapDone(job: Snap, seen: Seen?, shot: Bitmap?) {
         snaps.remove(job)
         viewModelScope.launch {
-            if (shot != null) withContext(Dispatchers.IO) { LinkArt.saveCover(ctx, job.id, shot) }
-            // a short link that turned out to lead to a film's page: it becomes a poster after all
-            val became = page != null && !poster.isNullOrBlank() && LinkMeta.isMovie(page) && Library.state.value.stickers.any { it.id == job.id && it.ltype != "Movie" }
-            if ((job.needPoster || became) && !poster.isNullOrBlank()) LinkMeta.image(LinkMeta.bigPoster(poster))?.let { b ->
+            val now = Library.state.value.stickers.find { it.id == job.id } ?: return@launch
+            val page = seen?.page
+            // a short link that turned out to lead to a film's or a product's page: it becomes a poster or a pack after all
+            val film = page != null && !seen.poster.isNullOrBlank() && LinkMeta.isMovie(page) && now.ltype != "Movie"
+            val sold = page != null && now.ltype == "Link" && (Shop.name(page) != null || (seen.product && seen.price != null))
+            val byHand = job.named != null && now.title != job.named
+            if (shot != null && !sold) withContext(Dispatchers.IO) { LinkArt.saveCover(ctx, job.id, shot) }
+            if ((job.needPoster || film) && !seen?.poster.isNullOrBlank()) LinkMeta.image(LinkMeta.bigPoster(seen!!.poster!!))?.let { b ->
                 withContext(Dispatchers.IO) { LinkArt.saveCover(ctx, job.id, b) }
-                if (became) Library.edit(ctx, job.id) { s -> s.copy(ltype = "Movie", ar = LinkArt.arFor("Movie"), title = LinkMeta.cleanMovieTitle(s.title), tags = ((s.tags ?: emptyList()) + "Movie").distinct()) }
+                if (film) Library.edit(ctx, job.id) { s -> s.copy(ltype = "Movie", ar = LinkArt.arFor("Movie"), title = LinkMeta.cleanMovieTitle(s.title), tags = ((s.tags ?: emptyList()) + "Movie").distinct()) }
             }
-            if (job.needTitle && !title.isNullOrBlank()) Library.edit(ctx, job.id) { s -> s.copy(title = (if (s.ltype == "Movie") LinkMeta.cleanMovieTitle(title) else title).take(140), desc = if (s.desc.isBlank()) desc?.take(240) ?: "" else s.desc) }
+            if ((job.product || sold) && seen != null) {
+                if (job.needPhoto || sold) seen.photo?.let { LinkMeta.image(Shop.bigPhoto(it)) ?: LinkMeta.image(it) }?.let { b -> withContext(Dispatchers.IO) { LinkArt.saveProduct(ctx, job.id, b) } }
+                Library.edit(ctx, job.id) { s ->
+                    val site = if (sold) LinkMeta.siteName(seen.page, null) else s.site
+                    s.copy(ltype = "Product", ar = LinkArt.arFor("Product"), site = site, price = s.price.ifEmpty { seen.price ?: "" },
+                        title = (if ((job.needTitle || sold) && !byHand) seen.name ?: Shop.cleanTitle(seen.title) else null)?.take(140) ?: s.title, desc = s.desc.ifBlank { seen.desc?.take(240) ?: "" },
+                        tags = if (sold) ((s.tags ?: emptyList()) + linkTags("Product", site)).distinct() else s.tags)
+                }
+            } else if (job.needTitle && !byHand && !seen?.title.isNullOrBlank()) Library.edit(ctx, job.id) { s -> s.copy(title = (if (s.ltype == "Movie") LinkMeta.cleanMovieTitle(seen!!.title!!) else seen!!.title!!).take(140), desc = if (s.desc.isBlank()) seen.desc?.take(240) ?: "" else s.desc) }
             redrawLink(job.id)
         }
     }
+
+    /** Goes up when a link's sticker has been drawn again, so an open card shows the new one. */
+    var linkVersion by mutableStateOf(0)
+        private set
 
     private suspend fun redrawLink(id: String) {
         val s = Library.state.value.stickers.find { it.id == id } ?: return
         withContext(Dispatchers.IO) { LinkArt.save(ctx, s) }
         val bmp = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(Library.smallFile(ctx, id).path) } ?: return
         images[id] = bmp.asImageBitmap()
+        linkVersion++
         shapes.remove(id); shapeK.remove(id)
         for (g in s.cols) if (g.startsWith("g:")) redrawGroup(g.removePrefix("g:"))
         relayout()
@@ -827,6 +892,13 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { Library.edit(ctx, id) { it.copy(title = v) }; redrawLink(id) }
     }
 
+    /** A product's price typed by hand: the shop didn't say, or it has changed since. */
+    fun setPrice(id: String, figures: String) {
+        val s = data.stickers.find { it.id == id } ?: return
+        val v = Shop.typed(s.price, figures)
+        if (v == s.price) return
+        viewModelScope.launch { Library.edit(ctx, id) { it.copy(price = v) }; redrawLink(id) }
+    }
 
     // ---------- favourites (★ on a card): bigger, in the middle, with the rainbow. As many as you like; a favourite
     // is the sticker itself, so it's a favourite in every collection it's in ----------

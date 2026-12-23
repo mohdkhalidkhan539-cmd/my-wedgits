@@ -31,12 +31,13 @@ import com.stickerbook.app.work.WorkWidget
 /** One widget of the collection. [tip] says what it does, in a few words. */
 class Piece(val name: String, val tip: String, val picture: Int, val widget: Class<*>)
 
+/** In the order they stand on the screen, two by two: wide ones side by side, square ones together. */
 val COLLECTION = listOf(
-    Piece("Sticker", "ONE STICKER, SHUFFLED FOR YOU", R.drawable.picker_sticker, StickerWidgetReceiver::class.java),
     Piece("Tasks", "TICK TASKS OFF RIGHT THERE", R.drawable.picker_tasks, TodoWidgetReceiver::class.java),
-    Piece("Steps", "TODAY'S STEPS AND YOUR GOAL", R.drawable.picker_steps, StepsWidgetReceiver::class.java),
     Piece("Spend", "TAP WHAT YOU SPENT, SEE TODAY", R.drawable.picker_spend, SpendWidgetReceiver::class.java),
+    Piece("Steps", "TODAY'S STEPS AND YOUR GOAL", R.drawable.picker_steps, StepsWidgetReceiver::class.java),
     Piece("Work", "TAP TO START, TAP TO STOP", R.drawable.picker_work, WorkWidget::class.java),
+    Piece("Sticker", "ONE STICKER, SHUFFLED FOR YOU", R.drawable.picker_sticker, StickerWidgetReceiver::class.java),
     Piece("Tickets", "THE FILMS YOU HAVE SEEN", R.drawable.picker_tickets, TicketWidget::class.java),
     Piece("Film roll", "ONE PHOTO A DAY, ON A FILM", R.drawable.picker_film, FilmWidget::class.java),
     Piece("TV", "TAP HIM, OR TURN THE KNOB", R.drawable.picker_tv, TvWidget::class.java),
@@ -44,7 +45,7 @@ val COLLECTION = listOf(
     Piece("Vinyl", "TAP THE RECORD TO PLAY OR PAUSE", R.drawable.picker_vinyl, VinylWidget::class.java),
 )
 
-/** The app drawer's icon: every widget, one at a time, with a key that puts it on the home screen. */
+/** The app drawer's icon: every widget at once, each with a key that puts it on the home screen. */
 class GalleryActivity : ComponentActivity() {
     private var theme by mutableStateOf("auto")
     private var placed by mutableStateOf(emptySet<String>())

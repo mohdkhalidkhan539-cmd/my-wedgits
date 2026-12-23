@@ -19,7 +19,7 @@ import java.net.URLDecoder
 object LinkMeta {
     data class Meta(
         val title: String?, val desc: String?, val site: String?, val image: String?,
-        val icon: String?, val color: Int?, val type: String,
+        val icon: String?, val color: Int?, val type: String, val price: String? = null,
     )
 
     private const val UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36"
@@ -45,6 +45,7 @@ object LinkMeta {
     )
 
     fun siteName(url: String, og: String?): String {
+        Shop.name(url)?.let { return it } // shops call themselves "Online shopping site for…"
         if (!og.isNullOrBlank()) return og.trim()
         val h = host(url)
         nice[h]?.let { return it }
@@ -68,6 +69,8 @@ object LinkMeta {
 
     /** A film page's link somewhere in shared text, if there is one. */
     fun movieIn(text: String?): String? = parseUrl(text)?.takeIf(::isMovie)
+    /** The same for a film's or a shop's page: some apps share those as a picture with the link beside it. */
+    fun pageIn(text: String?): String? = parseUrl(text)?.takeIf { isMovie(it) || Shop.name(it) != null }
 
     /** A page's title, unless it's only the title of a "checking your browser" or error page. */
     fun usableTitle(t: String?): String? = t?.trim()?.takeIf {
@@ -80,9 +83,9 @@ object LinkMeta {
         return when {
             isMovie(url) -> "Movie"
             Regex("""(^|\.)(youtube\.com|youtu\.be|vimeo\.com|dailymotion\.com|tiktok\.com)$""").containsMatchIn(h) || o.startsWith("video") || (h.endsWith("instagram.com") && p.startsWith("/reel")) -> "Video"
-            Regex("""(^|\.)(spotify\.com|music\.apple\.com|soundcloud\.com|jiosaavn\.com|gaana\.com|wynk\.in)$""").containsMatchIn(h) || o.startsWith("music") -> "Music"
+            Regex("""(^|\.)(spotify\.com|music\.apple\.com|soundcloud\.com|jiosaavn\.com|gaana\.com|wynk\.in|music\.amazon\.(in|com|co\.uk))$""").containsMatchIn(h) || o.startsWith("music") -> "Music"
             h == "maps.app.goo.gl" || h.startsWith("maps.google.") || (h.startsWith("google.") && p.startsWith("/maps")) || h == "goo.gl" && p.startsWith("/maps") || h.endsWith("zomato.com") -> "Place"
-            Regex("""(^|\.)(amazon|flipkart|myntra|meesho|ajio|nykaa|etsy|ebay|ikea)\.""").containsMatchIn(h) || o.contains("product") || hasPrice -> "Product"
+            Shop.name(url) != null || o.contains("product") || hasPrice -> "Product"
             o == "article" || Regex("""(^|\.)(medium\.com|substack\.com|wikipedia\.org)$""").containsMatchIn(h) || h.startsWith("blog.") || p.contains("/blog/") -> "Article"
             else -> "Link"
         }
@@ -133,7 +136,7 @@ object LinkMeta {
         return runCatching { String(out.toByteArray(), charset(cs)) }.getOrElse { String(out.toByteArray()) }
     }
 
-    private fun decode(s: String?): String? {
+    fun decode(s: String?): String? {
         if (s == null) return null
         var t = s.replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'")
             .replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", " ")
@@ -168,7 +171,8 @@ object LinkMeta {
         val c = runCatching { open(url, "text/html,application/xhtml+xml") }.getOrNull() ?: return@withContext null
         val final = c.url.toString()
         if (c.contentType?.contains("html", true) == false) { c.disconnect(); return@withContext null }
-        val html = runCatching { readText(c, 700_000) }.getOrNull() ?: return@withContext null
+        // Flipkart says the price at the very end of more than a million characters
+        val html = runCatching { readText(c, if (Shop.name(final) != null) 3_000_000 else 700_000) }.getOrNull() ?: return@withContext null
         val head = html.substringBefore("</head>", html.take(300_000))
         val metas = HashMap<String, String>()
         for (tag in Regex("""<meta\b[^>]*>""", RegexOption.IGNORE_CASE).findAll(head)) {
@@ -197,39 +201,55 @@ object LinkMeta {
             val name = film?.second?.let { n -> film.third?.let { y -> "$n ($y)" } ?: n } ?: title?.let { cleanMovieTitle(it) }
             return@withContext Meta(name, desc, siteName(final, null), poster, icon, color, type)
         }
+        if (type == "Product") {
+            val p = Shop.product(html, final)
+            val price = p?.price ?: Shop.price(metas["product:sale_price:amount"] ?: metas["product:price:amount"] ?: metas["og:price:amount"] ?: metas["price"], metas["product:price:currency"] ?: metas["og:price:currency"] ?: metas["pricecurrency"], final)
+            return@withContext Meta(Shop.cleanTitle(p?.title ?: title), desc, siteName(final, decode(metas["og:site_name"])), (abs(p?.photo) ?: image)?.let(Shop::bigPhoto), icon, color, type, price)
+        }
         Meta(title, desc, decode(metas["og:site_name"]), image, icon, color, type)
+    }
+
+    private val FILM = Regex("Movie|TVSeries|TVSeason|CreativeWorkSeries")
+
+    /** The first thing of this [type] in the page's structured data (JSON-LD). */
+    fun structured(html: String, type: Regex): JSONObject? {
+        for (m in Regex("""<script[^>]*application/ld\+json[^>]*>([\s\S]*?)</script>""", RegexOption.IGNORE_CASE).findAll(html)) {
+            val raw = m.groupValues[1].trim().removePrefix("/* <![CDATA[ */").removeSuffix("/* ]]> */").trim()
+            val root = runCatching { org.json.JSONTokener(raw).nextValue() }.getOrNull() ?: continue
+            return find(root, type) ?: continue
+        }
+        return null
+    }
+
+    private fun find(x: Any?, type: Regex): JSONObject? = when (x) {
+        is JSONObject -> {
+            val t = x.opt("@type").let { if (it is org.json.JSONArray) (0 until it.length()).joinToString(",") { i -> it.optString(i) } else it?.toString() ?: "" }
+            if (type.containsMatchIn(t)) x
+            else find(x.opt("@graph"), type) ?: x.optJSONObject("mainEntity")?.let { find(it, type) }
+        }
+        is org.json.JSONArray -> (0 until x.length()).firstNotNullOfOrNull { find(x.opt(it), type) }
+        else -> null
     }
 
     /** From JSON-LD: (poster url, name, year) of the Movie / TV series the page is about. */
     private fun movieData(html: String): Triple<String?, String?, String?>? {
-        for (m in Regex("""<script[^>]*application/ld\+json[^>]*>([\s\S]*?)</script>""", RegexOption.IGNORE_CASE).findAll(html)) {
-            val raw = m.groupValues[1].trim().removePrefix("/* <![CDATA[ */").removeSuffix("/* ]]> */").trim()
-            val root = runCatching { org.json.JSONTokener(raw).nextValue() }.getOrNull() ?: continue
-            val found = findFilm(root) ?: continue
-            val img = found.opt("image").let { i ->
-                when (i) {
-                    is String -> i
-                    is JSONObject -> i.optString("url").ifEmpty { i.optString("contentUrl") }
-                    is org.json.JSONArray -> (0 until i.length()).map { i.opt(it) }.firstNotNullOfOrNull { x -> (x as? String) ?: (x as? JSONObject)?.optString("url")?.ifEmpty { null } }
-                    else -> null
-                }
-            }?.ifEmpty { null }
-            val year = (found.optString("datePublished").ifEmpty { found.optString("startDate") }).take(4).takeIf { it.length == 4 && it.all { c -> c.isDigit() } }
-            return Triple(img, decode(found.optString("name").ifEmpty { null }), year)
-        }
-        return null
+        val found = structured(html, FILM) ?: return null
+        val img = found.opt("image").let { i ->
+            when (i) {
+                is String -> i
+                is JSONObject -> i.optString("url").ifEmpty { i.optString("contentUrl") }
+                is org.json.JSONArray -> (0 until i.length()).map { i.opt(it) }.firstNotNullOfOrNull { x -> (x as? String) ?: (x as? JSONObject)?.optString("url")?.ifEmpty { null } }
+                else -> null
+            }
+        }?.ifEmpty { null }
+        val year = (found.optString("datePublished").ifEmpty { found.optString("startDate") }).take(4).takeIf { it.length == 4 && it.all { c -> c.isDigit() } }
+        return Triple(img, decode(found.optString("name").ifEmpty { null }), year)
     }
 
     /** A film's details from its page: "2024 · 2h 11m · Drama, Romance · Dir. Luca Guadagnino" (whatever the page says). */
     suspend fun filmInfo(url: String): String? = withContext(Dispatchers.IO) {
         val html = runCatching { open(url, "text/html,application/xhtml+xml")?.let { readText(it, 1_500_000) } }.getOrNull() ?: return@withContext null
-        for (m in Regex("""<script[^>]*application/ld\+json[^>]*>([\s\S]*?)</script>""", RegexOption.IGNORE_CASE).findAll(html)) {
-            val raw = m.groupValues[1].trim().removePrefix("/* <![CDATA[ */").removeSuffix("/* ]]> */").trim()
-            val root = runCatching { org.json.JSONTokener(raw).nextValue() }.getOrNull() ?: continue
-            val f = findFilm(root) ?: continue
-            return@withContext describeFilm(f)
-        }
-        null
+        structured(html, FILM)?.let(::describeFilm)
     }
 
     fun describeFilm(f: JSONObject): String? {
@@ -249,16 +269,6 @@ object LinkMeta {
         val director = names(f.opt("director")).map { decode(it) ?: it }.take(2).joinToString(", ").ifBlank { null }
         val parts = listOfNotNull(year, runtime, genre, director?.let { "Dir. $it" })
         return parts.joinToString(" · ").ifBlank { null }
-    }
-
-    private fun findFilm(x: Any?): JSONObject? = when (x) {
-        is JSONObject -> {
-            val t = x.opt("@type").let { if (it is org.json.JSONArray) (0 until it.length()).joinToString(",") { i -> it.optString(i) } else it?.toString() ?: "" }
-            if (Regex("Movie|TVSeries|TVSeason|CreativeWorkSeries").containsMatchIn(t)) x
-            else findFilm(x.opt("@graph")) ?: x.optJSONObject("mainEntity")?.let { findFilm(it) }
-        }
-        is org.json.JSONArray -> (0 until x.length()).firstNotNullOfOrNull { findFilm(x.opt(it)) }
-        else -> null
     }
 
     /** Rotten Tomatoes serves small resized posters; the original is wrapped inside the address. */
