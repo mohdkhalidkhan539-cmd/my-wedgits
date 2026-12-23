@@ -121,6 +121,32 @@
             </intent-filter>
         </receiver>
 
+        <!-- The work meter -->
+        <activity
+            android:name=".work.WorkActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Tasks" />
+        <receiver
+            android:name=".work.WorkWidget"
+            android:exported="true"
+            android:label="@string/widget_work_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/work_widget_info" />
+        </receiver>
+        <receiver android:name=".work.WorkTap" android:exported="false" />
+        <receiver android:name=".work.WorkTick" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".steps.StepsWidgetReceiver"
             android:exported="true"

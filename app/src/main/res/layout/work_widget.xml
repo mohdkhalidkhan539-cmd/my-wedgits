@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Work widget: the card with its glass, the large signs over it, and the key's tap area. WorkWidget sets the paddings, so each piece
+     lies where WorkArt draws it. The Chronometer only shows when the app can't change the signs every second itself. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/work_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <ImageView
+        android:id="@+id/work_base"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY" />
+    <FrameLayout
+        android:id="@+id/work_signs_place"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+        <ImageView
+            android:id="@+id/work_signs"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY" />
+        <Chronometer
+            android:id="@+id/work_clock"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fontFamily="monospace"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:shadowColor="#FF2A12"
+            android:shadowRadius="14"
+            android:textColor="#FF5A40"
+            android:textStyle="bold"
+            android:visibility="gone" />
+    </FrameLayout>
+    <FrameLayout
+        android:id="@+id/work_key_place"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+        <FrameLayout
+            android:id="@+id/work_key"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+    </FrameLayout>
+</FrameLayout>

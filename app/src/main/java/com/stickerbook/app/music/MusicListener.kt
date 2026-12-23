@@ -21,6 +21,7 @@ import android.service.notification.NotificationListenerService
 import android.util.Log
 import android.view.KeyEvent
 import com.stickerbook.app.widget.Shuffler
+import com.stickerbook.app.work.Meter
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +50,7 @@ class MusicListener : NotificationListenerService() {
         if (!on) { registerReceiver(screenOn, IntentFilter(Intent.ACTION_SCREEN_ON)); on = true }
         night = resources.configuration.uiMode
         MusicHub.start(applicationContext)
+        Meter.refresh(applicationContext) // Android has just started the app again: the meter's seconds go on
     }
 
     override fun onListenerDisconnected() {

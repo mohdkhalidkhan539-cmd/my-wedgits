@@ -12,6 +12,7 @@ import com.stickerbook.app.spend.SpendActivity
 import com.stickerbook.app.spend.SpendWidget
 import com.stickerbook.app.steps.StepsActivity
 import com.stickerbook.app.todo.TodoActivity
+import com.stickerbook.app.work.WorkActivity
 
 /**
  * The one door into the app: the icon, every widget, notifications and things shared from other apps come in here.
@@ -32,6 +33,7 @@ class OpenScreen : Activity() {
             TASKS -> TodoActivity::class.java
             STEPS -> StepsActivity::class.java
             SPEND -> SpendActivity::class.java
+            WORK -> WorkActivity::class.java
             else -> GalleryActivity::class.java
         }
         // set, not added: the request's own flags would start a task of its own
@@ -48,6 +50,7 @@ class OpenScreen : Activity() {
         const val TASKS = "tasks"
         const val STEPS = "steps"
         const val SPEND = "spend"
+        const val WORK = "work"
 
         /** For notifications. The action only keeps Android from mixing up two of these. */
         fun intent(c: Context, screen: String): Intent =

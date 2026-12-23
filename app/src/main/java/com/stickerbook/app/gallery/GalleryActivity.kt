@@ -23,6 +23,7 @@ import com.stickerbook.app.todo.TodoStore
 import com.stickerbook.app.todo.TodoWidgetReceiver
 import com.stickerbook.app.ui.Tone
 import com.stickerbook.app.widget.StickerWidgetReceiver
+import com.stickerbook.app.work.WorkWidget
 
 /** One widget of the collection. [tip] says what it does, in a few words. */
 class Piece(val name: String, val tip: String, val picture: Int, val widget: Class<*>)
@@ -32,6 +33,7 @@ val COLLECTION = listOf(
     Piece("Tasks", "TICK TASKS OFF RIGHT THERE", R.drawable.picker_tasks, TodoWidgetReceiver::class.java),
     Piece("Steps", "TODAY'S STEPS AND YOUR GOAL", R.drawable.picker_steps, StepsWidgetReceiver::class.java),
     Piece("Spend", "TAP WHAT YOU SPENT, SEE TODAY", R.drawable.picker_spend, SpendWidgetReceiver::class.java),
+    Piece("Work", "TAP TO START, TAP TO STOP", R.drawable.picker_work, WorkWidget::class.java),
     Piece("Music", "WHAT'S PLAYING IN ANY APP", R.drawable.picker_music, MusicWidgetReceiver::class.java),
     Piece("Vinyl", "TAP THE RECORD TO PLAY OR PAUSE", R.drawable.picker_vinyl, VinylWidget::class.java),
 )
