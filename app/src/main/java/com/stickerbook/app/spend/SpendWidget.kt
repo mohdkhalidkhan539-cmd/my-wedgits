@@ -87,6 +87,7 @@ class SpendWidget : GlanceAppWidget() {
 
         /** Redraws every Spend widget with the latest amounts. */
         suspend fun refreshAll(c: Context) {
+            com.stickerbook.app.tv.Tv.look(c) // the pixel man knows it too
             val ids = runCatching { GlanceAppWidgetManager(c).getGlanceIds(SpendWidget::class.java) }.getOrDefault(emptyList())
             ids.forEach { id ->
                 runCatching {

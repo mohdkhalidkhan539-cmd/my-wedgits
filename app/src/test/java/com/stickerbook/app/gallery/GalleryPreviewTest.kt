@@ -37,6 +37,7 @@ import java.time.Duration
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
 class GalleryPreviewTest {
+    @get:org.junit.Rule val settled = com.stickerbook.app.Settled()
     private val ctx: Context get() = RuntimeEnvironment.getApplication()
 
     private fun shot(v: View): Bitmap = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { v.draw(Canvas(it)) }

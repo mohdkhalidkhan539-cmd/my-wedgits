@@ -33,6 +33,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34])
 @OptIn(ExperimentalGlanceApi::class)
 class MusicTapLogicTest {
+    @get:org.junit.Rule val settled = com.stickerbook.app.Settled()
     private val app: Application get() = RuntimeEnvironment.getApplication()
 
     private fun clickable(v: View): List<View> =

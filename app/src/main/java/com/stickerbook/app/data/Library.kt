@@ -116,10 +116,12 @@ object Library {
         mutex.withLock {
             if (!loaded) { _state.value = read(c); loaded = true }
             val next = change(_state.value)
+            val before = _state.value.stickers.size
             val tickets = TicketRules().differ(_state.value.stickers, next.stickers)
             write(c, next)
             _state.value = next
             if (tickets) Pile.refresh(c)
+            if (tickets || next.stickers.size != before) com.stickerbook.app.tv.Tv.look(c)
             next
         }
     }

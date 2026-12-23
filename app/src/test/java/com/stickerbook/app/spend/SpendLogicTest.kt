@@ -20,6 +20,7 @@ import java.time.YearMonth
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class SpendLogicTest {
+    @get:org.junit.Rule val settled = com.stickerbook.app.Settled()
     private val ctx: Context get() = RuntimeEnvironment.getApplication()
     private fun d(s: String) = LocalDate.parse(s)
     private fun netflix(day: Int = 25, from: String = "2026-12-23") = Bill("n", "Netflix", 649, emi = false, day = day, from = from)

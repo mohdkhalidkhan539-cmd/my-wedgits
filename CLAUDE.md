@@ -1,7 +1,7 @@
 # Stickerbook: how to work on this app
 
-One Android app (Kotlin, Compose, Glance) with six home screen widgets. Four open their own screen of the app: the moodboard
-(stickers), Tasks, Steps and Spend. Music shows what any app is playing and opens that app; Vinyl shows the same music as a record player. The icon in the app drawer opens the widget
+One Android app (Kotlin, Compose, Glance) with nine home screen widgets. Six open their own screen of the app: the moodboard
+(stickers), Tasks, Steps, Spend, Work and Tickets. TV is a pixel man who reacts to all the others and has no screen. Music shows what any app is playing and opens that app; Vinyl shows the same music as a record player. The icon in the app drawer opens the widget
 collection (`gallery/`), which only shows the widgets and adds them; the apps still open from their widgets. It is a personal app for one person's phone.
 
 ## How the owner wants to work
@@ -32,7 +32,7 @@ with circles on the right and no dial ("words first").
 - `preview=true` runs `*LogicTest*` and `*PreviewTest*` and prints pictures of the Tasks, Steps and Spend screens in the log.
   `preview=false` publishes an installable release. The moodboard has no preview.
 - Check what changed once, and do one full run at the end. Don't re-run checks that passed.
-- Tests that open a Compose screen use `screenRule()` with `Settled` around it, or `closeScreen()` when opened by hand (`Settle.kt`): without
+- Every Robolectric test class has the `Settled` rule (also those that only draw widgets); tests that open a Compose screen use `screenRule()` inside it, or `closeScreen()` when opened by hand (`Settle.kt`): without
   them later tests in the same process hang for a minute each, and a found sticker is now and then missing from the pictures.
 - Every release must install over the last one and keep the owner's stickers, tasks, steps and spending.
 
@@ -49,6 +49,12 @@ with circles on the right and no dial ("words first").
   `SpendFonts.mono`. A bill's sticker is a file kept by `BillPicture.kt`; for a well-known name it is the icon of the app on
   the phone, or else Apple's public app search (only the name is sent), and `Logos.kt` must rather find nothing than the
   wrong one (its tests hold real answers). Apple refuses more than about 20 searches a minute.
+- Widgets can't use the app's own fonts: text in one is drawn into the picture. Work's seconds (`work/WorkWidget.kt`) are small pictures sent
+  every second while the screen is on; that needs the app alive, which Music's notification access does. Without it a plain Chronometer shows.
+- Tickets (`tickets/`) keep nothing of their own: a ticket is a film on the moodboard marked as watched, with its stars and note. No real
+  film posters in this public repository; tests paint their own (`MadeUp.kt`).
+- TV (`tv/`): what he does and says is decided in `Mind.kt` (tests in `MindLogicTest`), his room is `Room.kt`. He only knows what the other
+  widgets already keep; anything that changes one of them calls `Tv.look`. He speaks briefly, in the first person, and never scolds.
 - Music needs notification access (`music/MusicListener.kt`). It must never read notifications, only players.
 - A widget tap must open one of our own activities, never a settings page or another app directly (see
   `music/OpenMusic.kt`): the direct tap was silently lost on the owner's phone.
@@ -61,4 +67,5 @@ with circles on the right and no dial ("words first").
   turning point is written in both `VinylArt` and `res/anim/vinyl_arm_*`: change them together.
 - Widget pictures are drawn at the size `widget/Crisp.kt` gives: finer than the screen, but under Android's limit.
 - Glance widgets only redraw soon after another update if their `REV` changes: use their `refreshAll`.
-- Notification numbers: 7 is the moodboard's unlock service, 8 is the Steps nudge. Alarm number 11 is the Spend widget's clock.
+- Notification numbers: 7 is the moodboard's unlock service, 8 is the Steps nudge, 9 is Work. Alarm numbers: 11 Spend, 12 and 13 Work, 14 and 15 TV.
+- The pictures in the phone's widget panel (`picker_*.webp`) are drawn by `PickerPreviewTest`; redo them when a widget's look changes.

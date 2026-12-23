@@ -103,6 +103,7 @@ class TodoWidget : GlanceAppWidget() {
 
         /** Redraws every to-do widget with the latest tasks (and the time). */
         suspend fun refreshAll(c: Context) {
+            com.stickerbook.app.tv.Tv.look(c) // the pixel man knows it too
             val ids = runCatching { GlanceAppWidgetManager(c).getGlanceIds(TodoWidget::class.java) }.getOrDefault(emptyList())
             ids.forEach { id ->
                 runCatching {

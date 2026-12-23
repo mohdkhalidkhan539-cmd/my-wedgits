@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The little TV. The home screen itself turns between nothing and the second frame, which only holds what moves; if it doesn't, he just stands still. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tv_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <ImageView android:id="@+id/tv_picture" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitXY" />
+    <ViewFlipper android:id="@+id/tv_moves" android:layout_width="match_parent" android:layout_height="match_parent" android:autoStart="true" android:flipInterval="700">
+        <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" />
+        <ImageView android:id="@+id/tv_other" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitXY" />
+    </ViewFlipper>
+    <FrameLayout android:id="@+id/tv_screen_place" android:layout_width="match_parent" android:layout_height="match_parent">
+        <FrameLayout android:id="@+id/tv_screen" android:layout_width="match_parent" android:layout_height="match_parent" />
+    </FrameLayout>
+    <FrameLayout android:id="@+id/tv_knob_place" android:layout_width="match_parent" android:layout_height="match_parent">
+        <FrameLayout android:id="@+id/tv_knob" android:layout_width="match_parent" android:layout_height="match_parent" />
+    </FrameLayout>
+</FrameLayout>

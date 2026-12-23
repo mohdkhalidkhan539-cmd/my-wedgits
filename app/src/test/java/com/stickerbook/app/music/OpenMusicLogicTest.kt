@@ -15,6 +15,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class OpenMusicLogicTest {
+    @get:org.junit.Rule val settled = com.stickerbook.app.Settled()
     @Test
     fun allowOpensNotificationAccess() {
         val app: Application = RuntimeEnvironment.getApplication()

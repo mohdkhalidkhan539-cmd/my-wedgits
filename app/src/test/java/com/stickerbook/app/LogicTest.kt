@@ -27,6 +27,7 @@ import java.util.Calendar
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class LogicTest {
+    @get:org.junit.Rule val settled = com.stickerbook.app.Settled()
     private val ctx: Context get() = RuntimeEnvironment.getApplication()
     private fun time(day: Int, h: Int, m: Int = 0) = Calendar.getInstance().apply { clear(); set(2026, Calendar.MARCH, day, h, m) }.timeInMillis
 

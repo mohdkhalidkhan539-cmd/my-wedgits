@@ -21,6 +21,7 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
 class MusicPreviewTest {
+    @get:org.junit.Rule val settled = com.stickerbook.app.Settled()
     private val ctx: Context get() = RuntimeEnvironment.getApplication()
 
     private fun cover() = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888).also {

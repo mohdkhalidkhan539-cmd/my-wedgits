@@ -114,6 +114,7 @@ object Meter {
     }
 
     private fun all(c: Context) {
+        com.stickerbook.app.tv.Tv.look(c)
         val m = AppWidgetManager.getInstance(c); val v = WorkView.of(WorkStore.load(c), wall())
         for (id in ids(c)) runCatching { val (w, h) = size(m, id); m.updateAppWidget(id, views(c, w, h, v, isDark(c), live(c))) }.onFailure { Log.w("Work", "Widget update failed", it) }
     }

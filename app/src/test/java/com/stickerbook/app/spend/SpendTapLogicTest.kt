@@ -31,6 +31,7 @@ import java.time.LocalDate
 @Config(sdk = [34])
 @OptIn(ExperimentalGlanceApi::class)
 class SpendTapLogicTest {
+    @get:org.junit.Rule val settled = com.stickerbook.app.Settled()
     private val app: Application get() = RuntimeEnvironment.getApplication()
     private val sizes = listOf(356f to 178f, 264f to 178f, 170f to 178f, 356f to 270f, 170f to 270f, 120f to 120f, 356f to 84f, 264f to 84f, 170f to 84f)
 

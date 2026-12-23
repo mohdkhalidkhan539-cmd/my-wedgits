@@ -26,6 +26,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class OpenScreenLogicTest {
+    @get:org.junit.Rule val settled = com.stickerbook.app.Settled()
     private val app: Application get() = RuntimeEnvironment.getApplication()
 
     private fun opened(i: Intent): Intent {

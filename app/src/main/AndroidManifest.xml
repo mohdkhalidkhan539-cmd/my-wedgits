@@ -121,6 +121,21 @@
             </intent-filter>
         </receiver>
 
+        <!-- The little TV -->
+        <receiver
+            android:name=".tv.TvWidget"
+            android:exported="true"
+            android:label="@string/widget_tv_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/tv_widget_info" />
+        </receiver>
+        <receiver android:name=".tv.TvTap" android:exported="false" />
+        <receiver android:name=".tv.TvTick" android:exported="false" />
+
         <!-- Cinema tickets -->
         <activity
             android:name=".tickets.TicketsActivity"

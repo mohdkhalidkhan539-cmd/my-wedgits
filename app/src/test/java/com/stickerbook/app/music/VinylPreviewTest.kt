@@ -33,6 +33,7 @@ import kotlin.math.hypot
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w900dp-h900dp-xhdpi")
 class VinylPreviewTest {
+    @get:org.junit.Rule val settled = com.stickerbook.app.Settled()
     private val app: Application get() = RuntimeEnvironment.getApplication()
     private val d get() = app.resources.displayMetrics.density
     private val song = Track("com.example.player", "Song", "Artist", true, dur = 100_000, live = true)

@@ -1,6 +1,6 @@
 # Tickets: every film they have watched, as a torn cinema ticket
 
-Status: the owner chose the look (2, multiplex) and kept the four-squares icon. **Not built: wait for their word.** They want
+Status: the owner chose the look (2, multiplex) and kept the four-squares icon. **Built (first in build 83).** They want
 to choose one more widget first; then everything chosen is built together (see also `2026-12-23-work-meter-design.md`).
 **Still open:** the ticket box, A (stacked) or B (three in a row). B was recommended; ask if they have not said.
 

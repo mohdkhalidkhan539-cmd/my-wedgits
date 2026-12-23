@@ -104,6 +104,7 @@ object MusicHub {
                 // the white line on the record is seen growing, so it moves more often than the ring
                 repeat(4) { delay(3_000); if (power.isInteractive) Vinyl.tick(c) }
                 idle++
+                com.stickerbook.app.tv.Tv.look(c) // his clock
                 if (power.isInteractive && (MusicStore.load(c)?.playing == true || idle >= 60)) { idle = 0; MusicWidget.refreshAll(c) }
             }
         }

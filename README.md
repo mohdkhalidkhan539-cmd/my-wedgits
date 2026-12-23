@@ -19,6 +19,7 @@ Turn photos into die-cut stickers, keep them in collections, and show one at a t
 - **Tasks app:** opens only from the widget, separately from the moodboard, in the moodboard's look (the day's light, the dot grid, glass). Three lists with a sliding switch; add a task from the glass bar at the bottom, with **Priority** (shown first, coral), **Routine** (Today: comes back un-ticked each morning) or a date (Upcoming: Tomorrow, Weekend, Next week or any date; it moves to Today on its day). Tap a task to rename it, move it to another list or delete it (with Undo). Ticked tasks clear overnight.
 - **Spend widget:** what today cost. Tap **+10**, **+20**, **+50** or **+100** to add it without opening anything, **OTHER AMOUNT** for a small typing screen, **UNDO** to take the last one back. Tap anywhere else for the app.
 - **Spend app:** the month as a calendar with what each day cost. **Bills** holds your EMIs and autopays: type one in once and it counts itself on its date every month. **Owed** is money between you and others. A bill's date wears a sticker: your own photo, cut out, or the logo of a well-known app. Everything is typed in by you; it never reads your bank or messages.
+- **Work, Tickets and TV widgets:** Work is a red-lit meter: tap to start, tap to stop. Tickets shows cinema tickets for the films you marked as watched. TV is a pixel man at home who reacts to all the other widgets.
 - **Home screen widget:** one sticker or note, changing every minute, every 10 minutes, hourly or on unlock. Tap it to open the app.
 
 Needs Android 10 or newer with Google Play services (normal on most phones).
@@ -81,7 +82,7 @@ Resize it however you like. Choose how often it changes in the app: gear › *Ho
 - **"Every minute" timing:** when the phone is idle, Android may stretch it to every ~9 minutes to save battery. As soon as you use the phone, it catches up.
 - **Your stickers:** they live only on your phone, inside the app. Uninstalling the app deletes them, so use **Save** on any sticker you want to keep in your gallery.
 - **Updating from the first version:** your stickers and collections carry over. Open the new project and press ▶ Run, the same way as before.
-- **Fonts:** notes use the Caveat handwriting font (SIL Open Font License, see `CAVEAT-OFL.txt`).
+- **Fonts:** notes use the Caveat handwriting font, tickets use Oswald and the little TV uses Silkscreen (all SIL Open Font License, see `CAVEAT-OFL.txt`, `OSWALD-OFL.txt` and `SILKSCREEN-OFL.txt`).
 - **Build errors:** copy the red error text from Android Studio's **Build** window and send it to Claude. It's usually a one-line fix.
 
 ## Steps widget

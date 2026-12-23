@@ -75,6 +75,7 @@ class StepsWidget : GlanceAppWidget() {
         /** Reads the sensor, then redraws every Steps widget. */
         suspend fun refreshAll(c: Context) {
             StepStore.sample(c)
+            com.stickerbook.app.tv.Tv.look(c) // the pixel man knows it too
             val ids = runCatching { GlanceAppWidgetManager(c).getGlanceIds(StepsWidget::class.java) }.getOrDefault(emptyList())
             ids.forEach { id ->
                 runCatching {

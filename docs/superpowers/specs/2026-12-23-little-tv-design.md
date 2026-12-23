@@ -1,6 +1,6 @@
 # Little TV: the pixel man at home
 
-Status: the owner chose the look (2, little TV; `little-tv/chosen.jpg`). **Not built: wait for their word.** Waiting with it:
+Status: the owner chose the look (2, little TV; `little-tv/chosen.jpg`). **Built (first in build 83).** Waiting with it:
 `2026-12-23-work-meter-design.md` and `2026-12-23-ticket-stubs-design.md`.
 
 ## Why
@@ -43,3 +43,9 @@ reaction, a channel whose widget has nothing to show, whether two poses can take
 No screen of its own was designed.
 
 `little-tv/room.js` holds the room and every pose, pixel by pixel; `retro.js` the TV (needs the font Silkscreen beside it).
+
+## As built
+
+- Eight channels: work, music, steps, spend, tickets, moodboard, tasks, home. A turned knob stays two minutes, an answer to a tap eight seconds, news five minutes.
+- He moves between two frames by a `ViewFlipper`, run by the home screen; the second frame holds only what moves.
+- A costly day: at least twice the middle of the last 30 days that had spending (5 or more of them), and ₹200 above it; bills don't count.

@@ -73,15 +73,17 @@ class TicketPreviewTest {
 
     @Test
     fun aTapTurnsUpTheNextFilm() = runBlocking {
-        fill(); val v = show(356f, 178f, false, MadeUp.tickets, 24)
-        v.findViewById<View>(R.id.ticket_pile).performClick()
-        assertEquals(TicketTap::class.java.name, shadowOf(RuntimeEnvironment.getApplication()).broadcastIntents.last().component?.className)
-        v.findViewById<View>(R.id.ticket_key).performClick(); shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(OpenScreen.TICKETS, shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity.getStringExtra(OpenScreen.SCREEN.name))
+        fill()
         fun top() = TicketRules().of(Library.state.value.stickers).let { TicketRules().pile(it, Pile.top(ctx, it)).first().id }
         assertEquals("f1", top()); Pile.next(ctx); assertEquals("f2", top()); Pile.next(ctx); assertEquals("f3", top())
         Library.edit(ctx, "f3") { it.copy(watched = 0L) }; assertEquals("taken back", "f1", top())
         Library.edit(ctx, "f3") { it.copy(watched = System.currentTimeMillis() + 400L * 86_400_000) }; assertEquals("just seen", "f3", top())
+        // last: the presses really arrive
+        val v = show(356f, 178f, false, MadeUp.tickets, 24)
+        v.findViewById<View>(R.id.ticket_pile).performClick()
+        assertEquals(TicketTap::class.java.name, shadowOf(RuntimeEnvironment.getApplication()).broadcastIntents.last().component?.className)
+        v.findViewById<View>(R.id.ticket_key).performClick(); shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(OpenScreen.TICKETS, shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity.getStringExtra(OpenScreen.SCREEN.name))
     }
 
     @Test

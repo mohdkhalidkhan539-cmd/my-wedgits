@@ -36,6 +36,7 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
 class BillPictureLogicTest {
+    @get:org.junit.Rule val settled = com.stickerbook.app.Settled()
     private val app: Application get() = RuntimeEnvironment.getApplication()
     private val asked = ArrayList<String>()
     private val text = BillPicture.text

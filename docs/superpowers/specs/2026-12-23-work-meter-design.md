@@ -1,6 +1,6 @@
 # Work: a timer that looks like an auto rickshaw's meter
 
-Status: the owner chose the look (widget C, pictures in `work-meter/`). **Not built: wait for their word.** One more
+Status: the owner chose the look (widget C, pictures in `work-meter/`). **Built (first in build 83).** One more
 widget is to be designed first.
 
 ## Why
@@ -32,7 +32,7 @@ Fare in rupees ("fun, but not needed there"), steel case, number wheels, the fla
 Time left (A) and break (B) in place of the week's lights on the widget.
 
 ## Ways to build it
-- **Chosen by the builder:** plain RemoteViews with the glass as a picture and a `Chronometer` on top, in a seven-segment font
+- **As built:** a widget cannot use an app's own font, so the seconds are small pictures sent by the app every second while the screen is on (this needs Music's notification access, which keeps the app alive); without it Android's own `Chronometer` stands there in a plain font. First idea: plain RemoteViews with the glass as a picture and a `Chronometer` on top, in a seven-segment font
   of our own with a glow. The home screen counts the seconds itself, so nothing runs in the background.
 - Redrawing the picture every second: Android does not allow it in practice.
 - A running service: costs battery and shows a permanent notification.

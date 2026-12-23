@@ -17,6 +17,10 @@ import com.stickerbook.app.tickets.TicketArt
 import com.stickerbook.app.todo.Lists
 import com.stickerbook.app.todo.Task
 import com.stickerbook.app.todo.TodoArt
+import com.stickerbook.app.tv.Channel
+import com.stickerbook.app.tv.Pose
+import com.stickerbook.app.tv.Show
+import com.stickerbook.app.tv.TvArt
 import com.stickerbook.app.work.WorkArt
 import com.stickerbook.app.work.WorkView
 import com.stickerbook.app.widget.onDial
@@ -36,6 +40,7 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w400dp-h860dp-xxxhdpi")
 class PickerPreviewTest {
+    @get:org.junit.Rule val settled = com.stickerbook.app.Settled()
     private val ctx: Context get() = RuntimeEnvironment.getApplication()
     private fun pic(name: String): Bitmap = javaClass.getResourceAsStream("/picker/$name.webp")!!.use { BitmapFactory.decodeStream(it) }
 
@@ -59,6 +64,7 @@ class PickerPreviewTest {
             "spend" to SpendArt.render(ctx, 264f, 178f, SpendView(340, 6420, Tap("t", "s", 50, 0, true)), dark, hour),
             "work" to WorkArt.whole(ctx, 356f, 178f, WorkView(true, 80 * 60_000L + 45_000, 280 * 60_000L, listOf(410, 415, 280, 0, 0, 0, 0).map { it * 60_000L }, 2, 420, "4:10"), dark, hour),
             "tickets" to TicketArt.widget(ctx, 356f, 178f, MadeUp.tickets.take(3), 24, dark, hour) { t, _ -> MadeUp.poster(t.no) },
+            "tv" to TvArt.whole(ctx, 356f, 178f, Show(Channel.MUSIC, Pose.DANCE, 38, "I love this song", "I love this", "MUSIC", music = true, ticks = 2, films = 3), dark, hour),
             "music" to MusicArt.render(ctx, 170f, 178f, song, dark, hour),
             "vinyl" to VinylArt.whole(ctx, 170f, 178f, if (dark) VinylArt.Style.DARK else VinylArt.Style.LIGHT, hour, .42f, pic("cover"), VinylArt.Blank.NOTE, true),
         ).forEach { (n, b) -> File(dir, "picker-$n${if (dark) "-dark" else ""}.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }

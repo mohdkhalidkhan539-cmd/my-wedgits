@@ -84,6 +84,7 @@ class MusicWidget : GlanceAppWidget() {
 
         /** Redraws everything that shows the music: these widgets and the Vinyl ones. */
         suspend fun refreshAll(c: Context) {
+            com.stickerbook.app.tv.Tv.look(c) // the pixel man knows it too
             Vinyl.refresh(c)
             val ids = runCatching { GlanceAppWidgetManager(c).getGlanceIds(MusicWidget::class.java) }.getOrDefault(emptyList())
             ids.forEach { id ->
