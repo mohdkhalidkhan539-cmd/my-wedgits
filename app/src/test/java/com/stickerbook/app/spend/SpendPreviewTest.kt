@@ -14,13 +14,14 @@ import android.view.WindowInsets
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
+import com.stickerbook.app.Settled
 import com.stickerbook.app.cut.StickerMaker
+import com.stickerbook.app.screenRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -78,7 +79,8 @@ class SpendPreviewTest {
     }
 
     // ---- the app ----
-    @get:Rule val ui = createEmptyComposeRule()
+    @get:Rule(order = 0) val settled = Settled()
+    @get:Rule(order = 1) val ui = screenRule()
     private val today = LocalDate.now()
 
     /** A made-up logo: [draw] on a 100 x 100 grid. */

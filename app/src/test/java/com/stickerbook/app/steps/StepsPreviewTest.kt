@@ -9,6 +9,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Looper
 import android.view.View
+import com.stickerbook.app.closeScreen
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -83,7 +84,7 @@ class StepsPreviewTest {
             val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
             v.draw(Canvas(b))
             save(b, "steps-app-$mode-${if (setup) "setup" else "main"}")
-            ctrl.pause().stop().destroy()
+            ctrl.closeScreen()
         }
     }
 }

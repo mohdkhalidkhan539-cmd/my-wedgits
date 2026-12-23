@@ -32,6 +32,8 @@ with circles on the right and no dial ("words first").
 - `preview=true` runs `*LogicTest*` and `*PreviewTest*` and prints pictures of the Tasks, Steps and Spend screens in the log.
   `preview=false` publishes an installable release. The moodboard has no preview.
 - Check what changed once, and do one full run at the end. Don't re-run checks that passed.
+- Tests that open a Compose screen use `screenRule()` with `Settled` around it, or `closeScreen()` when opened by hand (`Settle.kt`): without
+  them later tests in the same process hang for a minute each, and a found sticker is now and then missing from the pictures.
 - Every release must install over the last one and keep the owner's stickers, tasks, steps and spending.
 
 ## Code rules worth knowing
@@ -46,7 +48,7 @@ with circles on the right and no dial ("words first").
   never counts as spending. The app must never read the bank, messages or payment apps. DM Mono has no ₹: use
   `SpendFonts.mono`. A bill's sticker is a file kept by `BillPicture.kt`; for a well-known name it is the icon of the app on
   the phone, or else Apple's public app search (only the name is sent), and `Logos.kt` must rather find nothing than the
-  wrong one.
+  wrong one (its tests hold real answers). Apple refuses more than about 20 searches a minute.
 - Music needs notification access (`music/MusicListener.kt`). It must never read notifications, only players.
 - A widget tap must open one of our own activities, never a settings page or another app directly (see
   `music/OpenMusic.kt`): the direct tap was silently lost on the owner's phone.

@@ -1,6 +1,8 @@
 package com.stickerbook.app.spend
 
 import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -328,8 +330,9 @@ class SpendLogicTest {
 
     // ---- logos: a wrong one is worse than none ----
     private val onPhone = listOf(
-        "Phone", "Home", "Music", "Google", "Google Pay", "Google One", "YouTube", "YT Music", "Prime Video", "Amazon", "JioSaavn", "JioHotstar", "MyJio",
-        "Airtel", "Netflix", "Spotify", "CRED", "X", "OnePlus Store", "HDFC Bank", "SonyLIV", "Photos",
+        "Phone", "Home", "Music", "Google", "Google Pay", "Google One", "YouTube", "YT Music", "Prime Video", "Amazon", "JioSaavn", "JioTV", "JioHotstar", "MyJio",
+        "Airtel", "Netflix", "Spotify", "CRED", "X", "OnePlus Store", "HDFC Securities", "HDFC Bank", "SonyLIV", "Photos", "Vi Movies & TV", "Vi", "YONO SBI",
+        "Bajaj Finance", "Samsung Health", "Tata Neu", "Play Store",
     )
 
     @Test
@@ -337,28 +340,70 @@ class SpendLogicTest {
         val want = mapOf(
             "netflix " to "Netflix", "Netflix subscription" to "Netflix", "Papa's Netflix" to "Netflix", "Spotify" to "Spotify",
             "YouTube Premium" to "YouTube", "youtube music" to "YT Music", "Google One" to "Google One", "Prime" to "Prime Video", "Amazon Prime Video" to "Prime Video",
-            "Hotstar" to "JioHotstar", "Jio recharge" to "MyJio", "airtel postpaid" to "Airtel", "sony liv" to "SonyLIV", "HDFC loan" to "HDFC Bank",
-            "OnePlus 15R EMI" to "OnePlus Store", "X Premium" to "X",
+            "Hotstar" to "JioHotstar", "Jio recharge" to "MyJio", "Jio fiber" to "MyJio", "airtel postpaid" to "Airtel", "sony liv" to "SonyLIV", "HDFC loan" to "HDFC Bank",
+            "HDFC credit card" to "HDFC Bank", "SBI home loan" to "YONO SBI", "Bajaj Finserv EMI" to "Bajaj Finance", "Phone Bajaj" to "Bajaj Finance",
+            "OnePlus 15R EMI" to "OnePlus Store", "X Premium" to "X", "Vi" to "Vi", "Vi 299" to "Vi",
         )
         assertEquals(want, want.mapValues { (typed, _) -> Logos.best(typed, onPhone) { it } })
     }
 
     @Test
     fun ordinaryWordsAndStrangersGetNoLogo() {
-        listOf("Phone", "phone emi", "Home loan", "Music", "Rent", "Gym", "Bike EMI", "Wifi", "iPhone X", "Credit card", "Google Drive", "", "a").forEach {
-            assertNull("$it", Logos.best(it, onPhone) { a -> a })
-        }
+        val ordinary = listOf("Phone", "phone emi", "Home loan", "Music", "Rent", "My rent", "Gym", "Bike EMI", "EMI 2", "Wifi", "iPhone 15 Pro EMI", "Air conditioner", "Credit card", "Office rent", "")
+        ordinary.forEach { assertNull(it, Logos.best(it, onPhone) { a -> a }) }
+        assertEquals("never looked up online", emptyList<String>(), ordinary.flatMap { Logos.terms(it) })
+        // another app of the same company is a wrong logo too
+        listOf("iPhone X", "Google Drive", "a", "Apple Music", "Amazon Music", "Sony TV EMI", "Samsung phone", "Tata car loan", "Tata Play").forEach { assertNull(it, Logos.best(it, onPhone) { a -> a }) }
     }
 
     @Test
-    fun theSearchOnlyGivesWellKnownAppsWithThatName() {
-        fun app(name: String, ratings: Int) = """{"trackName":"$name","userRatingCount":$ratings,"artworkUrl512":"https://x/${name.take(4)}$ratings.jpg"}"""
-        fun found(typed: String, vararg apps: String) = Logos.search(typed, """{"resultCount":${apps.size},"results":[${apps.joinToString(",")}]}""")
-        assertEquals("https://x/Spot900000.jpg", found("Spotify", app("Musi - Player for Spotify", 80000), app("Spotify: Music and Podcasts", 900000)))
-        assertEquals("the first that fits", "https://x/cult50000.jpg", found("Cult", app("cult.fit Health Fitness & Gym", 50000), app("Cult of the Lamb", 40000)))
-        assertNull("not well known", found("Netflix", app("Netflix", 12)))
-        assertNull("another app", found("Netflix", app("Prime Video", 900000)))
-        assertNull(found("Rent", app("Rent", 900000)))
+    fun theSearchIsAskedForTheNameWithoutThePlan() {
+        val want = mapOf(
+            "Netflix subscription" to listOf("netflix"), "Airtel 349" to listOf("airtel"), "Vi 299" to listOf("vi"), "Apple Music" to listOf("apple music"),
+            "Microsoft 365" to listOf("microsoft 365"), "SBI card EMI" to listOf("sbi card", "sbi"), "1Password" to listOf("1password"), "X" to emptyList(),
+        )
+        assertEquals(want, want.mapValues { (typed, _) -> Logos.terms(typed) })
+    }
+
+    /** what the search answers: each app's name and how many people rated it */
+    private fun found(typed: String, vararg apps: String): String? {
+        val list = apps.map { JSONObject().put("trackName", it.substringBeforeLast(' ')).put("userRatingCount", it.substringAfterLast(' ').toInt()).put("artworkUrl512", "https://$it") }
+        return Logos.search(typed, JSONObject().put("results", JSONArray(list)).toString())?.removePrefix("https://")?.substringBeforeLast(' ')
+    }
+
+    @Test
+    fun theSearchFindsTheRightLogoInRealAnswers() {
+        // Apple's answers of December 2026
+        assertEquals("Spotify: Music and Podcasts", found("Spotify", "Musi - Player for Spotify 80000", "Spotify: Music and Podcasts 5575697"))
+        assertEquals("Apple Music", found("Apple Music", "Apple Store 23162", "Apple Music 173778", "Amazon Music: Songs & Podcasts 296622"))
+        assertEquals("Sony LIV", found("Sony", "Sony LIV 106823", "Sony | Sound Connect 9159", "Sony | Music Center 11089"))
+        assertEquals("Hero App", found("Hero bike loan", "Hero Wars: Alliance RPG 4327", "Hero App 1334", "Score! Hero 61479"))
+        assertEquals("Samsung Shop", found("Samsung phone EMI", "SmartThings 56352", "Samsung Health 11267", "Samsung Shop 5752"))
+        assertEquals("Bajaj Finance: Loans, UPI & FD", found("Bajaj Finserv EMI", "Bajaj Markets: Loan & Finance 23641", "Bajaj Finance: Loans, UPI & FD 564419"))
+        assertEquals("HDFC Bank App: Banking & Cards", found("HDFC credit card", "PayZapp UPI, Pixel Credit Card 278122", "HDFC Bank App: Banking & Cards 467837"))
+        assertEquals("SBI Card: Manage Credit Card", found("SBI card", "YONO SBI: Banking, UPI & Pay 181463", "SBI Card: Manage Credit Card 70961"))
+        assertEquals("MyJio: For Everything Jio", found("Jio fiber", "JioHotstar 1996009", "MyJio: For Everything Jio 1467843", "JioHome 5938"))
+        assertEquals("JioHotstar", found("Hotstar", "JioHotstar 1996009", "Instagram 8291604"))
+        assertEquals("Amazon Kindle: Reading App", found("Kindle Unlimited", "Amazon Kindle: Reading App 178233", "Apple Books 18988"))
+        assertEquals("PlayStation App", found("PlayStation Plus", "PlayStation App 1328", "PS Remote Play 341"))
+        assertEquals("XBOX", found("Xbox Game Pass", "XBOX 2644", "Steam Mobile 293"))
+        assertEquals("Groww Stocks, Mutual Fund, IPO", found("Groww SIP", "Groww Stocks, Mutual Fund, IPO 217424", "Groww Credit: Instant Loan App 4765"))
+        assertEquals("the first that fits", "Tata Play Smart: 500+ Channels", found("Tata Play", "Tata Play Smart: 500+ Channels 15061", "Tata Play Binge: 30+ OTTs 14790", "Tata Play Fiber 19350"))
+        assertEquals("Vi: Recharges & Payments", found("Vi", "Vi Movies & TV - 20 OTTs 24630", "Vi: Recharges & Payments 1078968"))
+    }
+
+    @Test
+    fun theSearchRatherFindsNothingThanTheWrongLogo() {
+        assertNull(found("Apple Music", "Apple Store 23162", "Apple TV 89135", "Spotify: Music and Podcasts 5575697"))
+        assertNull(found("Microsoft 365", "Microsoft Copilot 193367", "Microsoft Outlook 971628", "Microsoft Word 259088"))
+        assertNull(found("Office 365", "Microsoft Outlook 971628", "WPS Office-AI Doc, PDF, Sheet 17662"))
+        assertNull("which of its apps?", found("Adobe subscription", "Adobe Scan: PDF & OCR Scanner 1112037", "Adobe Express: Create Anything 40835", "Adobe Premiere: Video Editor 32147"))
+        assertNull(found("Sony TV EMI", "Sony LIV 106823", "Sony | Sound Connect 9159"))
+        assertNull(found("Tata car loan", "Tata CLiQ Fashion Shopping 146374", "Tata Neu: UPI, Cards, Rewards 84230"))
+        assertNull("a small app with the name in it", found("BGMI", "BATTLEGROUNDS MOBILE INDIA 792431", "BGMI Air 2131"))
+        assertNull("not well known", found("Netflix", "Netflix 12"))
+        assertNull("another app", found("Netflix", "Prime Video 900000"))
+        assertNull(found("Rent", "Rent 900000"))
         assertNull(Logos.search("Netflix", "<html>"))
     }
 

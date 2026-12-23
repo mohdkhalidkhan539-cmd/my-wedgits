@@ -78,8 +78,9 @@ class OpenScreenLogicTest {
 
     @Test
     fun backGoesHomeAndKeepsTheScreen() {
-        val a = Robolectric.buildActivity(GalleryActivity::class.java).setup().get()
-        a.onBackPressedDispatcher.onBackPressed()
-        assertFalse("still there for next time", a.isFinishing)
+        val ctrl = Robolectric.buildActivity(GalleryActivity::class.java).setup()
+        ctrl.get().onBackPressedDispatcher.onBackPressed()
+        assertFalse("still there for next time", ctrl.get().isFinishing)
+        ctrl.closeScreen()
     }
 }

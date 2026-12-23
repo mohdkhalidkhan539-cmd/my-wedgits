@@ -12,7 +12,6 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -22,6 +21,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import com.stickerbook.app.Settled
+import com.stickerbook.app.screenRule
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -44,7 +45,8 @@ import java.time.YearMonth
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
 class SpendScreenLogicTest {
-    @get:Rule val ui = createEmptyComposeRule()
+    @get:Rule(order = 0) val settled = Settled()
+    @get:Rule(order = 1) val ui = screenRule()
     private val app: Application get() = RuntimeEnvironment.getApplication()
     private val today = LocalDate.now()
     private val text = BillPicture.text
@@ -226,6 +228,14 @@ class SpendScreenLogicTest {
     }
 
     @Test
+    fun aNameOfTwoLettersIsLookedUpToo() {
+        open(); online()
+        BillPicture.text = { """{"results":[{"trackName":"Vi: Recharges & Payments","userRatingCount":1078968,"artworkUrl512":"https://pics/vi.jpg"}]}""" }
+        press("BILLS"); press("+ ADD EMI OR AUTOPAY")
+        find("Vi")
+    }
+
+    @Test
     fun aLogoIsOnlyAnOfferForAnEmiAndCanBeRefused() {
         open(); online()
         press("BILLS"); press("+ ADD EMI OR AUTOPAY"); press("EMI")
@@ -353,6 +363,7 @@ class SpendScreenLogicTest {
         SpendStore.update(app) { Rules.tap(it, 20, System.currentTimeMillis(), today) }
         screen!!.moveToState(androidx.lifecycle.Lifecycle.State.STARTED); screen!!.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
         shadowOf(Looper.getMainLooper()).idle()
+        ui.mainClock.advanceTimeByFrame() // the new line comes with the next picture
         shown("Add a note")
     }
 

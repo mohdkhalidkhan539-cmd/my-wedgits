@@ -215,7 +215,7 @@ internal fun AnimatedVisibilityScope.BillSheet(b: Bill?, day: String, today: Loc
     LaunchedEffect(name) {
         if (name.trim() == keptFor.trim() && kept != null) return@LaunchedEffect
         kept = null; found = null; keptFor = name
-        looking = name.trim().length > 2
+        looking = name.trim().length > 1
         if (!looking) return@LaunchedEffect
         delay(600) // still typing
         found = BillPicture.logo(ctx, name)
@@ -268,7 +268,7 @@ internal fun AnimatedVisibilityScope.BillSheet(b: Bill?, day: String, today: Loc
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             fun pick(it: String) { buzz(Buzz.Tick); choice = if (wears == it) NONE else it }
             if (logo) Tile("FOUND FOR YOU", wears == LOGO, { pick(LOGO) }) { kept?.let { BillSticker(it, 44.dp) } ?: found?.let { NewSticker(it, 44.dp) } }
-            else if (own == null) Tile(if (looking) "LOOKING…" else if (name.trim().length > 2) "NO LOGO FOUND" else "ITS LOGO", false, null) { DashedBox(null) }
+            else if (own == null) Tile(if (looking) "LOOKING…" else if (name.trim().length > 1) "NO LOGO FOUND" else "ITS LOGO", false, null) { DashedBox(null) }
             own?.let { Tile("MY OWN STICKER", wears == OWN, { pick(OWN) }) { BillSticker(it, 48.dp) } }
             Tile(if (cutting) "CUTTING…" else if (failed) "TRY ANOTHER" else if (own != null) "CHANGE" else "MY OWN STICKER", false, {
                 focus.clearFocus()

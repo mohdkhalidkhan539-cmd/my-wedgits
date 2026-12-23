@@ -12,6 +12,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.os.Looper
 import android.view.View
+import com.stickerbook.app.closeScreen
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -149,7 +150,7 @@ class PreviewTest {
             val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
             v.draw(Canvas(b))
             save(b, "app-$mode-$list.png")
-            ctrl.pause().stop().destroy()
+            ctrl.closeScreen()
         }
     }
 }

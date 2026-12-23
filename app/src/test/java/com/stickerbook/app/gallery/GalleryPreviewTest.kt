@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
+import com.stickerbook.app.closeScreen
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,7 +59,7 @@ class GalleryPreviewTest {
             tap(v, v.width - 50 * d, v.height - (20 + 52 + 14 + 20) * d) // the slider's last place
             val last = shot(v); shots += last
             assertEquals("the slider must bring another widget", false, first.sameAs(last))
-            ctrl.pause().stop().destroy()
+            ctrl.closeScreen()
         }
         val out = Bitmap.createBitmap(shots.sumOf { it.width + 20 }, shots.maxOf { it.height }, Bitmap.Config.ARGB_8888)
         val c = Canvas(out); c.drawColor(-1); var x = 0f

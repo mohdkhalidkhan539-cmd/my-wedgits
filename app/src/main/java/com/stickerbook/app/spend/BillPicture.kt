@@ -44,9 +44,11 @@ object BillPicture {
     suspend fun logo(c: Context, name: String): Bitmap? = withContext(Dispatchers.IO) {
         val app = Logos.best(name, apps(c)) { it.second }
         if (app != null) runCatching { app.first.loadIcon(c.packageManager) }.getOrNull()?.let { return@withContext logo(it) }
-        val term = Logos.term(name)?.takeIf { it.length > 1 } ?: return@withContext null
-        val found = text("https://itunes.apple.com/search?entity=software&country=in&limit=10&term=" + URLEncoder.encode(term, "UTF-8"))
-        found?.let { Logos.search(name, it) }?.let { image(it) }?.let(::plate)
+        for (term in Logos.terms(name)) {
+            val found = text("https://itunes.apple.com/search?entity=software&country=in&limit=10&term=" + URLEncoder.encode(term, "UTF-8")) ?: return@withContext null
+            Logos.search(name, found)?.let { image(it) }?.let { return@withContext plate(it) }
+        }
+        null
     }
 
     /** Reading an app's name is slow, so each one is remembered. */

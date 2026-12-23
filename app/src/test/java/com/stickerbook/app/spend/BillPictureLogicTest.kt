@@ -83,6 +83,17 @@ class BillPictureLogicTest {
         checkPlate(BillPicture.logo(app, "Tonewave plan")!!, Color.RED)
         assertTrue("only the name is sent: ${asked[0]}", asked[0].endsWith("&term=tonewave"))
         assertEquals("https://pics/tonewave.jpg", asked[1])
+        asked.clear()
+        assertNotNull(BillPicture.logo(app, "Tonewave card"))
+        assertTrue("the fuller name is asked for first: ${asked[0]}", asked[0].endsWith("&term=tonewave+card"))
+    }
+
+    @Test
+    fun theCompanyIsAskedForWhenTheFullerNameFindsNothing() = runBlocking {
+        BillPicture.text = { asked += it.substringAfter("&term="); if (it.endsWith("card")) """{"results":[]}""" else """{"results":[{"trackName":"Tonewave Bank","userRatingCount":50000,"artworkUrl512":"https://pics/t.jpg"}]}""" }
+        BillPicture.image = { Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) } }
+        checkPlate(BillPicture.logo(app, "Tonewave credit card")!!, Color.RED)
+        assertEquals(listOf("tonewave+credit+card", "tonewave"), asked)
     }
 
     @Test
@@ -90,7 +101,8 @@ class BillPictureLogicTest {
         online(null)
         assertNull(BillPicture.logo(app, "Phone EMI"))
         assertEquals(emptyList<String>(), asked)
-        assertNull(BillPicture.logo(app, "Tonewave"))
+        assertNull(BillPicture.logo(app, "Tonewave card"))
+        assertEquals("offline it isn't asked twice", 1, asked.size)
     }
 
     @Test
