@@ -279,6 +279,9 @@ object LinkMeta {
         return m
     }
 
+    /** The text at an address, if it answers. */
+    suspend fun text(url: String): String? = withContext(Dispatchers.IO) { runCatching { open(url, "application/json")?.let { readText(it, 2_000_000) } }.getOrNull() }
+
     /** Downloads a picture, scaled down to at most [max] px on its long side. */
     suspend fun image(url: String, max: Int = 1200): Bitmap? = withContext(Dispatchers.IO) {
         runCatching {

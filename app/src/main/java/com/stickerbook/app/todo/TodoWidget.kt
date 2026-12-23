@@ -94,14 +94,6 @@ class TodoWidget : GlanceAppWidget() {
         }
     }
 
-    /** A tap area [w] x [h] dp whose top left is at ([x], [y]) on the card. */
-    @Composable
-    private fun Hit(x: Float, y: Float, w: Float, h: Float, action: androidx.glance.action.Action) {
-        Box(GlanceModifier.fillMaxSize().padding(start = x.coerceAtLeast(0f).dp, top = y.coerceAtLeast(0f).dp)) {
-            Box(GlanceModifier.width(w.dp).height(h.dp).clickable(action)) {}
-        }
-    }
-
     companion object {
         val TASK = ActionParameters.Key<String>("task")
         /** passed to the Tasks app so it opens on the list the widget shows */
@@ -119,6 +111,14 @@ class TodoWidget : GlanceAppWidget() {
                 }
             }
         }
+    }
+}
+
+/** An invisible tap area [w] x [h] dp whose top left is at ([x], [y]) on a widget's card. */
+@Composable
+internal fun Hit(x: Float, y: Float, w: Float, h: Float, action: androidx.glance.action.Action) {
+    Box(GlanceModifier.fillMaxSize().padding(start = x.coerceAtLeast(0f).dp, top = y.coerceAtLeast(0f).dp)) {
+        Box(GlanceModifier.width(w.dp).height(h.dp).clickable(action)) {}
     }
 }
 

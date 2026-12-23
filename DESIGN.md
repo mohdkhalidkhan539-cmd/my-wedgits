@@ -1,6 +1,6 @@
 # Dial: the Stickerbook design philosophy
 
-Dial is the look of the moodboard, the Sticker widget, the Tasks widget and the Tasks app. This file says what it
+Dial is the look of the moodboard, Tasks, Steps, Spend and their widgets. This file says what it
 believes, so every new widget starts from the same place. If a design decision isn't covered here, ask the
 seven questions at the bottom.
 
@@ -18,7 +18,7 @@ impress. Your own things (stickers, posters, tasks) are the colour; the app arou
 2. **Decoration must carry information.** There is no ornament: the day ring was removed because it told
    you nothing. If an element doesn't tell you something, remove it.
 3. **One accent, one meaning.** Red means *now or needs you*: a priority task, the active
-   collection, a favourite that is on, Delete. Never use it for decoration. Everything else is ink on grey.
+   collection, a favourite that is on, a bill still to come, Delete. Never use it for decoration. Everything else is ink on grey.
 4. **Printed labels, spoken words.** Labels, counts, dates and states are small mono capitals (`35 MOVIES`,
    `WATCHED 30.07.26`, `3/6 DONE`). Content a person wrote or will read is in the friendly sans (task titles,
    headings). Two voices only.
@@ -75,7 +75,7 @@ Every widget is one card built the same way:
    many lines as it needs, and the tasks spread evenly down the card. The Tasks widget keeps its dial and its circles
    on the left (a version with circles on the right and no dial was built and rejected).
 5. **Control:** at most one slider and one key (`+ ADD / EDIT`). If there is no room for the key, the whole widget is
-   the key.
+   the key. (Spend is all keys, because adding an amount with one tap is what it is for: four amounts and one ink key.)
 6. **Sizes:** design the *smallest* size first; bigger sizes add rows and the dial, they never add decoration.
 7. **Empty:** a short sentence in the sans and a mono hint ending in an underscore.
 

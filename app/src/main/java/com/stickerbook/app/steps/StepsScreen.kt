@@ -165,12 +165,13 @@ internal fun OptionSlider(options: List<String>, idx: Int, onPick: (Int) -> Unit
     val at by animateFloatAsState(idx.toFloat(), tween(260, easing = FastOutSlowInEasing), label = "opt")
     BoxWithConstraints(modifier.height(40.dp).clip(CircleShape).background(Track)) {
         val segW = maxWidth / options.size
+        val many = options.size > 5 // the words get a little smaller, so they don't fill the knob
         Box(Modifier.offset { IntOffset((segW.toPx() * at).roundToInt(), 0) }.width(segW).fillMaxHeight().padding(3.dp).shadow(2.dp, CircleShape).background(Knob, CircleShape))
         Row(Modifier.fillMaxSize()) {
             options.forEachIndexed { i, label ->
                 val c by animateColorAsState(if (i == idx) Ink else Mut, tween(200), label = "optText")
                 Box(Modifier.weight(1f).fillMaxHeight().clip(CircleShape).clickable(remember { MutableInteractionSource() }, null) { if (i != idx) onPick(i) }, contentAlignment = Alignment.Center) {
-                    Text(label, style = mono(10, c, 0.08f), maxLines = 1)
+                    Text(label, style = if (many) mono(9, c, 0.04f) else mono(10, c, 0.08f), maxLines = 1)
                 }
             }
         }

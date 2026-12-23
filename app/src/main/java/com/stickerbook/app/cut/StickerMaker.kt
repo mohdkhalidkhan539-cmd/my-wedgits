@@ -17,6 +17,7 @@ import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions
 import com.stickerbook.app.data.Library
 import com.stickerbook.app.data.Sticker
+import com.stickerbook.app.widget.Crisp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.tasks.await
@@ -67,10 +68,7 @@ object StickerMaker {
         progress(0.14f, "Tagging")
         val tags = Tagger.tags(photo)
         progress(0.18f, "Cutting")
-        val fg = segment(photo, progress)
-        progress(0.82f, "Outlining")
-        val coverage = fg?.let { alphaCoverage(it) } ?: 0f
-        val sticker = if (fg == null || coverage < 0.01f || coverage > 0.70f) framed(photo) else dieCut(fg)
+        val sticker = cut(photo, MAX_SIDE, progress)
         progress(0.94f, "Saving")
         val id = Library.newId()
         save(sticker, Library.fullFile(c, id))
@@ -80,6 +78,19 @@ object StickerMaker {
         progress(1f, "Done")
         val tilt = ((Math.random() * 12 - 6) * 10).roundToInt() / 10f
         Sticker(id, collection, sticker.height.toFloat() / sticker.width, tilt, System.currentTimeMillis(), tags = tags)
+    }
+
+    /** [photo] as a sticker with its white edge, at most about [side] pixels long: a small one gets a thicker edge. */
+    suspend fun cut(photo: Bitmap, side: Int, progress: (Float, String) -> Unit = { _, _ -> }): Bitmap {
+        val fg = segment(photo, progress)
+        progress(0.82f, "Outlining")
+        val coverage = fg?.let { alphaCoverage(it) } ?: 0f
+        return if (fg == null || coverage < 0.01f || coverage > 0.70f) framed(shrink(photo, side)) else dieCut(shrink(trim(fg), side))
+    }
+
+    fun shrink(b: Bitmap, side: Int): Bitmap {
+        val k = side.toFloat() / max(b.width, b.height)
+        return if (k >= 1f) b else Crisp.shrink(b, (b.width * k).roundToInt(), (b.height * k).roundToInt())
     }
 
     private suspend fun segment(photo: Bitmap, progress: (Float, String) -> Unit): Bitmap? {
@@ -98,7 +109,8 @@ object StickerMaker {
         return null
     }
 
-    private fun alphaCoverage(b: Bitmap): Float {
+    /** How much of the picture isn't see-through, 0 to 1. */
+    fun alphaCoverage(b: Bitmap): Float {
         val s = Bitmap.createScaledBitmap(b, 64, max(1, 64 * b.height / b.width), true)
         val px = IntArray(s.width * s.height); s.getPixels(px, 0, s.width, 0, 0, s.width, s.height)
         return px.count { (it ushr 24) > 128 }.toFloat() / px.size

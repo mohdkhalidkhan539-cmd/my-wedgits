@@ -5,6 +5,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import com.stickerbook.app.gallery.GalleryActivity
+import com.stickerbook.app.spend.SpendActivity
+import com.stickerbook.app.spend.SpendWidget
 import com.stickerbook.app.steps.StepsActivity
 import com.stickerbook.app.todo.TodoActivity
 import org.junit.Assert.assertEquals
@@ -32,7 +34,7 @@ class OpenScreenLogicTest {
 
     @Test
     fun eachWidgetOpensItsScreen() {
-        val want = mapOf(OpenScreen.BOARD to MainActivity::class.java, OpenScreen.TASKS to TodoActivity::class.java, OpenScreen.STEPS to StepsActivity::class.java, "" to GalleryActivity::class.java)
+        val want = mapOf(OpenScreen.BOARD to MainActivity::class.java, OpenScreen.TASKS to TodoActivity::class.java, OpenScreen.STEPS to StepsActivity::class.java, OpenScreen.SPEND to SpendActivity::class.java, "" to GalleryActivity::class.java)
         for ((name, screen) in want) {
             val i = opened(OpenScreen.intent(app, name).putExtra("list", "upcoming"))
             assertEquals(screen.name, i.component?.className)
@@ -58,9 +60,18 @@ class OpenScreenLogicTest {
     }
 
     @Test
+    fun recentAppsNeverOpenTheTypingScreenAgain() {
+        val other = OpenScreen.intent(app, OpenScreen.SPEND).putExtra(SpendWidget.PAD.name, true)
+        assertTrue("from the widget", opened(other).getBooleanExtra(SpendWidget.PAD.name, false))
+        val again = opened(Intent(other).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
+        assertEquals(SpendActivity::class.java.name, again.component?.className)
+        assertFalse(again.hasExtra(SpendWidget.PAD.name))
+    }
+
+    @Test
     fun oneTask() {
         val all = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_ACTIVITIES).activities!!
-        for (c in listOf(OpenScreen::class.java, MainActivity::class.java, GalleryActivity::class.java, TodoActivity::class.java, StepsActivity::class.java)) {
+        for (c in listOf(OpenScreen::class.java, MainActivity::class.java, GalleryActivity::class.java, TodoActivity::class.java, StepsActivity::class.java, SpendActivity::class.java)) {
             assertEquals(c.name, app.packageName, all.first { it.name == c.name }.taskAffinity)
         }
     }

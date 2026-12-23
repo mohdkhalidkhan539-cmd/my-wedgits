@@ -17,6 +17,17 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.state.getAppWidgetState
+import androidx.glance.state.PreferencesGlanceStateDefinition
+import com.stickerbook.app.widget.Shuffler
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.time.Duration
 
@@ -62,5 +73,26 @@ class GalleryPreviewTest {
         assertEquals(listOf(com.stickerbook.app.OpenScreen::class.java.name), icons.map { it.activityInfo.name })
         val widgets = ctx.packageManager.queryBroadcastReceivers(Intent("android.appwidget.action.APPWIDGET_UPDATE").setPackage(ctx.packageName), 0).map { it.activityInfo.name }.toSet()
         assertEquals(widgets, COLLECTION.map { ComponentName(ctx, it.widget).className }.toSet())
+    }
+
+    /** Light or dark is chosen in the moodboard: every widget on the home screen has to be drawn again. */
+    @Test
+    fun lightAndDarkReachEveryWidget() = runBlocking {
+        // Glance draws through WorkManager, which tests don't start by themselves (and can't name, as it belongs to Glance)
+        val config = Class.forName("androidx.work.Configuration\$Builder").let { b -> b.getMethod("build").invoke(b.getDeclaredConstructor().newInstance()) }
+        Class.forName("androidx.work.WorkManager").getMethod("initialize", Context::class.java, config.javaClass).invoke(null, ctx, config)
+        val home = shadowOf(AppWidgetManager.getInstance(ctx))
+        val glance = COLLECTION.filter { GlanceAppWidgetReceiver::class.java.isAssignableFrom(it.widget) }
+        @Suppress("UNCHECKED_CAST")
+        val ids = glance.associate { it.name to home.createWidget(it.widget as Class<out AppWidgetProvider>, androidx.glance.appwidget.R.layout.glance_default_loading_layout) }
+        // as Android announces a new widget
+        glance.forEach { p -> ctx.sendBroadcast(Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).setComponent(ComponentName(ctx, p.widget)).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(ids.getValue(p.name)))) }
+        suspend fun on(p: Piece) = GlanceAppWidgetManager(ctx).getGlanceIds((p.widget.getDeclaredConstructor().newInstance() as GlanceAppWidgetReceiver).glanceAppWidget.javaClass).firstOrNull()
+        suspend fun drawn(p: Piece) = getAppWidgetState(ctx, PreferencesGlanceStateDefinition, on(p)!!)[intPreferencesKey("rev")] ?: 0
+        withTimeoutOrNull(10_000) { while (glance.any { on(it) == null }) { shadowOf(Looper.getMainLooper()).idle(); delay(50) } }
+        assertEquals("not on the home screen", emptyList<String>(), glance.filter { on(it) == null }.map { it.name })
+        val before = glance.associateWith { drawn(it) }
+        Shuffler.redrawAll(ctx)
+        assertEquals("not drawn again", emptyList<String>(), glance.filter { drawn(it) <= before.getValue(it) }.map { it.name })
     }
 }

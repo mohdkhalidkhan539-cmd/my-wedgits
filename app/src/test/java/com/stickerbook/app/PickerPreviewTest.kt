@@ -6,6 +6,9 @@ import android.graphics.BitmapFactory
 import com.stickerbook.app.music.MusicArt
 import com.stickerbook.app.music.MusicView
 import com.stickerbook.app.music.VinylArt
+import com.stickerbook.app.spend.SpendArt
+import com.stickerbook.app.spend.SpendView
+import com.stickerbook.app.spend.Tap
 import com.stickerbook.app.steps.StepStatus
 import com.stickerbook.app.steps.StepStore
 import com.stickerbook.app.steps.StepsArt
@@ -49,6 +52,7 @@ class PickerPreviewTest {
             "sticker" to onDial(ctx, pic("sticker"), 170f, 178f),
             "tasks" to TodoArt.render(ctx, 264f, 178f, Lists.TODAY, tasks, dark, hour),
             "steps" to StepsArt.render(ctx, 170f, 84f, 5321, 8000, week, StepStatus.OK, dark, hour),
+            "spend" to SpendArt.render(ctx, 264f, 178f, SpendView(340, 6420, Tap("t", "s", 50, 0, true)), dark, hour),
             "music" to MusicArt.render(ctx, 170f, 178f, song, dark, hour),
             "vinyl" to VinylArt.whole(ctx, 170f, 178f, if (dark) VinylArt.Style.DARK else VinylArt.Style.LIGHT, hour, .42f, pic("cover"), VinylArt.Blank.NOTE, true),
         ).forEach { (n, b) -> File(dir, "picker-$n${if (dark) "-dark" else ""}.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }

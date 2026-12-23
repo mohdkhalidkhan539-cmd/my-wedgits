@@ -17,6 +17,7 @@ import com.stickerbook.app.backLeaves
 import com.stickerbook.app.R
 import com.stickerbook.app.music.MusicWidgetReceiver
 import com.stickerbook.app.music.VinylWidget
+import com.stickerbook.app.spend.SpendWidgetReceiver
 import com.stickerbook.app.steps.StepsWidgetReceiver
 import com.stickerbook.app.todo.TodoStore
 import com.stickerbook.app.todo.TodoWidgetReceiver
@@ -30,6 +31,7 @@ val COLLECTION = listOf(
     Piece("Sticker", "ONE STICKER, SHUFFLED FOR YOU", R.drawable.picker_sticker, StickerWidgetReceiver::class.java),
     Piece("Tasks", "TICK TASKS OFF RIGHT THERE", R.drawable.picker_tasks, TodoWidgetReceiver::class.java),
     Piece("Steps", "TODAY'S STEPS AND YOUR GOAL", R.drawable.picker_steps, StepsWidgetReceiver::class.java),
+    Piece("Spend", "TAP WHAT YOU SPENT, SEE TODAY", R.drawable.picker_spend, SpendWidgetReceiver::class.java),
     Piece("Music", "WHAT'S PLAYING IN ANY APP", R.drawable.picker_music, MusicWidgetReceiver::class.java),
     Piece("Vinyl", "TAP THE RECORD TO PLAY OR PAUSE", R.drawable.picker_vinyl, VinylWidget::class.java),
 )

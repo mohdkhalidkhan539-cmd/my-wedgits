@@ -8,6 +8,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.glance.action.ActionParameters
 import com.stickerbook.app.gallery.GalleryActivity
+import com.stickerbook.app.spend.SpendActivity
+import com.stickerbook.app.spend.SpendWidget
 import com.stickerbook.app.steps.StepsActivity
 import com.stickerbook.app.todo.TodoActivity
 
@@ -24,10 +26,12 @@ class OpenScreen : Activity() {
         val again = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         val shared = intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE
         val to = if (shared && !again) Intent(intent) else Intent().apply { this@OpenScreen.intent.extras?.takeIf { !shared }?.let(::putExtras) }
+        if (again) to.removeExtra(SpendWidget.PAD.name) // the typing screen was for that one amount
         val screen = if (shared) MainActivity::class.java else when (intent.getStringExtra(SCREEN.name)) {
             BOARD -> MainActivity::class.java
             TASKS -> TodoActivity::class.java
             STEPS -> StepsActivity::class.java
+            SPEND -> SpendActivity::class.java
             else -> GalleryActivity::class.java
         }
         // set, not added: the request's own flags would start a task of its own
@@ -43,6 +47,7 @@ class OpenScreen : Activity() {
         const val BOARD = "board"
         const val TASKS = "tasks"
         const val STEPS = "steps"
+        const val SPEND = "spend"
 
         /** For notifications. The action only keeps Android from mixing up two of these. */
         fun intent(c: Context, screen: String): Intent =
