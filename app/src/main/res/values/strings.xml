@@ -7,6 +7,8 @@
     <string name="widget_steps_description">Your steps today against your goal. Tap to open.</string>
     <string name="widget_spend_name">Spend</string>
     <string name="widget_spend_description">What today cost. Add to it with one tap.</string>
+    <string name="widget_tickets_name">Tickets</string>
+    <string name="widget_tickets_description">A pile of cinema tickets from the films you have seen.</string>
     <string name="widget_work_name">Work</string>
     <string name="widget_work_description">A rickshaw meter for your work. Tap to start and stop.</string>
     <string name="widget_todo_name">Tasks</string>

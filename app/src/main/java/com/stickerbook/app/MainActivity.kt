@@ -88,6 +88,7 @@ class MainActivity : ComponentActivity() {
     /** Photos and links shared to Stickerbook from another app. */
     private fun handleShare(i: Intent?) {
         if (i == null) return
+        i.getStringExtra(OpenScreen.FILM)?.let { i.removeExtra(OpenScreen.FILM); vm.showFilm(it) }
         if (i.action == Intent.ACTION_SEND || i.action == Intent.ACTION_SEND_MULTIPLE) vm.skipIntro()
         // some apps share a film as a picture with its link beside it: that's the film, not a photo to cut out
         val film = if (i.action == Intent.ACTION_SEND && i.type?.startsWith("text/") != true) LinkMeta.movieIn(i.getStringExtra(Intent.EXTRA_TEXT)) else null

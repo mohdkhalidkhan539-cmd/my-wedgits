@@ -1,5 +1,7 @@
 package com.stickerbook.app.steps
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -164,7 +166,11 @@ private fun DialView(dial: Dp, frac: Float?, big: String, small: String?, scale:
 internal fun OptionSlider(options: List<String>, idx: Int, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
     val at by animateFloatAsState(idx.toFloat(), tween(260, easing = FastOutSlowInEasing), label = "opt")
     BoxWithConstraints(modifier.height(40.dp).clip(CircleShape).background(Track)) {
-        val segW = maxWidth / options.size
+        val far = options.size > 6 // more names than fit: they are pushed along, with the chosen one in the middle
+        val segW = if (far) 66.dp else maxWidth / options.size
+        val scroll = rememberScrollState(); val room = constraints.maxWidth; val segPx = with(LocalDensity.current) { segW.toPx() }
+        if (far) LaunchedEffect(idx, room) { scroll.animateScrollTo((segPx * (idx + .5f) - room / 2f).roundToInt().coerceIn(0, (segPx * options.size - room).roundToInt().coerceAtLeast(0)), tween(300, easing = FastOutSlowInEasing)) }
+        Box(if (far) Modifier.fillMaxHeight().horizontalScroll(scroll).width(segW * options.size) else Modifier.fillMaxSize()) {
         val many = options.size > 5 // the words get a little smaller, so they don't fill the knob
         Box(Modifier.offset { IntOffset((segW.toPx() * at).roundToInt(), 0) }.width(segW).fillMaxHeight().padding(3.dp).shadow(2.dp, CircleShape).background(Knob, CircleShape))
         Row(Modifier.fillMaxSize()) {
@@ -174,6 +180,7 @@ internal fun OptionSlider(options: List<String>, idx: Int, onPick: (Int) -> Unit
                     Text(label, style = if (many) mono(9, c, 0.04f) else mono(10, c, 0.08f), maxLines = 1)
                 }
             }
+        }
         }
     }
 }

@@ -8,6 +8,7 @@ import com.stickerbook.app.gallery.GalleryActivity
 import com.stickerbook.app.spend.SpendActivity
 import com.stickerbook.app.spend.SpendWidget
 import com.stickerbook.app.steps.StepsActivity
+import com.stickerbook.app.tickets.TicketsActivity
 import com.stickerbook.app.todo.TodoActivity
 import com.stickerbook.app.work.WorkActivity
 import org.junit.Assert.assertEquals
@@ -35,7 +36,7 @@ class OpenScreenLogicTest {
 
     @Test
     fun eachWidgetOpensItsScreen() {
-        val want = mapOf(OpenScreen.BOARD to MainActivity::class.java, OpenScreen.TASKS to TodoActivity::class.java, OpenScreen.STEPS to StepsActivity::class.java, OpenScreen.SPEND to SpendActivity::class.java, OpenScreen.WORK to WorkActivity::class.java, "" to GalleryActivity::class.java)
+        val want = mapOf(OpenScreen.BOARD to MainActivity::class.java, OpenScreen.TASKS to TodoActivity::class.java, OpenScreen.STEPS to StepsActivity::class.java, OpenScreen.SPEND to SpendActivity::class.java, OpenScreen.WORK to WorkActivity::class.java, OpenScreen.TICKETS to TicketsActivity::class.java, "" to GalleryActivity::class.java)
         for ((name, screen) in want) {
             val i = opened(OpenScreen.intent(app, name).putExtra("list", "upcoming"))
             assertEquals(screen.name, i.component?.className)
@@ -72,7 +73,7 @@ class OpenScreenLogicTest {
     @Test
     fun oneTask() {
         val all = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_ACTIVITIES).activities!!
-        for (c in listOf(OpenScreen::class.java, MainActivity::class.java, GalleryActivity::class.java, TodoActivity::class.java, StepsActivity::class.java, SpendActivity::class.java, WorkActivity::class.java)) {
+        for (c in listOf(OpenScreen::class.java, MainActivity::class.java, GalleryActivity::class.java, TodoActivity::class.java, StepsActivity::class.java, SpendActivity::class.java, WorkActivity::class.java, TicketsActivity::class.java)) {
             assertEquals(c.name, app.packageName, all.first { it.name == c.name }.taskAffinity)
         }
     }

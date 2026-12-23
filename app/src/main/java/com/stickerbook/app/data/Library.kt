@@ -1,6 +1,8 @@
 package com.stickerbook.app.data
 
 import android.content.Context
+import com.stickerbook.app.tickets.Pile
+import com.stickerbook.app.tickets.TicketRules
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -114,8 +116,10 @@ object Library {
         mutex.withLock {
             if (!loaded) { _state.value = read(c); loaded = true }
             val next = change(_state.value)
+            val tickets = TicketRules().differ(_state.value.stickers, next.stickers)
             write(c, next)
             _state.value = next
+            if (tickets) Pile.refresh(c)
             next
         }
     }
@@ -302,6 +306,7 @@ object Library {
                 val (next, _) = tidy(d.copy(collections = cols, stickers = d.stickers + newS))
                 write(c, next)
                 _state.value = next
+                Pile.refresh(c)
                 newS.count { !it.isGroup }
             }
         } catch (e: Exception) {

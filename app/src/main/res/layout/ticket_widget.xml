@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Tickets widget: one picture, with tap areas over the pile and the key. TicketWidget sets the paddings, so they lie where TicketArt draws. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/ticket_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <ImageView android:id="@+id/ticket_picture" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitXY" />
+    <FrameLayout android:id="@+id/ticket_pile_place" android:layout_width="match_parent" android:layout_height="match_parent">
+        <FrameLayout android:id="@+id/ticket_pile" android:layout_width="match_parent" android:layout_height="match_parent" />
+    </FrameLayout>
+    <FrameLayout android:id="@+id/ticket_key_place" android:layout_width="match_parent" android:layout_height="match_parent">
+        <FrameLayout android:id="@+id/ticket_key" android:layout_width="match_parent" android:layout_height="match_parent" />
+    </FrameLayout>
+</FrameLayout>

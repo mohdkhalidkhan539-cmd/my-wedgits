@@ -398,6 +398,17 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- sticker card ----------
     fun openCard(id: String, origin: Offset) { cardOrigin = origin; cardId = id }
+    /** From its ticket: the film's card, on whatever board it can be found. */
+    fun showFilm(id: String) {
+        skipIntro()
+        viewModelScope.launch {
+            Library.load(ctx)
+            if (data.stickers.none { it.id == id }) return@launch
+            closeSearch(); timeline = false; groupBack = null
+            if (data.inCurrent().none { it.id == id }) switchTo(com.stickerbook.app.data.ALL)
+            openCard(id, Offset(screen.width / 2f, screen.height / 2f))
+        }
+    }
     fun closeCard() {
         val g = groupBack
         groupBack = null
@@ -861,6 +872,7 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
         val on = !isWatched(id)
         viewModelScope.launch {
             Library.edit(ctx, id) { it.copy(watched = if (on) System.currentTimeMillis() else 0L) }
+            if (on) filmDetails(id) // its ticket shows the year and length
             redrawLink(id) // the poster gets (or loses) its punched hole, on every board and page it's on
         }
         buzz(if (on) Buzz.Confirm else Buzz.Tick)

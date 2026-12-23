@@ -121,6 +121,27 @@
             </intent-filter>
         </receiver>
 
+        <!-- Cinema tickets -->
+        <activity
+            android:name=".tickets.TicketsActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Tasks"
+            android:windowSoftInputMode="adjustNothing" />
+        <receiver
+            android:name=".tickets.TicketWidget"
+            android:exported="true"
+            android:label="@string/widget_tickets_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/ticket_widget_info" />
+        </receiver>
+        <receiver android:name=".tickets.TicketTap" android:exported="false" />
+
         <!-- The work meter -->
         <activity
             android:name=".work.WorkActivity"

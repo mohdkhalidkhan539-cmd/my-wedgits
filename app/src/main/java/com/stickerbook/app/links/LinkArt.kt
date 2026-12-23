@@ -203,6 +203,7 @@ object LinkArt {
         val icon = iconFile(c, s.id).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
         FileOutputStream(Library.fullFile(c, s.id)).use { bitmap(s, cover, icon, 2f).compress(Bitmap.CompressFormat.PNG, 100, it) }
         FileOutputStream(Library.smallFile(c, s.id)).use { bitmap(s, cover, icon, 0.7f).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        if (s.watched > 0) com.stickerbook.app.tickets.Pile.refresh(c) // perhaps its poster was just found
     }
 
     fun saveCover(c: Context, id: String, b: Bitmap) {
