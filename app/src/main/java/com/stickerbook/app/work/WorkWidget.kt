@@ -50,6 +50,7 @@ class WorkWidget : AppWidgetProvider() {
 class WorkTap : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) = later {
         widgetBuzz(c, firm = true)
+        com.stickerbook.app.tv.Tv.used(c, com.stickerbook.app.tv.Channel.WORK)
         Meter.set(c.applicationContext, i.action == START)
     }
     companion object { const val START = "work.start"; const val STOP = "work.stop" }

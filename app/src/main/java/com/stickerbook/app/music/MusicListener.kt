@@ -84,6 +84,7 @@ object MusicHub {
     private var ticker: Job? = null
     /** the song or its cover may have changed, not just play / pause */
     @Volatile private var songDirty = false
+    @Volatile private var stoppedAt = -5_001L
 
     private fun manager(c: Context) = c.getSystemService(MediaSessionManager::class.java)
     private fun active(c: Context): List<MediaController> =
@@ -172,6 +173,9 @@ object MusicHub {
             }
             MusicStore.save(c, new)
             val now = SystemClock.elapsedRealtime()
+            if (old?.playing == true && !new.playing) stoppedAt = now
+            // between two songs some players stop for a moment: that is no new start
+            if (new.playing && old?.playing != true && now - stoppedAt > 5_000) com.stickerbook.app.tv.Tv.used(c, com.stickerbook.app.tv.Channel.MUSIC)
             song || cover || new.playing != old?.playing || !old.live || new.dur != old.dur || abs(new.posNow(now) - old.posNow(now)) > 3000
         }
         if (redraw) MusicWidget.refreshAll(c)
@@ -231,6 +235,7 @@ object MusicHub {
 
     /** The button: pauses what's playing, else carries on with the last song. */
     suspend fun playPause(c: Context) {
+        com.stickerbook.app.tv.Tv.used(c, com.stickerbook.app.tv.Channel.MUSIC)
         val old = MusicStore.load(c)
         val list = active(c)
         val m = list.firstOrNull { playing(it.playbackState) } ?: list.firstOrNull { it.packageName == old?.pkg }

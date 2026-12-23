@@ -9,6 +9,7 @@ import android.os.Looper
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ViewFlipper
+import com.stickerbook.app.OpenScreen
 import com.stickerbook.app.R
 import com.stickerbook.app.data.Library
 import com.stickerbook.app.data.Sticker
@@ -92,6 +93,22 @@ class TvPreviewTest {
         SpendStore.update(ctx) { m -> m.copy(spends = (1L..6L).map { Spend("$it", "${today.minusDays(it)}", 1L, 300) } + Spend("x", "$today", 2L, 2340)) }
         assertEquals("TODAY RS 2340", Tv.show(ctx).osd)
         val v = u + 6 * min; wall = { v }; assertEquals("later: what goes on now", Channel.WORK, Tv.show(ctx).channel)
+    }
+
+    /** Each door into a widget's screen, and each key on a widget, tells the TV. */
+    @Test
+    fun heFollowsTheWidgetUsedLast() = runBlocking {
+        fun open(i: android.content.Intent) = Robolectric.buildActivity(OpenScreen::class.java, i).create()
+        for ((s, c) in listOf(OpenScreen.STEPS to Channel.STEPS, OpenScreen.TASKS to Channel.TASKS, OpenScreen.SPEND to Channel.SPEND, OpenScreen.WORK to Channel.WORK, OpenScreen.TICKETS to Channel.TICKETS, OpenScreen.BOARD to Channel.BOARD)) {
+            open(OpenScreen.intent(ctx, s)); assertEquals(c, Tv.show(ctx).channel)
+        }
+        open(OpenScreen.intent(ctx, OpenScreen.STEPS).addFlags(android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)); assertEquals("recent apps is no widget", Channel.BOARD, Tv.show(ctx).channel)
+        open(android.content.Intent(ctx, OpenScreen::class.java)); assertEquals("nor is the collection", Channel.BOARD, Tv.show(ctx).channel)
+        Robolectric.buildActivity(com.stickerbook.app.music.OpenMusic::class.java).create(); assertEquals(Channel.MUSIC, Tv.show(ctx).channel)
+        suspend fun arrives(c: Channel) { repeat(100) { if (Tv.show(ctx).channel == c) return; Thread.sleep(20) }; assertEquals(c, Tv.show(ctx).channel) }
+        ctx.sendBroadcast(android.content.Intent(ctx, com.stickerbook.app.work.WorkTap::class.java).setAction(com.stickerbook.app.work.WorkTap.START)); shadowOf(Looper.getMainLooper()).idle(); arrives(Channel.WORK)
+        ctx.sendBroadcast(android.content.Intent(ctx, com.stickerbook.app.tickets.TicketTap::class.java)); shadowOf(Looper.getMainLooper()).idle(); arrives(Channel.TICKETS)
+        ctx.sendBroadcast(android.content.Intent(ctx, com.stickerbook.app.music.VinylTap::class.java)); shadowOf(Looper.getMainLooper()).idle(); arrives(Channel.MUSIC)
     }
 
     @Test

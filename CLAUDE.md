@@ -54,7 +54,8 @@ with circles on the right and no dial ("words first").
 - Tickets (`tickets/`) keep nothing of their own: a ticket is a film on the moodboard marked as watched, with its stars and note. No real
   film posters in this public repository; tests paint their own (`MadeUp.kt`).
 - TV (`tv/`): what he does and says is decided in `Mind.kt` (tests in `MindLogicTest`), his room is `Room.kt`. He only knows what the other
-  widgets already keep; anything that changes one of them calls `Tv.look`. He speaks briefly, in the first person, and never scolds.
+  widgets already keep; anything that changes one of them calls `Tv.look`. His channel follows the widget used last
+  (every widget tap, and music starting, calls `Tv.used`) until another is used, he sleeps, or a new day starts at 6:00. He speaks briefly, in the first person, and never scolds.
 - Music needs notification access (`music/MusicListener.kt`). It must never read notifications, only players.
 - A widget tap must open one of our own activities, never a settings page or another app directly (see
   `music/OpenMusic.kt`): the direct tap was silently lost on the owner's phone.

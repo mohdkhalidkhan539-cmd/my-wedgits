@@ -12,6 +12,7 @@ import android.widget.Toast
 class OpenMusic : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.stickerbook.app.tv.Tv.used(this, com.stickerbook.app.tv.Channel.MUSIC)
         val t = MusicStore.load(this)
         if (t != null && intent.getBooleanExtra("play", false)) runCatching { MusicHub.playKey(this) }
         when {

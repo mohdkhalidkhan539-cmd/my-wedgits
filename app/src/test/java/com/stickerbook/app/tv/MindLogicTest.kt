@@ -79,6 +79,22 @@ class MindLogicTest {
         assertEquals("MUSIC OFF", show(l, chosen = Channel.MUSIC, since = l.now).osd); assertEquals("TODAY RS 0", show(l, chosen = Channel.SPEND, since = l.now).osd)
     }
 
+    /** He follows the widget used last, until another one is used. */
+    @Test
+    fun theWidgetUsedLast() {
+        val l = life(14).copy(working = 80 * min, music = true, film = 3)
+        fun s(x: Life, c: Channel, ago: Long, n: News = news, chosen: Channel? = null, since: Long = 0L) = Mind.show(x, n, chosen, since, 0, c, x.now - ago)
+        for (c in Channel.entries) assertEquals("even while working", c, s(l, c, 3 * 60 * min).channel)
+        assertEquals("the knob was turned later", Channel.TASKS, s(l, Channel.STEPS, min, chosen = Channel.TASKS, since = l.now - 1000).channel)
+        assertEquals("the knob was turned before", Channel.STEPS, s(l, Channel.STEPS, 1000, chosen = Channel.TASKS, since = l.now - min).channel)
+        assertEquals("news after it", Channel.TICKETS, s(l.copy(filmAt = l.now - 500), Channel.BOARD, min).channel)
+        assertEquals("news before it", Channel.BOARD, s(l.copy(filmAt = l.now - min), Channel.BOARD, 500).channel)
+        assertEquals("and when the news is old", Channel.BOARD, s(l.copy(filmAt = l.now - 6 * min), Channel.BOARD, 7 * min).channel)
+        val night = life(23, 30)
+        assertEquals(Channel.STEPS, s(night, Channel.STEPS, 2 * min).channel); assertEquals("then he sleeps", Pose.SLEEP, s(night, Channel.STEPS, 11 * min).pose)
+        assertEquals("a new day", Channel.HOME, s(life(8), Channel.STEPS, 10 * 60 * min).channel); assertEquals(Channel.STEPS, s(life(8), Channel.STEPS, 60 * min).channel)
+    }
+
     @Test
     fun poked() {
         val l = life(12)

@@ -34,6 +34,8 @@ object Mind {
     const val NEW = 5 * MIN
     const val CHOSEN = 2 * MIN
     private const val REST = 30 * MIN
+    /** at night he goes to bed this long after a widget was used */
+    private const val AWAKE = 10 * MIN
 
     private class Act(val c: Channel, val pose: Pose, val x: Int, val osd: String, val osd2: String, val lines: List<Pair<String, String>>)
 
@@ -53,12 +55,16 @@ object Mind {
         return spent >= usual * 2 && spent >= usual + 200
     }
 
-    fun show(l: Life, n: News, chosen: Channel?, chosenAt: Long, pokes: Int): Show {
+    /** The knob, news and the widget [used] last: whichever came latest. Before any of them on a day (from 6:00), what goes on now. */
+    fun show(l: Life, n: News, chosen: Channel?, chosenAt: Long, pokes: Int, used: Channel? = null, usedAt: Long = 0L): Show {
         val asleep = (l.hour >= 23 || l.hour < 6) && l.working == null && !l.music
         val fresh = listOf(l.filmAt to Channel.TICKETS, l.stickerAt to Channel.BOARD, n.tasksAt to Channel.TASKS, n.goalAt to Channel.STEPS, n.costAt to Channel.SPEND)
             .filter { it.first in l.now - NEW + 1..l.now }.maxByOrNull { it.first }
-        val turned = chosen?.takeIf { l.now - chosenAt in 0 until CHOSEN && (fresh == null || fresh.first <= chosenAt) }
-        val c = turned ?: fresh?.second ?: when {
+        val morning = l.now - ((l.hour + 18) % 24 * 60 + l.minute) * MIN
+        val last = used?.takeIf { usedAt in morning..l.now && !(asleep && l.now - usedAt >= AWAKE) }
+        val news = fresh?.takeIf { last == null || it.first >= usedAt }
+        val turned = chosen?.takeIf { l.now - chosenAt in 0 until CHOSEN && (news == null || news.first <= chosenAt) && (last == null || usedAt <= chosenAt) }
+        val c = turned ?: news?.second ?: last ?: when {
             l.working != null -> Channel.WORK
             l.music -> Channel.MUSIC
             asleep -> Channel.HOME
@@ -66,7 +72,7 @@ object Mind {
             l.hour in 17..20 && l.goal > 0 && l.steps < l.goal / 4 -> Channel.STEPS
             else -> Channel.HOME
         }
-        var a = act(c, l, asleep, turned == null)
+        var a = act(c, l, asleep, turned == null && news != null)
         if (pokes > 0) a = poked(a, l, pokes)
         val (say, short) = a.lines[((l.now / (30 * MIN)) % a.lines.size).toInt()]
         val night = l.hour >= 19 || l.hour < 6

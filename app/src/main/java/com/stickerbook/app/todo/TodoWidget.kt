@@ -135,6 +135,7 @@ internal fun widgetBuzz(c: Context, firm: Boolean) {
 class ToggleTask : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         widgetBuzz(context, firm = true)
+        com.stickerbook.app.tv.Tv.used(context, com.stickerbook.app.tv.Channel.TASKS)
         parameters[TodoWidget.TASK]?.let { id -> withContext(Dispatchers.IO) { TodoStore.toggle(context, id) } }
         TodoWidget.refreshAll(context)
     }
@@ -143,6 +144,7 @@ class ToggleTask : ActionCallback {
 class SwitchList : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         widgetBuzz(context, firm = false)
+        com.stickerbook.app.tv.Tv.used(context, com.stickerbook.app.tv.Channel.TASKS)
         updateAppWidgetState(context, glanceId) { it[TodoWidget.VIEW] = Lists.next(it[TodoWidget.VIEW] ?: Lists.TODAY) }
         TodoWidget().update(context, glanceId)
     }

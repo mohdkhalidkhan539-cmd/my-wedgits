@@ -31,7 +31,7 @@ class TicketWidget : AppWidgetProvider() {
 }
 
 class TicketTap : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) = later { widgetBuzz(c, firm = false); Pile.next(c.applicationContext) }
+    override fun onReceive(c: Context, i: Intent) = later { widgetBuzz(c, firm = false); com.stickerbook.app.tv.Tv.used(c, com.stickerbook.app.tv.Channel.TICKETS); Pile.next(c.applicationContext) }
 }
 
 private fun BroadcastReceiver.later(block: suspend () -> Unit) {

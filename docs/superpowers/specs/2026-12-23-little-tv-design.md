@@ -47,5 +47,6 @@ No screen of its own was designed.
 ## As built
 
 - Eight channels: work, music, steps, spend, tickets, moodboard, tasks, home. A turned knob stays two minutes, an answer to a tap eight seconds, news five minutes.
+- Asked for after build 83: the channel follows the widget used last, until another one is used. News and the knob come before it for their few minutes; he still sleeps at night.
 - He moves between two frames by a `ViewFlipper`, run by the home screen; the second frame holds only what moves.
 - A costly day: at least twice the middle of the last 30 days that had spending (5 or more of them), and ₹200 above it; bills don't count.

@@ -13,6 +13,8 @@ import com.stickerbook.app.spend.SpendWidget
 import com.stickerbook.app.steps.StepsActivity
 import com.stickerbook.app.tickets.TicketsActivity
 import com.stickerbook.app.todo.TodoActivity
+import com.stickerbook.app.tv.Channel
+import com.stickerbook.app.tv.Tv
 import com.stickerbook.app.work.WorkActivity
 
 /**
@@ -38,6 +40,15 @@ class OpenScreen : Activity() {
             TICKETS -> TicketsActivity::class.java
             else -> GalleryActivity::class.java
         }
+        if (!again) when (screen) {
+            MainActivity::class.java -> Channel.BOARD
+            TodoActivity::class.java -> Channel.TASKS
+            StepsActivity::class.java -> Channel.STEPS
+            SpendActivity::class.java -> Channel.SPEND
+            WorkActivity::class.java -> Channel.WORK
+            TicketsActivity::class.java -> Channel.TICKETS
+            else -> null
+        }?.let { Tv.used(this, it) }
         // set, not added: the request's own flags would start a task of its own
         to.setPackage(null).setClass(this, screen).flags = Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION or
             (if (shared && !again) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0)

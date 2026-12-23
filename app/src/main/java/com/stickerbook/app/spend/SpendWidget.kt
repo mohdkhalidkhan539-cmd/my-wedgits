@@ -103,6 +103,7 @@ class AddSpend : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val n = parameters[SpendWidget.AMOUNT] ?: return
         widgetBuzz(context, firm = true)
+        com.stickerbook.app.tv.Tv.used(context, com.stickerbook.app.tv.Channel.SPEND)
         withContext(Dispatchers.IO) { SpendStore.update(context) { Rules.tap(it, n, System.currentTimeMillis(), LocalDate.now()) } }
         SpendWidget.refreshAll(context)
         SpendClock.schedule(context) // UNDO goes away ten minutes from now
@@ -113,6 +114,7 @@ class UndoSpend : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val tap = parameters[SpendWidget.TAP] ?: return
         widgetBuzz(context, firm = false)
+        com.stickerbook.app.tv.Tv.used(context, com.stickerbook.app.tv.Channel.SPEND)
         withContext(Dispatchers.IO) { SpendStore.update(context) { Rules.undo(it, tap) } }
         SpendWidget.refreshAll(context)
     }

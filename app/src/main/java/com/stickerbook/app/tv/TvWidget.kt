@@ -93,8 +93,12 @@ object Tv {
         val l = life(c); val p = prefs(c); val old = news(c)
         val n = Mind.notice(old, l, Instant.ofEpochMilli(l.now).atZone(ZoneId.systemDefault()).toLocalDate().toString())
         if (n != old) p.edit().putString("day", n.day).putLong("tasksAt", n.tasksAt).putLong("goalAt", n.goalAt).putLong("costAt", n.costAt).apply()
-        return Mind.show(l, n, p.getString("channel", null)?.let { s -> Channel.entries.find { it.name == s } }, p.getLong("channelAt", 0), if (l.now - p.getLong("pokeAt", 0) in 0 until ANSWER) p.getInt("pokes", 0) else 0)
+        return Mind.show(l, n, p.getString("channel", null)?.let { s -> Channel.entries.find { it.name == s } }, p.getLong("channelAt", 0), if (l.now - p.getLong("pokeAt", 0) in 0 until ANSWER) p.getInt("pokes", 0) else 0,
+            p.getString("used", null)?.let { s -> Channel.entries.find { it.name == s } }, p.getLong("usedAt", 0))
     }
+
+    /** One of the other widgets was tapped, or music began: that is what he turns to. */
+    fun used(c: Context, what: Channel) { prefs(c).edit().putString("used", what.name).putLong("usedAt", wall()).apply(); look(c) }
 
     suspend fun turn(c: Context) {
         val now = show(c).channel
