@@ -1,7 +1,7 @@
 # Stickerbook: how to work on this app
 
-One Android app (Kotlin, Compose, Glance) with nine home screen widgets. Six open their own screen of the app: the moodboard
-(stickers), Tasks, Steps, Spend, Work and Tickets. TV is a pixel man who reacts to all the others and has no screen. Music shows what any app is playing and opens that app; Vinyl shows the same music as a record player. The icon in the app drawer opens the widget
+One Android app (Kotlin, Compose, Glance) with ten home screen widgets. Seven open their own screen of the app: the moodboard
+(stickers), Tasks, Steps, Spend, Work, Tickets and the Film roll (one photo a day). TV is a pixel man who reacts to all the others and has no screen. Music shows what any app is playing and opens that app; Vinyl shows the same music as a record player. The icon in the app drawer opens the widget
 collection (`gallery/`), which only shows the widgets and adds them; the apps still open from their widgets. It is a personal app for one person's phone.
 
 ## How the owner wants to work
@@ -53,6 +53,11 @@ with circles on the right and no dial ("words first").
   every second while the screen is on; that needs the app alive, which Music's notification access does. Without it a plain Chronometer shows.
 - Tickets (`tickets/`) keep nothing of their own: a ticket is a film on the moodboard marked as watched, with its stars and note. No real
   film posters in this public repository; tests paint their own (`MadeUp.kt`).
+- Film roll (`film/`): the rules about days are in `Roll.kt` (tests in `FilmLogicTest`). One photo a day; today's can be swapped until midnight
+  (ten minutes' grace), a missed day stays blank and is never pointed out. The app keeps its own copy in `files/film/`, which Google's backup
+  leaves out (`xml/backup_rules.xml`): with its 25 MB limit, the photos would stop stickers, tasks and spending from being saved. Everything is drawn in
+  millimetres by `FilmArt.kt`, under see-through pictures of a rendered can (`docs/superpowers/specs/one-frame/`). No real photos in this public
+  repository; tests use painted ones (`Album.kt`). A screen holds on to the photos it shows: the shared memory drops them when large ones are opened.
 - TV (`tv/`): what he does and says is decided in `Mind.kt` (tests in `MindLogicTest`), his room is `Room.kt`. He only knows what the other
   widgets already keep; anything that changes one of them calls `Tv.look`. His channel follows the widget used last
   (every widget tap, and music starting, calls `Tv.used`) until another is used, he sleeps, or a new day starts at 6:00. He speaks briefly, in the first person, and never scolds.
@@ -68,5 +73,5 @@ with circles on the right and no dial ("words first").
   turning point is written in both `VinylArt` and `res/anim/vinyl_arm_*`: change them together.
 - Widget pictures are drawn at the size `widget/Crisp.kt` gives: finer than the screen, but under Android's limit.
 - Glance widgets only redraw soon after another update if their `REV` changes: use their `refreshAll`.
-- Notification numbers: 7 is the moodboard's unlock service, 8 is the Steps nudge, 9 is Work. Alarm numbers: 11 Spend, 12 and 13 Work, 14 and 15 TV.
+- Notification numbers: 7 is the moodboard's unlock service, 8 is the Steps nudge, 9 is Work. Alarm numbers: 11 Spend, 12 and 13 Work, 14 and 15 TV, 16 Film roll.
 - The pictures in the phone's widget panel (`picker_*.webp`) are drawn by `PickerPreviewTest`; redo them when a widget's look changes.

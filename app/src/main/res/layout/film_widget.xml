@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The film roll widget: one picture, with a tap area over today's empty frame. FilmWidget sets the padding, so it lies where FilmArt draws. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/film_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <ImageView android:id="@+id/film_picture" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitXY" />
+    <FrameLayout android:id="@+id/film_today_place" android:layout_width="match_parent" android:layout_height="match_parent">
+        <FrameLayout android:id="@+id/film_today" android:layout_width="match_parent" android:layout_height="match_parent" />
+    </FrameLayout>
+</FrameLayout>

@@ -20,6 +20,7 @@ Turn photos into die-cut stickers, keep them in collections, and show one at a t
 - **Spend widget:** what today cost. Tap **+10**, **+20**, **+50** or **+100** to add it without opening anything, **OTHER AMOUNT** for a small typing screen, **UNDO** to take the last one back. Tap anywhere else for the app.
 - **Spend app:** the month as a calendar with what each day cost. **Bills** holds your EMIs and autopays: type one in once and it counts itself on its date every month. **Owed** is money between you and others. A bill's date wears a sticker: your own photo, cut out, or the logo of a well-known app. Everything is typed in by you; it never reads your bank or messages.
 - **Work, Tickets and TV widgets:** Work is a red-lit meter: tap to start, tap to stop. Tickets shows cinema tickets for the films you marked as watched. TV is a pixel man at home who reacts to all the other widgets.
+- **Film roll widget:** one photo a day on a roll of film. Tap the red plus to take or pick today's photo; tap anywhere else to open the film: pull it to go back in time, see a month on one sheet, or every month as a can on a shelf. You can swap today's photo until midnight and write a line about each day.
 - **Home screen widget:** one sticker or note, changing every minute, every 10 minutes, hourly or on unlock. Tap it to open the app.
 
 Needs Android 10 or newer with Google Play services (normal on most phones).

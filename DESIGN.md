@@ -62,6 +62,7 @@ Motion: things settle with a small spring, no bounce for show. Presses scale to 
 for choosing, a click for ticking. Widgets can't animate, so they use haptics and instant, clear state changes.
 The Vinyl widget is the one that moves, and the one that looks real (metal, vinyl, light from the top left): the owner
 asked for that. Its movement always says something: turning = playing, arm on = playing, white line = how far.
+The Film roll looks real too (a rendered can and film on the plain dotted card), also at the owner's wish.
 
 ## The widget recipe
 

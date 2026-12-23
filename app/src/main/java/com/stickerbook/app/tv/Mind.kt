@@ -5,9 +5,9 @@ import java.time.LocalDate
 import java.util.Locale
 
 /** The knob's places, one for each widget, and home. */
-enum class Channel { WORK, MUSIC, STEPS, SPEND, TICKETS, BOARD, TASKS, HOME; fun next() = entries[(ordinal + 1) % entries.size] }
+enum class Channel { WORK, MUSIC, STEPS, SPEND, TICKETS, FILM, BOARD, TASKS, HOME; fun next() = entries[(ordinal + 1) % entries.size] }
 
-enum class Pose { STAND, SIT, DANCE, CUP, LIE, WAVE, BILL, CHEER, POPCORN, REACH, CROSS, SLEEP }
+enum class Pose { STAND, SIT, DANCE, CUP, LIE, WAVE, BILL, CHEER, POPCORN, SNAP, REACH, CROSS, SLEEP }
 
 /** What is true on the phone right now; all of it was already in the app. Lengths in ms, moments as clock time (0: never). */
 data class Life(
@@ -16,6 +16,7 @@ data class Life(
     val music: Boolean = false, val steps: Int = 0, /** 0: steps aren't counted */ val goal: Int = 0,
     val spent: Int = 0, val costly: Boolean = false, val tasks: Int = 0, val done: Int = 0,
     /** number of the latest film and when it was marked */ val film: Int = 0, val filmAt: Long = 0L, val stickers: Int = 0, val stickerAt: Long = 0L,
+    /** photos on this month's film, of so many days; whether today's is among them, and when it was added */ val photos: Int = 0, val days: Int = 31, val snapped: Boolean = false, val photoAt: Long = 0L,
 )
 
 /** When he noticed something that has no time of its own, on [day]. */
@@ -58,7 +59,7 @@ object Mind {
     /** The knob, news and the widget [used] last: whichever came latest. Before any of them on a day (from 6:00), what goes on now. */
     fun show(l: Life, n: News, chosen: Channel?, chosenAt: Long, pokes: Int, used: Channel? = null, usedAt: Long = 0L): Show {
         val asleep = (l.hour >= 23 || l.hour < 6) && l.working == null && !l.music
-        val fresh = listOf(l.filmAt to Channel.TICKETS, l.stickerAt to Channel.BOARD, n.tasksAt to Channel.TASKS, n.goalAt to Channel.STEPS, n.costAt to Channel.SPEND)
+        val fresh = listOf(l.filmAt to Channel.TICKETS, l.stickerAt to Channel.BOARD, l.photoAt to Channel.FILM, n.tasksAt to Channel.TASKS, n.goalAt to Channel.STEPS, n.costAt to Channel.SPEND)
             .filter { it.first in l.now - NEW + 1..l.now }.maxByOrNull { it.first }
         val morning = l.now - ((l.hour + 18) % 24 * 60 + l.minute) * MIN
         val last = used?.takeIf { usedAt in morning..l.now && !(asleep && l.now - usedAt >= AWAKE) }
@@ -101,6 +102,10 @@ object Mind {
             if (l.costly) listOf("We bought WHAT?" to "We bought WHAT?", "That is a long bill" to "Long bill") else if (l.spent == 0) listOf("Our pig is happy today" to "Happy pig") else listOf("The pig and I are fine" to "All fine"))
         Channel.TICKETS -> if (l.film == 0) Act(c, Pose.STAND, 38, "NO TICKETS", "NO FILM", listOf("Which film do we see first?" to "Which film?"))
             else Act(c, Pose.POPCORN, 44, "TICKET ${"%03d".format(Locale.US, l.film)}", "%03d".format(Locale.US, l.film), if (byItself) listOf("What a film!" to "What a film!", "I kept the ticket" to "Kept the ticket") else listOf("Another film tonight?" to "Another film?", "I still have popcorn" to "Popcorn?"))
+        Channel.FILM -> "${l.photos}/${l.days}".let { n ->
+            if (!l.snapped) Act(c, Pose.STAND, 46, "FILM $n", n, listOf("What do we keep from today?" to "A photo?", "My camera is ready" to "Camera ready"))
+            else Act(c, Pose.SNAP, 46, "FILM $n", n, if (byItself) listOf("Got it. A good one!" to "Got it!", "That goes on the film" to "On the film") else listOf("I like today's photo" to "Nice photo", "One more, just for me" to "One more"))
+        }
         Channel.BOARD -> if (byItself) Act(c, Pose.REACH, 36, "NEW STICKER", "NEW", listOf("Where should this go?" to "Where to?", "This one needs a good spot" to "A good spot"))
             else Act(c, Pose.STAND, 48, "${l.stickers} ${if (l.stickers == 1) "STICKER" else "STICKERS"}", "${l.stickers}", if (l.stickers == 0) listOf("My wall is empty" to "Empty wall") else listOf("I like looking at these" to "I like these"))
         Channel.TASKS -> (l.tasks - l.done).let { left ->

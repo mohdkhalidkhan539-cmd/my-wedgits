@@ -10,6 +10,7 @@ import android.view.MotionEvent
 import android.view.View
 import com.stickerbook.app.closeScreen
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -19,7 +20,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import android.appwidget.AppWidgetManager
-import android.appwidget.AppWidgetProvider
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -85,8 +85,10 @@ class GalleryPreviewTest {
         Class.forName("androidx.work.WorkManager").getMethod("initialize", Context::class.java, config.javaClass).invoke(null, ctx, config)
         val home = shadowOf(AppWidgetManager.getInstance(ctx))
         val glance = COLLECTION.filter { GlanceAppWidgetReceiver::class.java.isAssignableFrom(it.widget) }
-        @Suppress("UNCHECKED_CAST")
-        val ids = glance.associate { it.name to home.createWidget(it.widget as Class<out AppWidgetProvider>, androidx.glance.appwidget.R.layout.glance_default_loading_layout) }
+        // not home.createWidget: that calls the widget without Android's receipt for it, and Glance then fails in the background, in the middle of a later test
+        home.setAllowedToBindAppWidgets(true)
+        val ids = glance.withIndex().associate { (i, p) -> p.name to 100 + i }
+        glance.forEach { assertTrue(AppWidgetManager.getInstance(ctx).bindAppWidgetIdIfAllowed(ids.getValue(it.name), ComponentName(ctx, it.widget))) }
         // as Android announces a new widget
         glance.forEach { p -> ctx.sendBroadcast(Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).setComponent(ComponentName(ctx, p.widget)).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(ids.getValue(p.name)))) }
         suspend fun on(p: Piece) = GlanceAppWidgetManager(ctx).getGlanceIds((p.widget.getDeclaredConstructor().newInstance() as GlanceAppWidgetReceiver).glanceAppWidget.javaClass).firstOrNull()

@@ -85,7 +85,7 @@ object Shuffler {
     suspend fun redrawAll(c: Context) {
         StickerWidget.refreshAll(c)
         com.stickerbook.app.todo.TodoWidget.refreshAll(c); com.stickerbook.app.steps.StepsWidget.refreshAll(c); com.stickerbook.app.music.MusicWidget.refreshAll(c)
-        com.stickerbook.app.spend.SpendWidget.refreshAll(c); com.stickerbook.app.work.Meter.draw(c); com.stickerbook.app.tickets.Pile.draw(c); com.stickerbook.app.tv.Tv.draw(c, true)
+        com.stickerbook.app.spend.SpendWidget.refreshAll(c); com.stickerbook.app.work.Meter.draw(c); com.stickerbook.app.tickets.Pile.draw(c); com.stickerbook.app.film.Can.draw(c); com.stickerbook.app.tv.Tv.draw(c, true)
     }
 
     /** Called when stickers are added or removed: keep the widget showing something that exists. */

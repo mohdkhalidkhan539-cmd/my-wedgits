@@ -34,6 +34,7 @@ object Room {
         Pose.CROSS to listOf("..hhh..", "..hse..", "..sss..", "..ccc..", ".ccccc.", "c.ccc.c", ".sccc.s").let { (it + LEGS) to (it + LEGS) },
         Pose.SIT to listOf("..hhh..", "..hse..", "..sss..", "..ccc..", "..cccss", "..ccc..", "..ccc..", "..ppppp", "......p", "......p", "......p", "......ff").let { it to it.toMutableList().also { b -> b[3] = "..ccc.s"; b[4] = "..cccs." } },
         Pose.POPCORN to listOf("..hhh..", "..hse..", "..sss..", "..ccc..", "..cccss", "..ccc..", "..ccc..", "..ppppp", "......p", "......p", "......p", "......ff").let { it to it.toMutableList().also { b -> b[2] = "..sssW."; b[3] = "..cccs." } },
+        Pose.SNAP to (listOf("..hhh...", "..hsfff.", "..ssfbfm", "..ccsff.", ".cccc...", "..ccc...", "..ccc...") + LEGS).let { it to it },
         Pose.LIE to listOf("hsss............", "hheeccccccpppppf", "hhssccccccppppff").let { it to it },
     )
 
@@ -92,6 +93,7 @@ object Room {
             Pose.BILL -> if (f == 0) sp(x + 3, 12, listOf("r", "r", "r", ".", "r")) else sp(x + 3, 11, listOf("r", "r", "r", ".", "r"))
             Pose.CHEER -> listOf(Triple(-1, 13, "gold"), Triple(7, 15, "blue"), Triple(4, 14, "red"), Triple(-2, 19, "blue"), Triple(8, 20, "gold")).forEach { (a, b, c) -> p(x + a, b + f, c) }
             Pose.POPCORN -> sp(x + 6, 15, listOf("WgW", "rWr", "rWr"))
+            Pose.SNAP -> if (f == 1) sp(x + 9, 17, listOf("W..W..W", ".W.W.W.", "..WWW..", "WWWWWWW", "..WWW..", ".W.W.W.", "W..W..W"))
             Pose.REACH -> sp(x + 7, 9 + f, listOf("bbb", "bWb", "bbb"))
             Pose.CROSS -> sp(x + 7, 13, listOf("WWWWWWW", if (f == 0) "WkWkWkW" else "WkWkWWW", "WWWWWWW", ".W....."))
             else -> {}

@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.stickerbook.app.backLeaves
 import com.stickerbook.app.R
+import com.stickerbook.app.film.FilmWidget
 import com.stickerbook.app.music.MusicWidgetReceiver
 import com.stickerbook.app.music.VinylWidget
 import com.stickerbook.app.spend.SpendWidgetReceiver
@@ -37,6 +38,7 @@ val COLLECTION = listOf(
     Piece("Spend", "TAP WHAT YOU SPENT, SEE TODAY", R.drawable.picker_spend, SpendWidgetReceiver::class.java),
     Piece("Work", "TAP TO START, TAP TO STOP", R.drawable.picker_work, WorkWidget::class.java),
     Piece("Tickets", "THE FILMS YOU HAVE SEEN", R.drawable.picker_tickets, TicketWidget::class.java),
+    Piece("Film roll", "ONE PHOTO A DAY, ON A FILM", R.drawable.picker_film, FilmWidget::class.java),
     Piece("TV", "TAP HIM, OR TURN THE KNOB", R.drawable.picker_tv, TvWidget::class.java),
     Piece("Music", "WHAT'S PLAYING IN ANY APP", R.drawable.picker_music, MusicWidgetReceiver::class.java),
     Piece("Vinyl", "TAP THE RECORD TO PLAY OR PAUSE", R.drawable.picker_vinyl, VinylWidget::class.java),

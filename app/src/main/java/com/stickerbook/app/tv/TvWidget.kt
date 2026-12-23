@@ -15,6 +15,7 @@ import android.view.View
 import android.widget.RemoteViews
 import com.stickerbook.app.R
 import com.stickerbook.app.data.Library
+import com.stickerbook.app.film.Can
 import com.stickerbook.app.music.MusicStore
 import com.stickerbook.app.spend.Rules
 import com.stickerbook.app.spend.SpendStore
@@ -39,6 +40,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
@@ -79,11 +81,13 @@ object Tv {
         val w = WorkStore.load(c); val r = WorkRules(); val run = w.running
         val lib = Library.load(c); val films = TicketRules().of(lib.stickers); val things = lib.stickers.filter { !it.isGroup }
         val list = TodoStore.load(c).filter { it.list == Lists.TODAY }; val m = SpendStore.load(c); val counts = StepStore.status(c) == StepStatus.OK
+        val film = Can.rules(c, today)
         return Life(
             now, t.hour, t.minute, MusicStore.allowed(c), run?.let { r.length(it, now) }, if (run != null) null else w.sittings.mapNotNull { it.end }.maxOrNull()?.let { now - it }?.takeIf { it >= 0 },
             MusicStore.allowed(c) && MusicStore.load(c)?.playing == true, if (counts) StepStore.steps(c) else 0, if (counts) StepStore.goal(c) else 0,
             Rules.dayTotal(m.spends, today), Mind.costly(m, today), list.size, list.count { it.done },
             films.size, films.maxOfOrNull { it.seen } ?: 0L, things.size, things.maxOfOrNull { it.t } ?: 0L,
+            film.taken(YearMonth.from(today)), today.lengthOfMonth(), film.shot(today) != null, film.shot(today)?.at ?: 0L,
         )
     }
 

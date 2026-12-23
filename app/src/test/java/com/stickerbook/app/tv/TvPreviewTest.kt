@@ -12,6 +12,9 @@ import android.widget.ViewFlipper
 import com.stickerbook.app.OpenScreen
 import com.stickerbook.app.R
 import com.stickerbook.app.data.Library
+import com.stickerbook.app.film.FilmStore
+import com.stickerbook.app.film.Reel
+import com.stickerbook.app.film.Shot
 import com.stickerbook.app.data.Sticker
 import com.stickerbook.app.spend.Spend
 import com.stickerbook.app.spend.SpendStore
@@ -71,6 +74,7 @@ class TvPreviewTest {
             s(l.copy(steps = 10240), News(goalAt = l.now - 1)), s(l.copy(hour = 18, steps = 1200)), s(l.copy(spent = 2340, costly = true), News(costAt = l.now - 1)), s(l.copy(done = 4), News(tasksAt = l.now - 1)),
             s(l.copy(hour = 18, filmAt = l.now - 1)), s(l.copy(stickerAt = l.now - 1)), s(l, p = 3), s(l.copy(hour = 23)),
             s(l.copy(hour = 22, working = 125 * min)), s(l), s(l.copy(hour = 8)), s(l.copy(hour = 20)),
+            s(l.copy(photos = 22, snapped = true, photoAt = l.now - 1)),
         ) + Channel.entries.map { s(l, c = it) }
         // both frames, side by side
         sheet("tv-widget-all", all.chunked(3).map { r -> r.flatMap { o -> widget(356f, 178f, o, o.night).let { v -> val f = v.findViewById<ViewFlipper>(R.id.tv_moves); assertTrue(f.isAutoStart); f.displayedChild = 0; val a = shot(v); f.displayedChild = 1; f.stopFlipping(); shadowOf(Looper.getMainLooper()).idle(); val b = shot(v); assertFalse("he moves: ${o.pose}", a.sameAs(b)); listOf(a, b) } } })
@@ -92,14 +96,17 @@ class TvPreviewTest {
         val today = LocalDate.now(); val u = t + 1000; wall = { u }
         SpendStore.update(ctx) { m -> m.copy(spends = (1L..6L).map { Spend("$it", "${today.minusDays(it)}", 1L, 300) } + Spend("x", "$today", 2L, 2340)) }
         assertEquals("TODAY RS 2340", Tv.show(ctx).osd)
-        val v = u + 6 * min; wall = { v }; assertEquals("later: what goes on now", Channel.WORK, Tv.show(ctx).channel)
+        val p = u + 1000; wall = { p }
+        FilmStore.update(ctx) { Reel(it.shots + Shot(today, "x.jpg", "", p)) }
+        assertEquals("FILM 1/${today.lengthOfMonth()}", Tv.show(ctx).osd)
+        val v = p + 6 * min; wall = { v }; assertEquals("later: what goes on now", Channel.WORK, Tv.show(ctx).channel)
     }
 
     /** Each door into a widget's screen, and each key on a widget, tells the TV. */
     @Test
     fun heFollowsTheWidgetUsedLast() = runBlocking {
         fun open(i: android.content.Intent) = Robolectric.buildActivity(OpenScreen::class.java, i).create()
-        for ((s, c) in listOf(OpenScreen.STEPS to Channel.STEPS, OpenScreen.TASKS to Channel.TASKS, OpenScreen.SPEND to Channel.SPEND, OpenScreen.WORK to Channel.WORK, OpenScreen.TICKETS to Channel.TICKETS, OpenScreen.BOARD to Channel.BOARD)) {
+        for ((s, c) in listOf(OpenScreen.STEPS to Channel.STEPS, OpenScreen.TASKS to Channel.TASKS, OpenScreen.SPEND to Channel.SPEND, OpenScreen.WORK to Channel.WORK, OpenScreen.TICKETS to Channel.TICKETS, OpenScreen.ROLL to Channel.FILM, OpenScreen.BOARD to Channel.BOARD)) {
             open(OpenScreen.intent(ctx, s)); assertEquals(c, Tv.show(ctx).channel)
         }
         open(OpenScreen.intent(ctx, OpenScreen.STEPS).addFlags(android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)); assertEquals("recent apps is no widget", Channel.BOARD, Tv.show(ctx).channel)

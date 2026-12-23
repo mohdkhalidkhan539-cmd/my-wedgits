@@ -7,6 +7,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.glance.action.ActionParameters
+import com.stickerbook.app.film.FilmActivity
 import com.stickerbook.app.gallery.GalleryActivity
 import com.stickerbook.app.spend.SpendActivity
 import com.stickerbook.app.spend.SpendWidget
@@ -30,7 +31,7 @@ class OpenScreen : Activity() {
         val again = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         val shared = intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE
         val to = if (shared && !again) Intent(intent) else Intent().apply { this@OpenScreen.intent.extras?.takeIf { !shared }?.let(::putExtras) }
-        if (again) { to.removeExtra(SpendWidget.PAD.name); to.removeExtra(FILM) } // these were for that one time
+        if (again) { to.removeExtra(SpendWidget.PAD.name); to.removeExtra(FILM); to.removeExtra(SHOOT) } // these were for that one time
         val screen = if (shared) MainActivity::class.java else when (intent.getStringExtra(SCREEN.name)) {
             BOARD -> MainActivity::class.java
             TASKS -> TodoActivity::class.java
@@ -38,6 +39,7 @@ class OpenScreen : Activity() {
             SPEND -> SpendActivity::class.java
             WORK -> WorkActivity::class.java
             TICKETS -> TicketsActivity::class.java
+            ROLL -> FilmActivity::class.java
             else -> GalleryActivity::class.java
         }
         if (!again) when (screen) {
@@ -47,6 +49,7 @@ class OpenScreen : Activity() {
             SpendActivity::class.java -> Channel.SPEND
             WorkActivity::class.java -> Channel.WORK
             TicketsActivity::class.java -> Channel.TICKETS
+            FilmActivity::class.java -> Channel.FILM
             else -> null
         }?.let { Tv.used(this, it) }
         // set, not added: the request's own flags would start a task of its own
@@ -65,6 +68,9 @@ class OpenScreen : Activity() {
         const val SPEND = "spend"
         const val WORK = "work"
         const val TICKETS = "tickets"
+        const val ROLL = "roll"
+        /** the film roll asks for today's photo at once */
+        const val SHOOT = "shoot"
         /** a film whose card the moodboard opens */
         const val FILM = "film"
 

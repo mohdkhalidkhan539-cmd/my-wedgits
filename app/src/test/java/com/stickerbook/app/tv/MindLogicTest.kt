@@ -95,6 +95,17 @@ class MindLogicTest {
         assertEquals("a new day", Channel.HOME, s(life(8), Channel.STEPS, 10 * 60 * min).channel); assertEquals(Channel.STEPS, s(life(8), Channel.STEPS, 60 * min).channel)
     }
 
+    /** The film roll: ready to take today's photo, glad when it is there, and never a word about a day without one. */
+    @Test
+    fun todaysPhoto() {
+        val l = life(14).copy(photos = 22, days = 31, snapped = true)
+        val s = show(l.copy(photoAt = l.now - min)); assertEquals(Channel.FILM, s.channel); assertEquals(Pose.SNAP, s.pose); assertEquals("FILM 22/31", s.osd)
+        assertEquals("old news", Channel.HOME, show(l.copy(photoAt = l.now - 6 * min)).channel)
+        assertEquals("he doesn't ask for it by himself", Channel.HOME, show(life(21).copy(photos = 0)).channel)
+        val none = show(life(14).copy(photos = 21), chosen = Channel.FILM, since = at(14)); assertEquals(Pose.STAND, none.pose); assertEquals("FILM 21/31", none.osd)
+        assertFalse(listOf("miss", "forgot", "should").any { it in none.say.lowercase() })
+    }
+
     @Test
     fun poked() {
         val l = life(12)
@@ -117,7 +128,7 @@ class MindLogicTest {
     /** Every pose fits the room and moves; every line fits the screen. */
     @Test
     fun theRoom() {
-        val shows = Channel.entries.flatMap { c -> listOf(8, 14, 18, 23).map { h -> show(life(h), chosen = c, since = at(h)) } } + listOf(show(life(12).copy(working = 1L, music = true)), show(life(12), pokes = 3), show(life(12).copy(film = 1, filmAt = at(12))), show(life(12).copy(stickerAt = at(12))))
+        val shows = Channel.entries.flatMap { c -> listOf(8, 14, 18, 23).map { h -> show(life(h), chosen = c, since = at(h)) } } + listOf(show(life(12).copy(working = 1L, music = true)), show(life(12), pokes = 3), show(life(12).copy(film = 1, filmAt = at(12))), show(life(12).copy(stickerAt = at(12))), show(life(12).copy(photos = 22, snapped = true, photoAt = at(12))))
         for (s in shows) { val a = Room.grid(s, 0); assertEquals(Room.H, a.size); assertTrue(a.all { it.size == Room.W }); assertFalse("$s stands still", a.indices.all { a[it].contentEquals(Room.grid(s, 1)[it]) }); assertTrue(s.say, s.say.length <= 30); assertTrue(s.short, s.short.length <= 16) }
         assertNull(shows.find { it.osd.length > 15 }?.osd)
     }
