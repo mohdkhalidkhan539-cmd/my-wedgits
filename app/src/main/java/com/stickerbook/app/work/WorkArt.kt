@@ -107,6 +107,17 @@ object WorkArt {
         return bmp
     }
 
+    /** The red clock on its own glass, for the live notification: hours and minutes over the day's lights. No [t]: only the lamp. */
+    fun badge(ctx: Context, t: String?, today: Long, goal: Int): Bitmap {
+        val side = 64f; val (bmp, cv) = canvas(side, side, ctx.resources.displayMetrics.density * 1.5f); val b = RectF(4f, 4f, side - 4f, side - 4f)
+        Led.glass(cv, b, 13f, true, true) {
+            if (t != null) { val high = min(22f, 45f / Led.width(t, 1f)); Led.signs(cv, side / 2 + Led.width(t, high) / 2 - high * .05f, 28f - high / 2, high, t, true) }
+            else { cv.save(); cv.translate(side / 2, 28f); cv.scale(2f, 2f); Led.lamp(cv, 0f, 0f, true, true); cv.restore() }
+            val lit = WorkRules().lights(today, goal, 7); for (i in 0 until 7) Led.light(cv, 11.5f + i * 6f, 46f, 4.6f, 4f, if (i < lit) 2 else 0)
+        }
+        return bmp
+    }
+
     /** The week in lights, a column a day; full is the day's goal. */
     fun week(cv: Canvas, ctx: Context, a: RectF, v: WorkView, n: Int, names: Boolean) {
         val each = a.width() / 7; val below = if (names) 11f else 0f

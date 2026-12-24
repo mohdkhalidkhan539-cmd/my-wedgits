@@ -51,6 +51,8 @@ with circles on the right and no dial ("words first").
   wrong one (its tests hold real answers). Apple refuses more than about 20 searches a minute.
 - Widgets can't use the app's own fonts: text in one is drawn into the picture. Work's seconds (`work/WorkWidget.kt`) are small pictures sent
   every second while the screen is on; that needs the app alive, which Music's notification access does. Without it a plain Chronometer shows.
+- While the meter runs, `work/WorkLive.kt` shows it as Android 16's live notification (OnePlus: Live Alerts, which the owner switches on for the app). Android forbids a layout of
+  our own in one, so only the red clock (`WorkArt.badge`) is ours; it is sent again every minute. Swiped away it stays away until the next start.
 - Shopping links on the moodboard (`links/Shop.kt`, `PackArt.kt`, `CutOut.kt`) are drawn as a pack with a price label. What a shop's page says is read by
   `LinkMeta.kt` and, for shops that refuse that, by `res/raw/read_page.js` in the hidden browser; check that script with `node app/src/test/js/read_page_check.js`.
   Rather no price than a wrong one, and never overwrite a name or price the owner typed. No real product photos in this public repository
@@ -99,5 +101,5 @@ with circles on the right and no dial ("words first").
   in `SmallPreviewTest`. A tap opens the widget's screen, except Work (starts and stops), the keys of Music and Vinyl, and TV.
 - Widget pictures are drawn at the size `widget/Crisp.kt` gives: finer than the screen, but under Android's limit.
 - Glance widgets only redraw soon after another update if their `REV` changes: use their `refreshAll`.
-- Notification numbers: 7 is the moodboard's unlock service, 8 is the Steps nudge, 9 is Work. Alarm numbers: 11 Spend, 12 and 13 Work, 14 and 15 TV, 16 Film roll.
+- Notification numbers: 7 is the moodboard's unlock service, 8 is the Steps nudge, 9 is Work (the live card and its question). Alarm numbers: 11 Spend, 12 and 13 Work, 14 and 15 TV, 16 Film roll.
 - The pictures in the phone's widget panel (`picker_*.webp`) are drawn by `PickerPreviewTest`; redo them when a widget's look changes.

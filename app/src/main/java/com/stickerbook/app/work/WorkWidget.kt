@@ -51,11 +51,12 @@ class WorkWidget : AppWidgetProvider() {
 /** The key, on the widget and on the notification. It does what it said, also if the picture was a little old. */
 class WorkTap : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) = later {
+        if (i.action == HIDE) { WorkLive.hide(c, i); return@later }
         widgetBuzz(c, firm = true)
         com.stickerbook.app.tv.Tv.used(c, com.stickerbook.app.tv.Channel.WORK)
         Meter.set(c.applicationContext, i.action == START)
     }
-    companion object { const val START = "work.start"; const val STOP = "work.stop" }
+    companion object { const val START = "work.start"; const val STOP = "work.stop"; const val HIDE = "work.hide" }
 }
 
 /** A new day, a restarted phone, or three hours without a stop. */
@@ -70,7 +71,6 @@ private fun BroadcastReceiver.later(block: suspend () -> Unit) {
 
 object Meter {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> Log.w("Work", "Update failed", e) })
-    private const val NOTE = 9
     private const val CHANNEL = "work"
     private val lock = Mutex()
     private var ticker: Job? = null
@@ -91,7 +91,6 @@ object Meter {
 
     /** After any change to the times. */
     suspend fun changed(c: Context) {
-        if (WorkStore.load(c).running == null) c.getSystemService(NotificationManager::class.java).cancel(NOTE)
         schedule(c)
         draw(c)
     }
@@ -99,44 +98,46 @@ object Meter {
     /** Asks if it is time to, and brings the widget up to date. */
     suspend fun look(c: Context) {
         val now = wall(); val w = WorkStore.load(c)
-        if (WorkRules().askDue(w, now)) { WorkStore.update(c) { x -> x.copy(asked = x.running?.id) }; ask(c, w.running!!) }
+        if (WorkRules().askDue(w, now)) { WorkStore.update(c) { x -> x.copy(asked = x.running?.id) }; if (WorkLive.hidden(c, w)) ask(c, w.running!!) } // otherwise the live card asks
         schedule(c)
         draw(c)
     }
 
     fun refresh(c: Context) { scope.launch { draw(c) } }
 
-    /** Draws every Work widget, and keeps the seconds going while the meter runs. */
+    /** Draws every Work widget and the live notification, and keeps the seconds going while the meter runs. */
     suspend fun draw(c: Context) {
         lock.withLock { all(c) }
         synchronized(this) {
             ticker?.cancel(); ticker = null
-            if (WorkStore.load(c).running == null || !live(c) || ids(c).isEmpty()) return
+            if (WorkStore.load(c).running == null || !live(c)) return
             ticker = scope.launch { tick(c) }
         }
     }
 
     private fun all(c: Context) {
         com.stickerbook.app.tv.Tv.look(c)
-        val m = AppWidgetManager.getInstance(c); val v = WorkView.of(WorkStore.load(c), wall())
+        val m = AppWidgetManager.getInstance(c); val work = WorkStore.load(c); val v = WorkView.of(work, wall())
+        WorkLive.show(c, work, wall(), live(c))
         for (id in ids(c)) runCatching { val (w, h) = size(m, id); m.updateAppWidget(id, views(c, w, h, v, isDark(c), live(c))) }.onFailure { Log.w("Work", "Widget update failed", it) }
     }
 
     private suspend fun tick(c: Context) {
         val power = c.getSystemService(PowerManager::class.java)
-        var minute = -1L
+        var minute = WorkStore.load(c).running?.let { (wall() - it.start) / 60_000 } ?: return
         while (true) {
             val run = WorkStore.load(c).running ?: return
             if (!power.isInteractive) { onceAwake(c); return }
             val at = wall() - run.start
-            delay(1000 - Math.floorMod(at, 1000L) + 5) // the next full second
-            val now = wall()
+            val step = if (ids(c).isEmpty()) 60_000L else 1000L // only a widget shows our seconds
+            delay(step - Math.floorMod(at, step) + 5)
+            val now = wall(); val m = (now - run.start) / 60_000 // together with the seconds
             lock.withLock {
                 val w = WorkStore.load(c)
                 if (w.running?.id != run.id) return
-                if (minute >= 0 && now / 60_000 != minute) all(c) else signs(c, clock(now - run.start))
+                if (minute != m) all(c) else signs(c, clock(now - run.start))
             }
-            minute = now / 60_000
+            minute = m
         }
     }
 
@@ -201,7 +202,7 @@ object Meter {
         return r
     }
 
-    private fun tap(c: Context, start: Boolean): PendingIntent = PendingIntent.getBroadcast(c, 0,
+    internal fun tap(c: Context, start: Boolean): PendingIntent = PendingIntent.getBroadcast(c, 0,
         Intent(c, WorkTap::class.java).setAction(if (start) WorkTap.START else WorkTap.STOP).addFlags(Intent.FLAG_RECEIVER_FOREGROUND), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     private fun pending(c: Context, code: Int) = PendingIntent.getBroadcast(c, code, Intent(c, WorkTick::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -211,7 +212,7 @@ object Meter {
         val am = c.getSystemService(AlarmManager::class.java); val now = wall(); val w = WorkStore.load(c)
         val ask = WorkRules().askAt(w, now)
         if (ask != null) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ask + 1000, pending(c, 12)) else am.cancel(pending(c, 12))
-        if (ids(c).isEmpty()) am.cancel(pending(c, 13))
+        if (ids(c).isEmpty() && w.running == null) am.cancel(pending(c, 13))
         else am.setAndAllowWhileIdle(AlarmManager.RTC, minOf(if (w.running != null) now + 10 * 60_000L else Long.MAX_VALUE, StepTime.nextMidnight(now) + 2000), pending(c, 13))
     }
 
@@ -222,6 +223,6 @@ object Meter {
             .setContentTitle("Still working?").setContentText("The meter has been running since ${oclock(WorkRules().minutes(s.start))}.")
             .setContentIntent(PendingIntent.getActivity(c, 12, OpenScreen.intent(c, OpenScreen.WORK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             .addAction(0, "Stop", tap(c, false)).setAutoCancel(true).build()
-        runCatching { nm.notify(NOTE, n) } // quietly skipped if notifications are off
+        runCatching { nm.notify(WorkLive.NOTE, n) } // quietly skipped if notifications are off
     }
 }

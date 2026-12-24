@@ -110,10 +110,42 @@ class WorkPreviewTest {
         WorkStore.update(ctx) { w -> w.copy(sittings = w.sittings.map { it.copy(start = wall() - 181 * min) }) }
         Meter.look(ctx)
         assertEquals("Still working?", shadowOf(nm).allNotifications.single().extras.getString("android.title"))
-        nm.cancelAll(); Meter.look(ctx)
+        assertEquals("one card, no second one", 1, shadowOf(nm).allNotifications.size)
+        WorkLive.hide(ctx, android.content.Intent().putExtra("sitting", WorkStore.load(ctx).running!!.id)); nm.cancelAll(); Meter.look(ctx)
         assertEquals("asks only once", 0, shadowOf(nm).allNotifications.size)
         Meter.set(ctx, false)
         assertNull(WorkStore.load(ctx).running); assertEquals(181 * min / min, r.length(WorkStore.load(ctx).sittings.single(), 0) / min)
+    }
+
+    /** The running meter in the phone's pill and on its lock screen. */
+    @Test
+    fun liveNotification() = runBlocking {
+        val nm = shadowOf(ctx.getSystemService(NotificationManager::class.java)); fun all() = nm.allNotifications
+        fun drain() { Thread.sleep(300); shadowOf(Looper.getMainLooper()).idle() }
+        Meter.set(ctx, true); val n = all().single(); val id = WorkStore.load(ctx).running!!.id
+        // what Android asks of a live one
+        assertTrue(n.flags and android.app.Notification.FLAG_ONGOING_EVENT != 0); assertTrue(n.extras.getBoolean("android.requestPromotedOngoing")); assertEquals("Working", n.extras.getString("android.title"))
+        assertNull(n.contentView); assertNull(n.bigContentView); assertFalse(n.extras.getBoolean("android.colorized"))
+        assertTrue(n.extras.getBoolean("android.showChronometer")); assertEquals(WorkStore.load(ctx).running!!.start, n.`when`); assertEquals("Stop", n.actions.single().title)
+        // swiped away it stays away, but the question after three hours still comes
+        shadowOf(n.deleteIntent).savedIntent.let { assertEquals(WorkTap.HIDE, it.action); assertEquals(id, it.getStringExtra("sitting")); WorkTap().onReceive(ctx, it) }; drain()
+        ctx.getSystemService(NotificationManager::class.java).cancelAll(); Meter.changed(ctx); assertEquals(0, all().size)
+        WorkStore.update(ctx) { w -> w.copy(sittings = w.sittings.map { it.copy(start = wall() - 181 * min) }) }; Meter.look(ctx); assertEquals("Still working?", all().single().extras.getString("android.title"))
+        // STOP takes it away, the next start brings it back
+        Meter.set(ctx, false); assertEquals(0, all().size); Meter.set(ctx, true); assertEquals("Working", all().single().extras.getString("android.title")); Meter.set(ctx, false); Unit
+    }
+
+    /** The card as plain Android draws it (the owner's phone has its own frame around it), and our clock in it, large. */
+    @Test
+    fun liveCard() {
+        android.os.SystemClock.setCurrentTimeMillis(wall()) // the phone counts from its own clock
+        val now = wall(); val w = Work(listOf(Sitting("a", now - 435 * min, now - 235 * min), Sitting("b", now - 80 * min - 45_000, null)))
+        val a = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val cards = listOf(w to true, w to false).map { (x, m) -> val v = android.app.Notification.Builder.recoverBuilder(ctx, WorkLive.card(ctx, x, now, m)).createBigContentView().apply(a, FrameLayout(a)); v.measure(View.MeasureSpec.makeMeasureSpec((380 * d).toInt(), View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED); v.layout(0, 0, v.measuredWidth, v.measuredHeight); shot(v) }
+        val big = listOf(WorkArt.badge(ctx, "1:20", 280 * min, 420), WorkArt.badge(ctx, "0:07", 7 * min, 420), WorkArt.badge(ctx, "12:35", 755 * min, 420), WorkArt.badge(ctx, null, 280 * min, 420))
+        val out = Bitmap.createBitmap(820, cards.sumOf { it.height + 20 } + 240, Bitmap.Config.ARGB_8888); val c = Canvas(out); c.drawColor(0xFFE9E7E1.toInt()); var y = 20f
+        cards.forEach { c.drawBitmap(it, 20f, y, null); y += it.height + 20 }; big.forEachIndexed { i, b -> c.drawBitmap(b, 20f + i * 200, y, null) }
+        save(out, "work-live")
     }
 
     /** Without the Music widget's access the app may be asleep: then Android's own clock runs, never a frozen time. */
