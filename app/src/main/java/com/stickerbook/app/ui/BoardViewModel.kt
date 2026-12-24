@@ -133,6 +133,7 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
                 if (!warmed) { warmed = true; prewarm() }
             }
         }
+        viewModelScope.launch { com.stickerbook.app.tickets.Together.redrawn.collect { id -> Library.state.value.stickers.find { it.id == id }?.let { showAgain(it) } } } // a film watched in Tonight
         viewModelScope.launch { StickerMaker.prepare(ctx) }
         viewModelScope.launch(Dispatchers.Default) { delay(2500); runCatching { Tagger.backfill(ctx) } }
         viewModelScope.launch {
@@ -876,13 +877,19 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun redrawLink(id: String) {
         val s = Library.state.value.stickers.find { it.id == id } ?: return
         withContext(Dispatchers.IO) { LinkArt.save(ctx, s) }
+        showAgain(s)
+        Shuffler.libraryChanged(ctx)
+    }
+
+    /** The sticker's picture was drawn again: show the new one. */
+    private suspend fun showAgain(s: Sticker) {
+        val id = s.id
         val bmp = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(Library.smallFile(ctx, id).path) } ?: return
         images[id] = bmp.asImageBitmap()
         linkVersion++
         shapes.remove(id); shapeK.remove(id)
         for (g in s.cols) if (g.startsWith("g:")) redrawGroup(g.removePrefix("g:"))
         relayout()
-        Shuffler.libraryChanged(ctx)
     }
 
     fun setLinkTitle(id: String, t: String) {

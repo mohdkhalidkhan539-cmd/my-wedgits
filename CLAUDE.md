@@ -57,6 +57,9 @@ with circles on the right and no dial ("words first").
   (`src/test/resources/shop` holds rendered ones).
 - Tickets (`tickets/`) keep nothing of their own: a ticket is a film on the moodboard marked as watched, with its stars and note. No real
   film posters in this public repository; tests paint their own (`MadeUp.kt`).
+- Tonight, the owner's video player (a separate app), puts the movies on the phone on the moodboard, and one seen in either app is seen in both
+  (`tickets/Tonight.kt`, tests in `TonightLogicTest`). Tonight asks through `TonightDoor`, which opens for no other app; we never ask it anything. A film thrown
+  away stays away (`tonight.json` remembers it). Not seen in Tonight never takes a ticket away: its date would be lost.
 - Film roll (`film/`): the rules about days are in `Roll.kt` (tests in `FilmLogicTest`). One photo a day; today's can be swapped until midnight
   (ten minutes' grace), a missed day stays blank and is never pointed out. The app keeps its own copy in `files/film/`, which Google's backup
   leaves out (`xml/backup_rules.xml`): with its 25 MB limit, the photos would stop stickers, tasks and spending from being saved. Everything is drawn in

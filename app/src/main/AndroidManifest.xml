@@ -349,6 +349,12 @@
                 android:value="Changes the sticker on the home screen widget each time the phone is unlocked" />
         </service>
 
+        <!-- the owner's video player, Tonight, compares its movies with the moodboard's; the door checks that it's Tonight -->
+        <provider
+            android:name=".tickets.TonightDoor"
+            android:authorities="${applicationId}.tonight"
+            android:exported="true" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"
