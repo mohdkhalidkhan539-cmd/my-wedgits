@@ -66,7 +66,7 @@ class PickerPreviewTest {
             "steps" to StepsArt.render(ctx, 170f, 84f, 5321, 8000, week, StepStatus.OK, dark, hour),
             "spend" to SpendArt.render(ctx, 264f, 178f, SpendView(340, 6420, Tap("t", "s", 50, 0, true)), dark, hour),
             "work" to WorkArt.whole(ctx, 356f, 178f, WorkView(true, 80 * 60_000L + 45_000, 280 * 60_000L, listOf(410, 415, 280, 0, 0, 0, 0).map { it * 60_000L }, 2, 420, "4:10"), dark, hour),
-            "tickets" to TicketArt.widget(ctx, 356f, 178f, MadeUp.tickets.take(3), 24, dark, hour) { t, _ -> MadeUp.poster(t.no) },
+            "tickets" to TicketArt.widget(ctx, 356f, 178f, MadeUp.tickets.take(3), dark, hour) { t, _ -> MadeUp.poster(t.no) },
             "film" to FilmArt.widget(ctx, 356f, 178f, FilmRules(Album.reel(false), Album.today), dark, hour) { s, _ -> Album.of(s) },
             "tv" to TvArt.whole(ctx, 356f, 178f, Show(Channel.MUSIC, Pose.DANCE, 38, "I love this song", "I love this", "MUSIC", music = true, ticks = 2, films = 3), dark, hour),
             "music" to MusicArt.render(ctx, 170f, 178f, song, dark, hour),

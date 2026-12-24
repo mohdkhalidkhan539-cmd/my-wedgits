@@ -43,6 +43,8 @@ object Cinema {
 
     /** 780 dots wide: sharp enough for the large ticket. */
     fun poster(id: String) = "https://images.metahub.space/poster/large/$id/img"
+    /** Fills the screen; mostly 2000 dots wide and more than a megabyte. */
+    fun big(id: String) = "https://images.metahub.space/poster/big/$id/img"
     fun small(id: String) = "https://images.metahub.space/poster/small/$id/img"
 
     /** null: no internet. */

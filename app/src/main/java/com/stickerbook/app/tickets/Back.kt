@@ -1,7 +1,6 @@
 package com.stickerbook.app.tickets
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -35,10 +34,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -48,72 +43,78 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.stickerbook.app.spend.Bg
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import com.stickerbook.app.ui.Tone
 import com.stickerbook.app.spend.mono
 import com.stickerbook.app.spend.sans
 import com.stickerbook.app.ui.Buzz
 import com.stickerbook.app.ui.Hand
 import com.stickerbook.app.ui.rememberPressScale
 import kotlinx.coroutines.delay
-import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val BInk = Color(0xFF26251F); private val BMut = Color(0xFF6B675C); private val Hair = Color(0xFFD3CCBB); private val Pen = Color(0xFF2C3A73); private val BRed = Color(0xFFE8442A)
+private val BInk get() = Color(if (Tone.light) 0xFF26251F else 0xFFEFEDE6); private val BMut get() = Color(if (Tone.light) 0xFF5F5C52 else 0xFFB0ADA2); private val Hair get() = Color(if (Tone.light) 0xFFDAD5CA else 0xFF4B4942)
+private val Pen get() = Color(if (Tone.light) 0xFF2C3A73 else 0xFFB9C4F2); private val BRed get() = Color(if (Tone.light) 0xFFE8442A else 0xFFFF5A3C); private val Key2 get() = Color(if (Tone.light) 0xFFD5D0C5 else 0xFF22211D)
+private fun half(t: Long) = Face.clock(t).substringBefore(' ')
 private val FULL = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH)
 
-/** The other side of a ticket: paper in both looks, light and dark. It is measured in the ticket's own units, so it stays a ticket with any text size. */
+/** What is written on the paper of a ticket, once it is pulled up over the poster. It is measured in the ticket's own units, so it fits with any text size. [way]: how far the paper goes. */
 @Composable
-internal fun Back(k: Card, p: Plan, desk: Desk, buzz: (Buzz) -> Unit, onUp: () -> Unit) {
-    val c = LocalContext.current; val focus = LocalFocusManager.current; val face = remember { Face(c) }; val bg = Bg.toArgb()
+internal fun Back(k: Card, p: Plan, desk: Desk, buzz: (Buzz) -> Unit, deck: Deck, way: Float, onUp: () -> Unit) {
+    val focus = LocalFocusManager.current
     val s = p.u / p.d; val f = s / LocalDensity.current.fontScale
-    // what is written is kept a moment after the last letter, and at once when the ticket is turned
+    // what is written is kept a moment after the last letter, and at once when the paper goes down
     var words by rememberSaveable(k.id) { mutableStateOf(k.note) }; var written by remember { mutableStateOf(false) }
     val save by rememberUpdatedState { if (written) { written = false; desk.note(k.id, words) } }
     LaunchedEffect(k.note) { if (!written) words = k.note }
     LaunchedEffect(words) { if (written) { delay(600); save() } }
     DisposableEffect(Unit) { onDispose { save() } }
 
-    @Composable fun Small(t: String, color: Color = BMut, m: Modifier = Modifier) = Text(t, style = mono(10f * f, color, .07f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = m)
-    @Composable fun Word(t: String, size: Float, m: Modifier = Modifier, weight: FontWeight = FontWeight.SemiBold, lines: Int = 1) = Text(t, style = sans(size * f, BInk, weight, -.012f).copy(lineHeight = (size * 1.2f * f).sp), maxLines = lines, overflow = TextOverflow.Ellipsis, modifier = m)
-    @Composable fun Line() = Box(Modifier.padding(vertical = (13 * s).dp).fillMaxWidth().height(1.dp).background(Hair))
+    @Composable fun Small(t: String, color: Color = BMut, m: Modifier = Modifier) = Text(t, style = mono(12f * f, color, .06f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = m)
+    @Composable fun Word(t: String, size: Float, m: Modifier = Modifier, weight: FontWeight = FontWeight.Medium, lines: Int = 1) = Text(t, style = sans(size * f, BInk, weight, -.012f).copy(lineHeight = (size * 1.2f * f).sp), maxLines = lines, overflow = TextOverflow.Ellipsis, modifier = m)
+    @Composable fun Line() = Box(Modifier.padding(vertical = (14 * s).dp).fillMaxWidth().height(1.dp).background(Hair))
     @Composable fun Link(t: String, color: Color = BInk, tag: String = t, onTap: () -> Unit) { val src = remember { MutableInteractionSource() }; Small(t, color, rememberPressScale(src).clickable(src, null) { focus.clearFocus(); buzz(Buzz.Tap); onTap() }.testTag(tag).padding(vertical = (9 * s).dp)) }
-    @Composable fun RowScope.Key(t: String, dark: Boolean, onTap: () -> Unit) { val src = remember { MutableInteractionSource() }; Box(Modifier.weight(1f).then(rememberPressScale(src, .96f)).height((44 * s).dp).clip(CircleShape).background(if (dark) BInk else Color.White).then(if (dark) Modifier else Modifier.border(1.dp, Hair, CircleShape)).clickable(src, null) { focus.clearFocus(); buzz(Buzz.Tap); onTap() }.testTag(t), contentAlignment = Alignment.Center) { Small(t, if (dark) Color(0xFFF3EFE4) else BInk) } }
+    @Composable fun RowScope.Key(t: String, dark: Boolean, onTap: () -> Unit) { val src = remember { MutableInteractionSource() }; Box(Modifier.weight(1f).then(rememberPressScale(src, .96f)).height((48 * s).dp).clip(CircleShape).background(if (dark) BInk else Key2).clickable(src, null) { focus.clearFocus(); buzz(Buzz.Tap); onTap() }.testTag(t), contentAlignment = Alignment.Center) { Small(t, if (dark) Color(Face.paper(!Tone.light)) else BInk) } }
     @Composable fun Label(t: String, link: String? = null, onTap: () -> Unit = {}) = Row(Modifier.fillMaxWidth().height((17 * s).dp).wrapContentHeight(unbounded = true), verticalAlignment = Alignment.CenterVertically) { Small(t, m = Modifier.weight(1f)); if (link != null) Link(link, onTap = onTap) }
     @Composable fun ColumnScope.Thought(label: String) {
         Small(label)
         val hand = TextStyle(fontFamily = Hand, fontWeight = FontWeight.Bold, fontSize = (25 * f).sp, lineHeight = (31 * f).sp, color = Pen)
-        BasicTextField(words, { if (it.length <= 600) { written = true; words = it } }, Modifier.padding(top = (4 * s).dp).weight(1f).fillMaxWidth().drawBehind { var y = 31.5f * p.u; while (y < size.height) { drawLine(Hair, Offset(0f, y), Offset(size.width, y), 1f); y += 31 * p.u } }.testTag("thought"), textStyle = hand, cursorBrush = SolidColor(Pen),
+        BasicTextField(words, { if (it.length <= 600) { written = true; words = it } }, Modifier.padding(top = (4 * s).dp).weight(1f).fillMaxWidth().drawBehind { var y = 31.5f * p.u; while (y < size.height + 1) { drawLine(Hair, Offset(0f, y), Offset(size.width, y), 1f); y += 31 * p.u } }.testTag("thought"), textStyle = hand, cursorBrush = SolidColor(Pen),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), decorationBox = { inner -> Box { if (words.isEmpty()) Text("Write something…", style = hand.copy(color = Pen.copy(alpha = .32f))); inner() } })
     }
 
-    Box(Modifier.fillMaxSize().drawBehind { face.board = bg; drawIntoCanvas { face.back(it.nativeCanvas, p.tw, Face.H, k.times) } }.clickable(remember { MutableInteractionSource() }, null) { focus.clearFocus(); save(); buzz(Buzz.Lift); onUp() }.testTag("back")) {
-        Column(Modifier.fillMaxSize().padding(start = (22 * s).dp, end = (22 * s).dp, top = (20 * s).dp, bottom = (10 * s).dp)) {
-            Word(if (k.look == Look.STRIP) k.day?.format(DATE) ?: "" else k.title, if (k.title.length > 30) 16f else 20f, Modifier.padding(end = (if (k.times > 1) minOf(k.times, 6) * 28 else 0).let { (it * s).dp }), lines = 2)
-            Small(if (k.look == Look.STRIP) "MARATHON · ${k.strip.size} MOVIES" else listOfNotNull(k.year, length(k.minutes).takeIf { k.pass == null }, k.pass?.let { k.facts }, k.kinds.firstOrNull()?.uppercase()).joinToString(" · "), m = Modifier.padding(top = (4 * s).dp))
-            Line()
+    @Composable fun Gap(h: Int) = Box(Modifier.height((h * s).dp))
+    Box(Modifier.fillMaxSize().pointerInput(way) {
+        val track = VelocityTracker()
+        detectVerticalDragGestures({ focus.clearFocus(); save(); track.resetTracking() }, { deck.turn.to(deck.scope, if (deck.turn.value > .7f && track.calculateVelocity().y < 800 * p.d) 1f else 0f, Deck.FLIP, (-track.calculateVelocity().y / way).coerceIn(-8f, 8f)) }, { deck.turn.to(deck.scope, 1f, Deck.FLIP) }) { c, dy ->
+            c.consume(); track.addPosition(c.uptimeMillis, Offset(0f, (1 - deck.turn.value) * way)); deck.turn.value = (deck.turn.value - dy / way).coerceIn(0f, 1.05f)
+        }
+    }.clickable(remember { MutableInteractionSource() }, null) { focus.clearFocus(); save(); buzz(Buzz.Lift); onUp() }.testTag("back")) {
+        Column(Modifier.fillMaxSize().padding(start = (26 * s).dp, end = (26 * s).dp, top = (26 * s).dp, bottom = (6 * s).dp)) {
+            val facts = if (k.look == Look.STRIP) "MARATHON · ${k.strip.size} MOVIES" else listOfNotNull(k.year, length(k.minutes).takeIf { k.pass == null }, k.pass?.let { k.facts }, k.kinds.firstOrNull()?.uppercase()).joinToString(" · ")
+            val head = k.look == Look.SEEN || k.look == Look.DONE || k.look == Look.STRIP
+            // a seen one begins with its evening, the others with their name
+            if (head) { Small(if (k.look == Look.STRIP) facts else listOfNotNull(k.title.uppercase(), k.year).joinToString(" · ")); Gap(4); Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Word(k.day?.format(DATE) ?: "", 26f, Modifier.weight(1f)); if (k.look != Look.STRIP && k.times <= 1) Link("CHANGE") { desk.day(k) } } }
+            else { Word(k.title, if (k.title.length > 30) 20f else 26f, lines = 2); Gap(5); Small(facts); Line() }
             when (k.look) {
                 Look.SEEN, Look.DONE -> {
-                    Label("YOUR EVENING", if (k.times > 1) null else "CHANGE") { desk.day(k) }
-                    Word(k.day?.format(DATE) ?: "", 18f, Modifier.padding(top = (4 * s).dp))
                     k.run?.let { r ->
-                        Row(Modifier.fillMaxWidth().padding(top = (9 * s).dp), verticalAlignment = Alignment.Bottom) {
-                            fun half(t: Long) = Face.clock(t).split(' ')
-                            half(r.start).let { (a, b) -> Word(a, 24f); Small(b, m = Modifier.padding(start = (5 * s).dp, bottom = (5 * s).dp).weight(1f)) }
-                            half(r.end).let { (a, b) -> Word(a, 24f); Small(b, m = Modifier.padding(start = (5 * s).dp, bottom = (5 * s).dp)) }
-                        }
-                        Box(Modifier.padding(top = (7 * s).dp).fillMaxWidth().height((10 * s).dp)) { Evening(r, Modifier.fillMaxSize(), BInk) }
+                        Row(Modifier.fillMaxWidth().padding(top = (10 * s).dp)) { Word(half(r.start), 38f, Modifier.weight(1f)); Word(half(r.end), 38f) }
+                        Box(Modifier.padding(top = (8 * s).dp).fillMaxWidth().height((6 * s).dp)) { Evening(r, Modifier.fillMaxSize(), BInk) }
                         val rest = r.breaks.sumOf { it.to - it.from } / 60_000
-                        Small(listOfNotNull(if (r.sittings.size > 1) "OVER ${r.sittings.size} NIGHTS" else null, if (rest > 0) "$rest MIN BREAK" else null).joinToString(" · ").ifEmpty { "IN ONE GO" }, m = Modifier.padding(top = (6 * s).dp))
-                    }
-                    Line()
+                        Small(listOfNotNull(if (r.sittings.size > 1) "OVER ${r.sittings.size} NIGHTS" else null, if (rest > 0) "$rest MIN BREAK" else null).joinToString(" · ").ifEmpty { "IN ONE GO" }, m = Modifier.padding(top = (9 * s).dp))
+                    } ?: Small(listOfNotNull(length(k.minutes), "NO. ${k.number}").joinToString(" · "), m = Modifier.padding(top = (6 * s).dp))
+                    Gap(20)
                     if (k.times > 1) {
-                        Small("EVERY TIME" + if (k.days.size > 3) " · ${k.days.size}" else ""); val l = if (k.days.size > 3) listOf(k.days.first()) + k.days.takeLast(2) else k.days
-                        l.forEach { Word(it.format(FULL), 14f, Modifier.padding(top = (4 * s).dp), FontWeight.Medium) }
-                        Line()
+                        Small("WATCHED BEFORE" + if (k.days.size > 3) " · ${k.days.size - 1} TIMES" else ""); Gap(3)
+                        k.days.dropLast(1).takeLast(2).reversed().forEach { Word(it.format(FULL), 18f) }
+                        Gap(16)
                     }
-                    Thought("WHAT I THOUGHT")
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Small("NO. ${k.number}", m = Modifier.weight(1f)); if (k.play != null) { Link("PLAY AGAIN") { desk.play(k) }; Box(Modifier.padding(start = (18 * s).dp)) }; Link("COLLECTION") { save(); desk.film(k.id) } }
+                    Thought("WHAT I THOUGHT"); Gap(12)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((10 * s).dp)) { if (k.play != null) Key("PLAY AGAIN", true) { desk.play(k) }; Key("COLLECTION", k.play == null) { save(); desk.film(k.id) } }
                 }
                 Look.WAITING, Look.HALF, Look.LEFT -> {
                     if (k.look != Look.WAITING) {
@@ -142,6 +143,7 @@ internal fun Back(k: Card, p: Plan, desk: Desk, buzz: (Buzz) -> Unit, onUp: () -
                     Row(verticalAlignment = Alignment.CenterVertically) { Link(if (sure) "TAP AGAIN TO THROW IT AWAY" else "THROW AWAY", if (sure) BRed else BInk, "away") { if (sure) { onUp(); desk.takeAway(q.show) } else sure = true }; Box(Modifier.weight(1f)); if (k.id.isNotEmpty() && !sure) Link("COLLECTION") { desk.film(k.id) } }
                 }
                 Look.STRIP -> {
+                    Gap(22)
                     k.strip.forEach { x -> Row(Modifier.fillMaxWidth().padding(bottom = (14 * s).dp)) { Column(Modifier.weight(1f)) { Word(x.title, 17f); x.run?.let { r -> Small("${Face.clock(r.sittings.last().start)} – ${Face.clock(r.end)}", m = Modifier.padding(top = (3 * s).dp)) } }; Small("NO. ${x.number}", m = Modifier.padding(top = (5 * s).dp)) } }
                     Box(Modifier.weight(1f)); k.run?.let { Small("${length(((it.end - it.start) / 60_000).toInt())} FROM FIRST TO LAST", m = Modifier.padding(bottom = (10 * s).dp)) }
                 }

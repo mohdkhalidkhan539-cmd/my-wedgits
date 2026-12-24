@@ -5,8 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
-import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
@@ -17,7 +17,6 @@ import android.text.TextPaint
 import androidx.core.content.res.ResourcesCompat
 import com.stickerbook.app.R
 import com.stickerbook.app.links.LinkArt
-import com.stickerbook.app.spend.SpendArt
 import com.stickerbook.app.todo.Pal
 import com.stickerbook.app.todo.TodoArt
 import com.stickerbook.app.todo.TodoFonts
@@ -30,16 +29,9 @@ import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 
-/** Multiplex tickets: a colour poster and a white stub, with bites where it tears. All sizes are in the ticket's own units. */
+/** The Tickets widgets: each is one ticket, the film's poster and paper with a perforated edge. */
 object TicketArt {
-    const val W = 98f; const val H = 142f // upright
-    const val LW = 250f; const val LH = 124f // lying
-    const val CUT = 104f // where the stub of an upright one begins
-    private const val LCUT = 184f
-    private const val WHITE = 0xFFF7F5F0.toInt()
     const val INK = 0xFF26251F.toInt()
-    /** the room around a ticket that its shadow needs */
-    const val EDGE = 8f
 
     @Volatile private var face: Typeface? = null
     internal fun title(c: Context): Typeface = face ?: (runCatching { ResourcesCompat.getFont(c, R.font.oswald_semibold) }.getOrNull() ?: Typeface.DEFAULT_BOLD).also { face = it }
@@ -47,18 +39,12 @@ object TicketArt {
 
     /** The film's poster, about [wide] pixels wide; null when none was found. */
     fun poster(c: Context, id: String, wide: Int): Bitmap? = runCatching {
-        val f = LinkArt.coverFile(c, id).takeIf { it.exists() } ?: return null
+        val cover = LinkArt.coverFile(c, id).takeIf { it.exists() } ?: return null
+        val f = if (wide > 780) Sharp.of(c, id) ?: cover else cover
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeFile(f.path, o)
         o.inSampleSize = 1; while (o.outWidth / (o.inSampleSize * 2) >= wide) o.inSampleSize *= 2
         o.inJustDecodeBounds = false; BitmapFactory.decodeFile(f.path, o)
     }.getOrNull()
-
-    /** Round corners, and a bite on both sides at [cut]. */
-    fun shape(w: Float, h: Float, cut: Float, upright: Boolean, round: Float = 9f): Path {
-        val p = Path().apply { addRoundRect(RectF(0f, 0f, w, h), round, round, Path.Direction.CW) }
-        val bites = Path().apply { if (upright) { addCircle(0f, cut, 5f, Path.Direction.CW); addCircle(w, cut, 5f, Path.Direction.CW) } else { addCircle(cut, 0f, 5f, Path.Direction.CW); addCircle(cut, h, 5f, Path.Direction.CW) } }
-        return p.apply { op(bites, Path.Op.DIFFERENCE) }
-    }
 
     /** It only looks like one. */
     internal fun bars(cv: Canvas, b: RectF, down: Boolean, no: Int) {
@@ -84,119 +70,79 @@ object TicketArt {
         return wrap()
     }
 
-    internal fun picture(cv: Canvas, b: RectF, pic: Bitmap?) {
-        if (pic == null) cv.drawRect(b, Paint().apply { shader = LinearGradient(0f, b.top, 0f, b.bottom, 0xFF5A4A40.toInt(), 0xFF1D1714.toInt(), Shader.TileMode.CLAMP) })
-        else {
-            val z = max(b.width() / pic.width, b.height() / pic.height); val w = b.width() / z; val h = b.height() / z
-            val x = (pic.width - w) / 2; val y = (pic.height - h) * .3f // faces are mostly above the middle
-            cv.drawBitmap(pic, Rect(x.toInt(), y.toInt(), (x + w).toInt(), (y + h).toInt()), b, Paint(Paint.FILTER_BITMAP_FLAG))
-        }
-        cv.drawRect(b, Paint().apply { shader = LinearGradient(0f, b.top + b.height() * .3f, 0f, b.bottom, 0, 0xD9000000.toInt(), Shader.TileMode.CLAMP) })
-        cv.drawRect(b, Paint().apply { shader = LinearGradient(b.left, b.top, b.right, b.bottom, intArrayOf(0x38FFFFFF, 0x0AFFFFFF, 0, 0), floatArrayOf(0f, .45f, .46f, 1f), Shader.TileMode.CLAMP) })
+    private fun day(t: Ticket, how: String) = TicketRules().day(t.seen).format(DateTimeFormatter.ofPattern(how, Locale.ENGLISH))
+
+    /** A ticket that fills [r]: the poster as far as [cut] (from the left, or from the top when [upright]), then paper. No film: an empty place for a poster. */
+    fun ticket(c: Context, cv: Canvas, r: RectF, cut: Float, upright: Boolean, t: Ticket?, pic: Bitmap?, dark: Boolean, p: Pal) {
+        val b = if (upright) RectF(r.left, r.top, r.right, cut + 4f) else RectF(r.left, r.top, cut + 4f, r.bottom)
+        if (t == null) cv.drawRect(b, fill(p.track))
+        else if (pic == null) {
+            cv.drawRect(b, Paint().apply { shader = LinearGradient(0f, b.top, 0f, b.bottom, 0xFF5A4A40.toInt(), 0xFF1D1714.toInt(), Shader.TileMode.CLAMP) })
+            val q = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = -1; typeface = title(c); letterSpacing = .016f }; val e = min(12f, b.width() * .1f); val big = min(26f, b.width() * .2f)
+            val l = lines(t.title.uppercase(), q, b.width() - 2 * e - 4f, floatArrayOf(big, big * .8f, big * .66f, big * .55f))
+            l.forEachIndexed { i, x -> cv.drawText(x, b.left + e, b.bottom - e - 6f - (l.size - 1 - i) * q.textSize * 1.06f, q) }
+        } else picture(cv, b, pic)
+        // the paper lies on the poster
+        val long = if (upright) r.width() else r.height(); val deep = if (upright) r.bottom - cut else r.right - cut
+        val m = Matrix().apply { if (!upright) setValues(floatArrayOf(0f, 1f, 0f, 1f, 0f, 0f, 0f, 0f, 1f)); postTranslate(if (upright) r.left else cut, if (upright) cut else r.top) }
+        val s = Path().apply { moveTo(0f, 0f); Face.scallop(this, 0f, long, 9f, 2.6f); lineTo(long, deep); lineTo(0f, deep); close(); transform(m) }
+        cv.save(); cv.clipRect(r); cv.drawPath(s, fill(0x55000000).apply { maskFilter = BlurMaskFilter(4f, BlurMaskFilter.Blur.NORMAL) }); cv.drawPath(s, fill(Face.paper(dark))); cv.restore()
     }
 
-    internal fun paper(cv: Canvas, s: Path, inside: () -> Unit) {
-        cv.drawPath(Path(s).apply { offset(0f, 2.2f) }, fill(0x57000000).apply { maskFilter = BlurMaskFilter(4f, BlurMaskFilter.Blur.NORMAL) })
-        cv.drawPath(s, fill(WHITE)); cv.save(); cv.clipPath(s); inside(); cv.restore()
-    }
-    internal val tear get() = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x8826251F.toInt(); style = Paint.Style.STROKE; strokeWidth = 1f; pathEffect = DashPathEffect(floatArrayOf(2.5f, 3f), 0f) }
-    private fun date(t: Ticket, how: String) = TicketRules().day(t.seen).format(DateTimeFormatter.ofPattern(how, Locale.ENGLISH)).uppercase()
-
-    fun lying(c: Context, cv: Canvas, t: Ticket, pic: Bitmap?) = paper(cv, shape(LW, LH, LCUT, false)) {
-        picture(cv, RectF(0f, 0f, LCUT, LH), pic)
-        val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = -1; typeface = title(c); letterSpacing = .016f }
-        val facts = t.facts; val low = if (facts.isEmpty()) LH - 1f else LH - 11f
-        val l = lines(t.title.uppercase(), p, 158f, floatArrayOf(24f, 19f, 15f, 12f))
-        l.forEachIndexed { i, s -> cv.drawText(s, 13f, low - 13f - (l.size - 1 - i) * p.textSize * 1.04f, p) }
-        if (facts.isNotEmpty()) cv.drawText(facts, 13f, LH - 8.5f, Led.print(c, 8.5f, 0xDDFFFFFF.toInt(), .07f))
-        cv.drawLine(LCUT, 9f, LCUT, LH - 9f, tear)
-        val m = Led.print(c, 9.5f, INK, .1f).apply { textAlign = Paint.Align.CENTER }
-        fun side(x: Float, s: String) { cv.save(); cv.translate(x, LH / 2); cv.rotate(90f); cv.drawText(s, 0f, 0f, m); cv.restore() }
-        side(LCUT + 14f, date(t, "dd MMM yy")); bars(cv, RectF(LCUT + 25f, 13f, LCUT + 45f, LH - 13f), true, t.no); side(LCUT + 51.5f, "No. ${t.number}")
+    private fun picture(cv: Canvas, b: RectF, pic: Bitmap) {
+        val z = max(b.width() / pic.width, b.height() / pic.height); val w = b.width() / z; val h = b.height() / z
+        val x = (pic.width - w) / 2; val y = (pic.height - h) * .3f // faces are mostly above the middle
+        cv.drawBitmap(pic, Rect(x.toInt(), y.toInt(), (x + w).toInt(), (y + h).toInt()), b, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
     }
 
-    fun upright(c: Context, cv: Canvas, t: Ticket, pic: Bitmap?) = paper(cv, shape(W, H, CUT, true)) {
-        picture(cv, RectF(0f, 0f, W, CUT), pic)
-        val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = -1; typeface = title(c); letterSpacing = .016f }
-        val l = lines(t.title.uppercase(), p, W - 18f, floatArrayOf(17f, 12.5f, 11f, 9f))
-        l.forEachIndexed { i, s -> cv.drawText(s, 9f, CUT - 10f - (l.size - 1 - i) * p.textSize * 1.04f, p) }
-        cv.drawLine(8f, CUT, W - 8f, CUT, tear)
-        bars(cv, RectF(11f, CUT + 9f, 87f, CUT + 23f), false, t.no)
-        cv.drawText("${t.number} · ${date(t, "dd MMM")}", W / 2, CUT + 33f, Led.print(c, 8f, INK, .075f).apply { textAlign = Paint.Align.CENTER })
-    }
-
-    /** An upright ticket with [EDGE] around it, [scale] pixels for a unit. */
-    fun one(c: Context, t: Ticket, scale: Float): Bitmap {
-        val b = Bitmap.createBitmap(((W + 2 * EDGE) * scale).toInt().coerceAtLeast(1), ((H + 2 * EDGE) * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-        val cv = Canvas(b); cv.scale(b.width / (W + 2 * EDGE), b.height / (H + 2 * EDGE)); cv.translate(EDGE, EDGE)
-        upright(c, cv, t, poster(c, t.id, (W * scale).toInt()))
-        return b
-    }
-
-    /** The other side: plain paper. */
-    fun back(scale: Float): Bitmap {
-        val b = Bitmap.createBitmap(((W + 2 * EDGE) * scale).toInt().coerceAtLeast(1), ((H + 2 * EDGE) * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-        val cv = Canvas(b); cv.scale(b.width / (W + 2 * EDGE), b.height / (H + 2 * EDGE)); cv.translate(EDGE, EDGE)
-        paper(cv, shape(W, H, CUT, true)) { cv.drawColor(0xFFF3EFE4.toInt()) }
-        return b
+    /** The day it was seen, on a narrow bit of paper: "24" and "DEC" around [x], from [y] down. */
+    fun date(c: Context, cv: Canvas, x: Float, y: Float, size: Float, t: Ticket, p: Pal) {
+        cv.drawText(day(t, "d"), x, y + size * .74f, TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = TodoFonts.medium(c); textSize = size; color = p.ink; letterSpacing = -.04f; textAlign = Paint.Align.CENTER })
+        val q = Led.print(c, size * .4f, p.mut, .08f).apply { textAlign = Paint.Align.CENTER }; cv.drawText(day(t, "MMM").uppercase(), x + q.textSize * .04f, y + size * 1.32f, q)
     }
 
     // ---- the widget ----
-    class Geo(val card: RectF, /** the top ticket */ val pile: RectF, val upright: Boolean, val key: RectF, val count: Float?)
+    /** [cut]: where the paper begins. [narrow]: there is only room for the day on it. */
+    class Geo(val card: RectF, val cut: Float, val upright: Boolean, val narrow: Boolean, val key: RectF)
 
     fun geo(w: Float, h: Float): Geo {
-        val card = RectF(4f, 2f, w - 4f, h - 6f); val cw = card.width(); val ch = card.height()
-        val tiny = cw < 135f
-        val side = if (tiny) 8f else if (cw < 230f) 50f else 80f
-        val zl = min((cw - side - 18f) / LW, (ch - 40f) / LH); val zu = min((cw - side - 14f) / W, (ch - 28f) / H)
-        val up = zu * zu * W * H > zl * zl * LW * LH; val z = if (up) zu else zl
-        val tw = (if (up) W else LW) * z; val th = (if (up) H else LH) * z
-        val cx = card.left + (cw - side) / 2 + (if (tiny) 2f else if (cw < 230f) 5f else 3f); val cy = card.centerY()
-        val r = if (tiny) 13f else if (cw < 230f) 15f else 20f; val gap = if (cw < 230f) 8f else 16f
-        return Geo(card, RectF(cx - tw / 2, cy - th / 2, cx + tw / 2, cy + th / 2), up, RectF(card.right - gap - 2 * r, card.bottom - gap - 2 * r, card.right - gap, card.bottom - gap), if (tiny) null else if (cw < 230f) 18f else 25f)
+        val card = RectF(4f, 2f, w - 4f, h - 6f); val cw = card.width(); val ch = card.height(); val up = ch > cw * 1.35f
+        val cut = if (up) card.bottom - max(62f, min(ch * .22f, 104f)) else card.left + min(ch * .667f, cw * .62f); val room = if (up) cw else card.right - cut
+        val narrow = !up && room < 110f; val r = if (narrow) min(19f, room * .32f) else if (up) min(22f, (card.bottom - cut) * .3f) else 22f
+        val gap = if (narrow) (room - 2 * r) / 2 else if (up) (card.bottom - cut) / 2 - r else 16f; val low = if (narrow) max(gap, 8f) else gap; val side = if (up) max(gap, 14f) else gap
+        return Geo(card, cut, up, narrow, RectF(card.right - side - 2 * r, card.bottom - low - 2 * r, card.right - side, card.bottom - low))
     }
 
-    /** [pile]: up to three tickets, the uppermost first. [poster] is asked for each with the width in pixels. */
-    fun widget(c: Context, w: Float, h: Float, pile: List<Ticket>, count: Int, dark: Boolean, hour: Float = TodoArt.hourNow(), poster: (Ticket, Int) -> Bitmap? = { t, px -> poster(c, t.id, px) }): Bitmap {
-        val s = Crisp.scale(c, w, h).coerceAtMost(c.resources.displayMetrics.density * 1.7f); val p = Pal.of(dark).at(hour); val g = geo(w, h)
+    /** [pile]: up to three films, the one that is shown first. [poster] is asked for each with the width in pixels. */
+    fun widget(c: Context, w: Float, h: Float, pile: List<Ticket>, dark: Boolean, hour: Float = TodoArt.hourNow(), poster: (Ticket, Int) -> Bitmap? = { t, px -> poster(c, t.id, px) }): Bitmap {
+        val s = Crisp.scale(c, w, h).coerceAtMost(c.resources.displayMetrics.density * 1.7f); val p = Pal.of(dark).at(hour); val g = geo(w, h); val a = g.card
         val b = Bitmap.createBitmap((w * s).toInt().coerceAtLeast(1), (h * s).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-        val cv = Canvas(b); cv.scale(b.width / w, b.height / h)
-        WorkArt.card(cv, g.card, p)
-        cv.save(); cv.clipPath(Path().apply { addRoundRect(g.card, 26f, 26f, Path.Direction.CW) })
-        val tw = if (g.upright) W else LW; val th = if (g.upright) H else LH; val z = g.pile.width() / tw
-        val lie = if (g.upright) arrayOf(floatArrayOf(-3f, 0f, 0f), floatArrayOf(5f, 3f, 0f), floatArrayOf(-8f, -1f, 1f)) else arrayOf(floatArrayOf(-2.2f, 0f, 0f), floatArrayOf(3.6f, 3f, 1f), floatArrayOf(-6f, -2f, 2f))
-        if (pile.isEmpty()) blank(c, cv, g, tw, th, z, p)
-        for (i in pile.indices.reversed()) {
-            val (turn, x, y) = lie[i]
-            cv.save(); cv.translate(g.pile.centerX() + x * z, g.pile.centerY() + y * z); cv.rotate(turn); cv.scale(z, z); cv.translate(-tw / 2, -th / 2)
-            val pic = poster(pile[i], ((if (g.upright) W else LCUT) * z * s).toInt())
-            if (g.upright) upright(c, cv, pile[i], pic) else lying(c, cv, pile[i], pic)
-            cv.restore()
+        val cv = Canvas(b); cv.scale(b.width / w, b.height / h); val t = pile.firstOrNull(); val k = g.key; val r = k.width() / 2
+        WorkArt.card(cv, a, p)
+        cv.save(); cv.clipPath(Path().apply { addRoundRect(a, 26f, 26f, Path.Direction.CW) })
+        ticket(c, cv, a, g.cut, g.upright, t, t?.let { poster(it, ((if (g.upright) a.width() else g.cut - a.left) * s).toInt()) }, dark, p)
+        val big = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = TodoFonts.medium(c); color = p.ink; letterSpacing = -.03f }; val small = Led.print(c, 10.5f, p.mut, .06f)
+        fun word(x: String, l: Float, y: Float, q: Paint, size: Float, room: Float) { q.textSize = size; while (q.measureText(x) > room && q.textSize > 6f) q.textSize -= .25f; cv.drawText(x, l, y, q) }
+        val facts = t?.let { listOfNotNull(length(it.minutes), "NO. ${it.number}").joinToString(" · ") } ?: "ADD ONE INSIDE"
+        when {
+            g.narrow -> if (t == null) { val x = (a.left + g.cut) / 2; val q = big.apply { textAlign = Paint.Align.CENTER; textSize = min(17f, (g.cut - a.left) * .17f) }; cv.drawText("No films", x, a.centerY() - 2f, q); cv.drawText("yet", x, a.centerY() + q.textSize * 1.1f, q) } else date(c, cv, (g.cut + a.right) / 2 + 1f, a.top + min(20f, a.height() * .12f), min(30f, (a.right - g.cut) * .5f), t, p)
+            g.upright -> { val m = (g.cut + a.bottom) / 2; val room = k.left - a.left - 24f; val q = ((a.bottom - g.cut) * .36f).coerceIn(20f, 32f); word(t?.let { day(it, "d MMM") } ?: "No films yet", a.left + 16f, m + q * .16f, big, q, room); word(facts, a.left + 17f, m + q * .16f + 17f, small, if (q > 26f) 11.5f else 9.5f, room) }
+            else -> {
+                val l = g.cut + 20f; val room = a.right - l - 14f; val q = min(38f, a.height() * .21f)
+                word(t?.let { day(it, "d MMM") } ?: "No films yet", l - 1f, a.top + 18f + q * .74f, big, q, room); word(facts, l, a.top + 18f + q * .74f + 20f, small, 10.5f, room)
+                // the films that come next
+                val pw = min(40f, (k.left - 14f - l - 8f) / 2); val ph = pw * 1.5f; if (pw > 22f) pile.drop(1).take(2).forEachIndexed { i, x ->
+                    val box = RectF(l + i * (pw + 8f), a.bottom - 16f - ph, l + i * (pw + 8f) + pw, a.bottom - 16f); cv.save(); cv.clipPath(Path().apply { addRoundRect(box, 5f, 5f, Path.Direction.CW) })
+                    poster(x, (pw * s).toInt())?.let { picture(cv, box, it) } ?: run { cv.drawRect(box, fill(0xFF3A302A.toInt())); cv.drawText(x.title.take(1).uppercase(), box.centerX(), box.centerY() + 7f, TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = -1; typeface = title(c); textSize = 20f; textAlign = Paint.Align.CENTER }) }
+                    cv.restore()
+                }
+            }
         }
         cv.restore()
-        g.count?.let { size ->
-            val n = "$count"; val right = g.card.right - if (size > 20f) 16f else 13f
-            val t = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = TodoFonts.semibold(c); textSize = size; color = p.ink; letterSpacing = -.02f; textAlign = Paint.Align.RIGHT }
-            cv.drawText(n, right, g.card.top + size * .78f + 20f, t)
-            if (size > 20f) cv.drawText(if (count == 1) "FILM" else "FILMS", right, g.card.top + 54f, Led.print(c, 8.5f, p.mut, .1f).apply { textAlign = Paint.Align.RIGHT })
-        }
-        val k = g.key; val r = k.width() / 2
-        cv.drawCircle(k.centerX(), k.centerY() + 1.6f, r - .5f, fill(if (dark) 0x66000000 else 0x4D000000).apply { maskFilter = BlurMaskFilter(2.2f, BlurMaskFilter.Blur.NORMAL) })
-        cv.drawCircle(k.centerX(), k.centerY(), r, fill(p.knob))
-        for (a in listOf(-1, 1)) for (e in listOf(-1, 1)) { val x = k.centerX() + a * r * .25f; val y = k.centerY() + e * r * .25f; val q = r * .17f; cv.drawRoundRect(RectF(x - q, y - q, x + q, y + q), 1.2f, 1.2f, fill(p.ink)) }
+        // the edge once more, over the poster
+        cv.drawRoundRect(RectF(a.left + .5f, a.top + .5f, a.right - .5f, a.bottom - .5f), 25.5f, 25.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = .9f; color = if (dark) 0x40FFFFFF else 0x14000000 })
+        cv.drawCircle(k.centerX(), k.centerY(), r, fill(p.ink)); val on = fill(Face.paper(dark))
+        for (x in listOf(-1, 1)) for (y in listOf(-1, 1)) { val e = k.centerX() + x * r * .24f; val f = k.centerY() + y * r * .24f; val q = r * .16f; cv.drawRoundRect(RectF(e - q, f - q, e + q, f + q), 1.2f, 1.2f, on) }
         return b
-    }
-
-    /** Nothing seen yet: the place where the first ticket will lie. */
-    private fun blank(c: Context, cv: Canvas, g: Geo, tw: Float, th: Float, z: Float, p: Pal) {
-        cv.save(); cv.translate(g.pile.centerX(), g.pile.centerY()); cv.rotate(-2.2f)
-        val m = android.graphics.Matrix().apply { setScale(z, z); preTranslate(-tw / 2, -th / 2) }
-        cv.drawPath(Path().apply { shape(tw, th, if (g.upright) CUT else LCUT, g.upright).transform(m, this) }, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.2f; color = p.mut; alpha = 130; pathEffect = DashPathEffect(floatArrayOf(4f, 4f), 0f) })
-        val x = if (g.upright) 0f else (LCUT - LW) / 2 * z; val room = (if (g.upright) W else LCUT) * z - 14f
-        val t = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = TodoFonts.semibold(c); textSize = 15f; color = p.ink; textAlign = Paint.Align.CENTER }
-        while (t.measureText("No films yet") > room && t.textSize > 8f) t.textSize -= .5f
-        cv.drawText("No films yet", x, 0f, t)
-        listOf("ADD THE FIRST ONE", "WITH THE + INSIDE_").forEachIndexed { i, s -> val q = Led.print(c, 8.5f, p.mut, .06f).apply { textAlign = Paint.Align.CENTER }; while (q.measureText(s) > room && q.textSize > 5.5f) q.textSize -= .25f; cv.drawText(s, x, 15f + i * 12f, q) }
-        cv.restore()
     }
 }

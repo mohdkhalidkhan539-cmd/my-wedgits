@@ -162,6 +162,8 @@ data class Card(
     val pass: Pass? = null, val strip: List<Card> = emptyList(),
     /** what Tonight calls it, when it can play it */
     val play: String? = null, val note: String = "", val seen: Long = 0, val sort: Long = 0,
+    /** its poster may not say what it is called: covers from AniList are often only a picture */
+    val bare: Boolean = false,
 ) {
     val number get() = "%03d".format(Locale.US, no)
     /** the small line under the title */
@@ -227,7 +229,7 @@ class Life(private val zone: ZoneId = ZoneId.systemDefault()) {
                 "f:${s.id}", look, t.title, t.year, t.kinds, minutes, s.id, s.id, t.no, times.size, day, times.lastOrNull()?.second,
                 times.map { (at, r) -> r?.let(::evening) ?: rules.day(at) }, if (e.of > 0) (e.at / e.of.toFloat()).coerceIn(0f, 1f) else 0f, ((e.of - e.at) / MINUTE.toFloat()).roundToInt().coerceAtLeast(1),
                 e.began.takeIf { it > 0 }?.let(::evening), out, out?.let { ChronoUnit.DAYS.between(LocalDate.ofInstant(Instant.ofEpochMilli(now), zone), it).toInt() } ?: 0, e.remind,
-                play = e.film.takeIf { e.phone }, note = s.note, seen = s.watched,
+                play = e.film.takeIf { e.phone }, note = s.note, seen = s.watched, bare = "anilist" in s.url,
                 sort = when (look) { Look.SEEN, Look.DONE -> times.last().let { (at, r) -> r?.end ?: at }; Look.HALF, Look.LEFT -> e.last; Look.ADVANCE -> -out!!.toEpochDay(); else -> s.t + if (out != null && ChronoUnit.DAYS.between(out, today) in 0..14) 1L shl 50 else 0 },
             )
         }
@@ -290,7 +292,7 @@ class Life(private val zone: ZoneId = ZoneId.systemDefault()) {
                     "p:${s.id}:$season:$from", Look.PASS, s.name, s.year?.toString(), emptyList(), s.minutes, s.sticker.orEmpty(), s.sticker ?: file(s.id),
                     day = last.takeIf { it > 1 }?.let(::evening), began = holes.values.filter { it > 1 }.minOrNull()?.let(::evening),
                     pass = Pass(s.id, s.anime, season, from, to, total > EACH, holes, next, s.minutes, (from..to).filter { "$season:$it" in s.fresh }.toSet()),
-                    play = s.tonight.takeIf { next != null && "$season:$next" in s.have }, sort = max(last, if (holes.isEmpty()) s.added else 0),
+                    bare = s.anime, play = s.tonight.takeIf { next != null && "$season:$next" in s.have }, sort = max(last, if (holes.isEmpty()) s.added else 0),
                 ) to if (full) 2 else if (holes.isEmpty()) 1 else 0
             }
         }

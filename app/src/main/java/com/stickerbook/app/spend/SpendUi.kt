@@ -141,10 +141,10 @@ internal fun Amount(n: Int, size: Float, modifier: Modifier = Modifier) =
 
 /** A pill key: the ink one does the main thing. */
 @Composable
-internal fun PillKey(label: String, modifier: Modifier = Modifier, ink: Boolean = true, color: Color = if (ink) Bg else Ink, high: Dp = 52.dp, onClick: () -> Unit) {
+internal fun PillKey(label: String, modifier: Modifier = Modifier, ink: Boolean = true, color: Color = if (ink) Bg else Ink, high: Dp = 52.dp, back: Color = Paper, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
     Box(
-        modifier.then(rememberPressScale(src, 0.96f)).height(high).shadow(2.dp, CircleShape).clip(CircleShape).background(if (ink) Ink else Paper).clickable(src, null, onClick = onClick),
+        modifier.then(rememberPressScale(src, 0.96f)).height(high).shadow(2.dp, CircleShape).clip(CircleShape).background(if (ink) Ink else back).clickable(src, null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Text(label, style = mono(13f, color, 0.03f), maxLines = 1) }
 }

@@ -2,6 +2,18 @@ package com.stickerbook.app.tickets
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import com.stickerbook.app.ui.Tone
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -19,10 +31,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,11 +42,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -55,9 +60,9 @@ import com.stickerbook.app.ui.rememberBuzz
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** "Which would you watch again tonight?" The new film keeps lying on top, the others of its kind come past. [onDone]: its place, or null when skipped. */
+/** "Which would you watch again tonight?" The new film stays above, the others of its kind come past below, with a strip of ticket paper between them. [onDone]: its place, or null when skipped. */
 @Composable
-internal fun Compare(id: String, kind: String, films: List<Ticket>, kept: Kept, p: Plan, onDone: (List<String>?) -> Unit) {
+internal fun Compare(id: String, kind: String, films: List<Ticket>, kept: Kept, p: Plan, onLight: (Boolean?) -> Unit, onDone: (List<String>?) -> Unit) {
     val buzz = rememberBuzz(); val scope = rememberCoroutineScope(); val others = remember(id) { Better.others(id, kind, films, kept) }
     var answers by remember(id) { mutableStateOf<List<Boolean?>>(emptyList()) }; var place by remember(id) { mutableStateOf<List<String>?>(null) }
     val mine = films.find { it.id == id }; val ask = if (place == null) Better.ask(others, answers) else null; val all = minOf(3, generateSequence(others.size) { if (it > 0) it / 2 else null }.takeWhile { it > 0 }.count())
@@ -73,36 +78,41 @@ internal fun Compare(id: String, kind: String, films: List<Ticket>, kept: Kept, 
         }
     }
     BackHandler { onDone(place) }
+    val tone = Tone.light; val round by Posters.round.collectAsState()
+    LaunchedEffect(id, place, tone, round) { if (place != null) onLight(tone) else { for (i in 0 until 30) { if (Posters.has(id, 1)) break; delay(50) }; onLight(Posters.bright(id)) } }
+    DisposableEffect(Unit) { onDispose { onLight(null) } }
+    val d = LocalDensity.current; val strip = 132 * p.u; val half = (p.high - strip) / 2 + 8 * p.u; fun Float.dp() = with(d) { toDp() }
     Box(Modifier.fillMaxSize().board().clickable(remember { MutableInteractionSource() }, null) { }.testTag("compare")) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(kind, style = sans(22f, Ink, FontWeight.SemiBold, -.015f), modifier = Modifier.weight(1f)); if (place == null) Text("${minOf(answers.size + 1, all)} / $all", style = mono(10.5f, Mut))
+        AnimatedContent(other, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(half.dp()).graphicsLayer { translationY = (1 - come.value) * size.height }, transitionSpec = { slideInHorizontally(spring(1f, 260f)) { it } togetherWith slideOutHorizontally(spring(1f, 260f)) { -it / 3 } }, label = "other") { o ->
+            Half(films.find { it.id == o }, .12f, p, Modifier.fillMaxSize().testTag("other")) { answer(false) }
+        }
+        Half(mine, .9f, p, Modifier.fillMaxWidth().height(half.dp()).graphicsLayer { translationY = (come.value - 1) * size.height; scaleX = pop.value; scaleY = pop.value; transformOrigin = TransformOrigin(.5f, 1f) }.testTag("mine")) { answer(true) }
+        Column(Modifier.align(Alignment.Center).fillMaxWidth().height(strip.dp()).sheet(p.u, both = true), Arrangement.Center, Alignment.CenterHorizontally) {
+            Text("Which would you watch again tonight?", style = sans(20f, Ink, spacing = -.01f), maxLines = 1, softWrap = false)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Text("NEITHER", style = mono(12f, Ink, .06f), modifier = Modifier.clickable(remember { MutableInteractionSource() }, null) { answer(null) }.padding(16.dp).testTag("neither"))
+                Text("${kind.uppercase()} · ${minOf(answers.size + 1, all)} / $all", style = mono(12f, Mut, .06f), maxLines = 1)
+                Text("SKIP", style = mono(12f, Ink, .06f), modifier = Modifier.clickable(remember { MutableInteractionSource() }, null) { if (!busy) { buzz(Buzz.Tick); onDone(null) } }.padding(16.dp).testTag("skip"))
             }
-            AnimatedContent(place, Modifier.weight(1f), transitionSpec = { fadeIn(tween(260, 120)) togetherWith fadeOut(tween(160)) }, label = "result") { done ->
-                if (done == null) Column(Modifier.fillMaxSize(), Arrangement.SpaceEvenly, Alignment.CenterHorizontally) {
-                    Text("Which would you\nwatch again tonight?", style = sans(23f, Ink, FontWeight.SemiBold, -.02f).copy(lineHeight = androidx.compose.ui.unit.TextUnit(29f, androidx.compose.ui.unit.TextUnitType.Sp)), textAlign = TextAlign.Center)
-                    Lying(mine, p, -1.6f, Modifier.graphicsLayer { val e = come.value; translationY = (e - 1) * size.height * 1.6f; rotationZ = (1 - e) * -10; scaleX = pop.value; scaleY = pop.value }.testTag("mine")) { answer(true) }
-                    AnimatedContent(other, Modifier.graphicsLayer { val e = come.value; translationY = (1 - e) * size.height * 1.8f; rotationZ = (1 - e) * 9 }, transitionSpec = { (slideInHorizontally(spring(.8f, 240f)) { it * 5 / 4 } + fadeIn(tween(160))) togetherWith (slideOutHorizontally(tween(280)) { -it * 5 / 4 } + fadeOut(tween(260))) using androidx.compose.animation.SizeTransform(clip = false) }, label = "other") { o ->
-                        Lying(films.find { it.id == o }, p, 1.4f, Modifier.testTag("other")) { answer(false) }
-                    }
-                } else Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
-                    val n = done.indexOf(id) + 1; val up = remember { Animatable(.7f) }; LaunchedEffect(Unit) { up.animateTo(1f, spring(.5f, 300f)) }
-                    Text("$n", style = sans(120f, Ink, FontWeight.SemiBold, -.05f), modifier = Modifier.graphicsLayer { scaleX = up.value; scaleY = up.value })
-                    Text("OF ${done.size} IN ${kind.uppercase()}", style = mono(11f, Mut)); Text(mine?.title ?: "", style = sans(20f, Ink, FontWeight.SemiBold), textAlign = TextAlign.Center, modifier = Modifier.padding(start = 40.dp, end = 40.dp, top = 14.dp))
-                }
-            }
-            Row(Modifier.height(72.dp).graphicsLayer { alpha = if (place == null) 1f else 0f }, verticalAlignment = Alignment.CenterVertically) {
-                Text("NEITHER", style = mono(11.5f, Ink), modifier = Modifier.clickable(remember { MutableInteractionSource() }, null) { answer(null) }.padding(18.dp).testTag("neither")); Text("·", style = mono(11.5f, Mut)); Text("SKIP", style = mono(11.5f, Ink), modifier = Modifier.clickable(remember { MutableInteractionSource() }, null) { if (!busy) { buzz(Buzz.Tick); onDone(null) } }.padding(18.dp).testTag("skip"))
+        }
+        // its place: the paper opens over both of them
+        AnimatedVisibility(place != null, enter = expandVertically(spring(1f, 320f), Alignment.CenterVertically) + fadeIn(tween(120)), exit = fadeOut(tween(160))) {
+            val done = place ?: return@AnimatedVisibility
+            Column(Modifier.fillMaxSize().background(Color(Face.paper(!tone))), Arrangement.Center, Alignment.CenterHorizontally) {
+                val n = done.indexOf(id) + 1; val up = remember { Animatable(.7f) }; LaunchedEffect(Unit) { up.animateTo(1f, spring(.5f, 300f)) }
+                Text("$n", style = sans(120f, Ink, FontWeight.Medium, -.05f), modifier = Modifier.graphicsLayer { scaleX = up.value; scaleY = up.value })
+                Text("OF ${done.size} IN ${kind.uppercase()}", style = mono(12f, Mut)); Text(mine?.title ?: "", style = sans(20f, Ink), textAlign = TextAlign.Center, modifier = Modifier.padding(start = 40.dp, end = 40.dp, top = 14.dp))
             }
         }
     }
 }
 
+/** Half the screen for one film. [at]: the part of its poster that is seen, 0 the top. */
 @Composable
-private fun Lying(t: Ticket?, p: Plan, turn: Float, modifier: Modifier, onTap: () -> Unit) {
+private fun Half(t: Ticket?, at: Float, p: Plan, modifier: Modifier, onTap: () -> Unit) {
     if (t == null) return
-    val c = LocalContext.current; val d = LocalDensity.current; val w = p.wide - 56 * p.d; val k = remember(t) { Card("f:${t.id}", Look.SEEN, t.title, t.year, t.kinds, t.minutes, t.id, t.id) }; val pics = posters(k, w.toInt()); val face = remember { Face(c) }; val h = 196f * minOf(1f, p.high / (840 * p.d))
-    Box(modifier.width(with(d) { w.toDp() }).height(with(d) { (h * w / Face.W).toDp() }).graphicsLayer { rotationZ = turn }.clickable(remember { MutableInteractionSource() }, null, onClick = onTap).semantics { contentDescription = t.title }.drawBehind {
-        drawIntoCanvas { face.lying(it.nativeCanvas, t.title, "SEEN ${Face.day(Life().evening(t.seen))}", t.id.hashCode(), size.width, h, pics.firstOrNull(), false) }
-    })
+    val k = remember(t) { Card("f:${t.id}", Look.SEEN, t.title, t.year, t.kinds, t.minutes, t.id, t.id) }; val b = posters(k, p.wide.toInt()).firstOrNull()
+    Box(modifier.background(Color(0xFF3A302A)).clickable(remember { MutableInteractionSource() }, null, onClick = onTap).semantics { contentDescription = t.title }) {
+        if (b != null) Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), alignment = BiasAlignment(0f, at * 2 - 1), contentScale = ContentScale.Crop) else Text(t.title, style = sans(30f, Color.White), textAlign = TextAlign.Center, modifier = Modifier.align(Alignment.Center).padding(30.dp))
+    }
 }

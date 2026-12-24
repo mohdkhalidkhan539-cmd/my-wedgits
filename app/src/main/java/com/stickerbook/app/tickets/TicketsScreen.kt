@@ -6,7 +6,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -40,6 +39,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -61,26 +61,25 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -88,18 +87,17 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.core.view.WindowCompat
 import com.stickerbook.app.spend.Bg
 import com.stickerbook.app.spend.Ink
 import com.stickerbook.app.spend.Mut
 import com.stickerbook.app.spend.PillKey
-import com.stickerbook.app.spend.Rule
 import com.stickerbook.app.spend.board
 import com.stickerbook.app.spend.mono
 import com.stickerbook.app.spend.sans
@@ -117,15 +115,12 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /** What the screen asks its owner to do. Everything shows by itself once it's done. */
 interface Desk {
@@ -150,6 +145,8 @@ interface Desk {
     suspend fun about(f: Found): Known?
     /** the key of its new ticket */
     suspend fun add(k: Known, seen: Boolean): String?
+    /** Fetches a sharper copy of a poster; true when there is a new one. */
+    suspend fun sharpen(file: String): Boolean
 }
 
 private val TABS = listOf("NOW", "NEXT", "SEASONS", "SEEN")
@@ -157,8 +154,6 @@ internal val DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM
 internal val Knob: Color get() = Color(Pal.of(!Tone.light).knob)
 internal val Track: Color get() = Color(Pal.of(!Tone.light).at(TodoArt.hourNow()).track)
 private val Drop = CubicBezierEasing(.45f, 0f, .9f, .6f)
-/** without its stub */
-private val GONE = Moves(tear = 1f, fall = 1f)
 private fun part(t: Float, from: Float, to: Float) = ((t - from) / (to - from)).coerceIn(0f, 1f)
 private fun smooth(t: Float) = t * t * (3 - 2 * t)
 
@@ -184,20 +179,23 @@ fun TicketsScreen(box: com.stickerbook.app.tickets.Box, ready: Boolean, kept: Ke
         }
         remember(box, deck.best) { Sheet(box, deck.best).also { deck.sheet = it } }
         if (deck.tab < 0 && ready) deck.tab = box.first
-        LaunchedEffect(ready) { if (ready) { deck.deal.to(scope, 1f, tween(760, easing = LinearEasing)); delay(900); deck.ready = true } }
+        LaunchedEffect(ready) { if (ready) { deck.deal.to(scope, 1f, Deck.RISE); delay(900); deck.ready = true } }
         LaunchedEffect(asked, box) { if (asked != null && ready) box.all.find { k -> k.id == asked || k.strip.any { it.id == asked } }?.let { deck.turn.value = 0f; deck.focus(it); deck.zoom.value = 0f; onAsked() } }
         // a new ticket is dealt onto its pile as soon as it's there
-        LaunchedEffect(fresh, box) { fresh?.let { k -> box.film(k) }?.let { k -> fresh = null; deck.turn.value = 0f; deck.focus(k); deck.zoom.value = 0f; deck.deal.value = 0f; buzz(Buzz.Thud); deck.deal.to(scope, 1f, tween(760, easing = LinearEasing)) } }
+        LaunchedEffect(fresh, box) { fresh?.let { k -> box.film(k) }?.let { k -> fresh = null; deck.turn.value = 0f; deck.focus(k); deck.zoom.value = 0f; deck.deal.value = 0f; buzz(Buzz.Thud); deck.deal.to(scope, 1f, Deck.RISE) } }
         // while nothing moves, the overview gets into place behind the large ticket and its small tickets are drawn
         LaunchedEffect(deck, p) { snapshotFlow { Triple(deck.card?.key, deck.zoom.value == 0f && !deck.pos[deck.tab.coerceAtLeast(0)].moving, deck.ready) }.collect { (_, still, on) -> if (still && on) deck.card?.let { deck.line(it, p) } } }
         val round by Posters.round.collectAsState()
-        LaunchedEffect(box, round, deck.ready) { if (deck.ready) for (k in box.all) { Small.make(c, k, p.cell); yield() } }
+        val light = Tone.light
+        LaunchedEffect(box, round, deck.ready, light) { if (deck.ready) for (k in box.all) { Small.make(c, k, p.cell, !light); yield() } }
 
         Box(Modifier.fillMaxSize().pinch(deck, p, { !adding && comparing == null }, buzz)) {
         if (deck.ready) Overview(deck, p, buzz)
+        deck.ghost?.let { g -> Under(g, deck, p) }
         if (deck.near && deck.tab >= 0) key(deck.tab) { Stack(piles[deck.tab], deck.tab, deck, p, desk, buzz, { undo = it }) { comparing = it } }
         }
-        Header(deck, p, box, ready)
+        Top(deck, p)
+        Clock(deck)
         Bar(deck, p, buzz) { adding = true }
 
         BackHandler(deck.zoom.value > .5f && !adding) { deck.near(Offset(p.wide / 2, p.high * .45f), p).let { k -> deck.card?.takeIf { deck.place(it, p) != null } ?: k }?.let(deck::open) ?: deck.close() }
@@ -205,41 +203,58 @@ fun TicketsScreen(box: com.stickerbook.app.tickets.Box, ready: Boolean, kept: Ke
 
         LaunchedEffect(undo) { if (undo != null) { delay(5000); undo = null } }
         var last by remember { mutableStateOf(undo) }; if (undo != null) last = undo
-        AnimatedVisibility(undo != null, Modifier.align(Alignment.TopCenter).offset { IntOffset(0, (p.head - 46 * p.d).toInt()) }.zIndex(5f), enter = fadeIn(tween(200)) + slideInVertically(spring(.7f, 400f)) { -it }, exit = fadeOut(tween(160)) + slideOutVertically(tween(200)) { -it }) {
+        AnimatedVisibility(undo != null, Modifier.align(Alignment.TopCenter).offset { IntOffset(0, (p.top + 10 * p.d).toInt()) }.zIndex(5f), enter = fadeIn(tween(200)) + slideInVertically(spring(.7f, 400f)) { -it }, exit = fadeOut(tween(160)) + slideOutVertically(tween(200)) { -it }) {
             PillKey("SEEN TODAY · UNDO", Modifier.width(210.dp), high = 42.dp) { buzz(Buzz.Tap); last?.let(desk::mend); deck.held = null; undo = null }
         }
         // is it better than the ones like it?
         val compare = remember(comparing) { comparing?.takeIf { it !in kept.asked }?.let { id -> Better.kind(id, films)?.let { kind -> id to kind } } }
         AnimatedVisibility(compare != null, enter = fadeIn(tween(260)), exit = fadeOut(tween(220))) {
             var was by remember { mutableStateOf(compare) }; if (compare != null) was = compare
-            was?.let { (id, kind) -> Compare(id, kind, films, kept, p) { order -> desk.compared(id, kind, order); comparing = null } }
+            was?.let { (id, kind) -> Compare(id, kind, films, kept, p, { deck.above = it }) { order -> desk.compared(id, kind, order); comparing = null } }
         }
-        AddTicket(adding, p, desk, { adding = false }) { key -> adding = false; fresh = key }
+        AddTicket(adding, p, desk, { deck.above = it }, { adding = false }) { key -> adding = false; fresh = key }
     }
 }
 
 
+/** In the overview the tickets slide away under the clock. */
 @Composable
-private fun Header(deck: Deck, p: Plan, box: com.stickerbook.app.tickets.Box, ready: Boolean) {
-    val bg = Bg; val h = with(LocalDensity.current) { p.head.toDp() }
-    // in the overview the tickets slide away under it
-    Box(Modifier.fillMaxWidth().height(h + 22.dp).zIndex(2f).drawBehind { val a = part(deck.zoom.value, .04f, .34f); if (a > 0) drawRect(Brush.verticalGradient(.72f to bg, 1f to bg.copy(alpha = 0f)), alpha = a) }) {
-        Row(Modifier.align(Alignment.TopStart).padding(top = h - 52.dp).fillMaxWidth().height(52.dp).padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Tickets", style = sans(22f, Ink, FontWeight.SemiBold, -.015f), modifier = Modifier.weight(1f))
-            if (ready) Box(contentAlignment = Alignment.CenterEnd) {
-                val one by remember { derivedStateOf { if (deck.pile.isEmpty()) "" else "${deck.index + 1} / ${deck.pile.size}" } }
-                Text(one, style = mono(10.5f, Mut), modifier = Modifier.graphicsLayer { alpha = 1 - part(deck.zoom.value, 0f, .4f) }.testTag("count"))
-                val n = box.all.size; Text("$n ${if (n == 1) "TICKET" else "TICKETS"}", style = mono(10.5f, Mut), modifier = Modifier.graphicsLayer { alpha = part(deck.zoom.value, .6f, 1f) })
-            }
-        }
+private fun Top(deck: Deck, p: Plan) {
+    val bg = Bg
+    Box(Modifier.fillMaxWidth().height(with(LocalDensity.current) { p.head.toDp() } + 12.dp).zIndex(2f).drawBehind { val a = part(deck.zoom.value, .3f, .8f); if (a > 0) drawRect(Brush.verticalGradient(.55f to bg, 1f to bg.copy(alpha = 0f)), alpha = a) })
+}
+
+/** The phone's clock is dark on a light poster and light on a dark one. */
+@Composable
+private fun Clock(deck: Deck) {
+    val v = LocalView.current; val round by Posters.round.collectAsState(); val tone = Tone.light
+    val k = deck.card; val far by remember { derivedStateOf { deck.zoom.value > .5f } }
+    val id = when { k == null -> null; k.look == Look.STRIP -> k.strip[deck.film(k)].poster; else -> k.poster }
+    var light by remember { mutableStateOf(tone) }
+    LaunchedEffect(id, round, far, tone, deck.above) {
+        val over = deck.above
+        if (over != null) { light = over; return@LaunchedEffect }
+        if (far || id == null) { light = tone; return@LaunchedEffect }
+        for (i in 0 until 30) { if (Posters.has(id, 1)) break; delay(50) }
+        light = Posters.bright(id)
     }
+    LaunchedEffect(light, tone) { (v.context as? android.app.Activity)?.window?.let { WindowCompat.getInsetsController(it, v).isAppearanceLightStatusBars = light } }
+}
+
+/** The pile that was there a moment ago. */
+@Composable
+private fun Under(g: Deck.Ghost, deck: Deck, p: Plan) {
+    val c = LocalContext.current; val k = g.card; val face = remember { Face(c) }; val bg = Bg.toArgb(); val dark = !Tone.light; val pics = if (k == null) emptyList() else posters(k, p.tw.toInt()); val way = deck.way
+    Box(Modifier.fillMaxSize().graphicsLayer { translationX = -deck.slide.value * way * size.width * .3f }.drawBehind {
+        if (k != null) { face.tall = p.tall; face.bar = p.bar; face.dark = dark; face.board = bg; drawIntoCanvas { face.draw(it.nativeCanvas, k, p.tw, 0f, pics, Moves(up = g.up, pick = deck.picks[k.key] ?: -1)) } }
+    })
 }
 
 /** NOW, NEXT, SEASONS and SEEN; in the overview it follows along and jumps there. */
 @Composable
 private fun Bar(deck: Deck, p: Plan, buzz: (Buzz) -> Unit, onAdd: () -> Unit) {
     val d = LocalDensity.current; val y = with(d) { p.barTop.toDp() }; val bg = Bg
-    Box(Modifier.offset(y = y - 40.dp).fillMaxWidth().height(400.dp).zIndex(2f).drawBehind { val a = part(deck.zoom.value, .04f, .34f); if (a > 0) drawRect(Brush.verticalGradient(0f to bg.copy(alpha = 0f), 62.dp.toPx() / size.height to bg), alpha = a) })
+    Box(Modifier.offset(y = y - 40.dp).fillMaxWidth().height(400.dp).zIndex(2f).drawBehind { val a = part(deck.zoom.value, .3f, .8f); if (a > 0) drawRect(Brush.verticalGradient(0f to bg.copy(alpha = 0f), 62.dp.toPx() / size.height to bg), alpha = a) })
     Row(Modifier.offset(y = y).fillMaxWidth().padding(horizontal = 20.dp).height(52.dp).zIndex(2f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val lit by remember { derivedStateOf { if (deck.zoom.value > .6f) deck.grid.layoutInfo.let { i -> i.visibleItemsInfo.firstOrNull { it.offset + it.size > 90 * p.d }?.let { deck.sheet.lines.getOrNull(it.index)?.tab } } ?: deck.tab else deck.tab.coerceAtLeast(0) } }
         BoxWithConstraints(Modifier.weight(1f).height(52.dp).shadow(1.dp, CircleShape).background(Track, CircleShape)) {
@@ -256,7 +271,7 @@ private fun Bar(deck: Deck, p: Plan, buzz: (Buzz) -> Unit, onAdd: () -> Unit) {
                 }
             }
         }
-        val src = remember { MutableInteractionSource() }; val ink = Ink; val on = Bg
+        val src = remember { MutableInteractionSource() }; val ink = Ink; val on = Color(Face.paper(!Tone.light))
         Box(rememberPressScale(src).size(52.dp).shadow(3.dp, CircleShape).background(ink, CircleShape).clickable(src, null) { buzz(Buzz.Tap); onAdd() }.semantics { contentDescription = "Add a ticket"; role = Role.Button }.testTag("add").drawBehind {
             val r = 9.dp.toPx(); val s = 2.6.dp.toPx(); drawLine(on, center - Offset(r, 0f), center + Offset(r, 0f), s, StrokeCap.Round); drawLine(on, center - Offset(0f, r), center + Offset(0f, r), s, StrokeCap.Round)
         })
@@ -266,8 +281,8 @@ private fun Bar(deck: Deck, p: Plan, buzz: (Buzz) -> Unit, onAdd: () -> Unit) {
 /** The posters of [k], as large as [px] needs; at once whatever is at hand. */
 @Composable
 internal fun posters(k: Card, px: Int): List<Bitmap?> {
-    val c = LocalContext.current; val ids = Posters.of(k); val round by Posters.round.collectAsState()
-    val l by produceState(ids.map(Posters::now), ids, px, round) { value = ids.map(Posters::now); if (ids.any { !Posters.has(it, px) }) value = withContext(Dispatchers.IO) { ids.map { Posters.load(c, it, px) } } }
+    val c = LocalContext.current; val ids = Posters.of(k); val round by Posters.round.collectAsState(); val sharper by Posters.sharper.collectAsState()
+    val l by produceState(ids.map(Posters::now), ids, px, round, sharper) { value = ids.map(Posters::now); if (ids.any { !Posters.has(it, px) }) value = withContext(Dispatchers.IO) { ids.map { Posters.load(c, it, px) } } }
     return if (l.size == ids.size) l else ids.map(Posters::now)
 }
 
@@ -276,13 +291,16 @@ private fun Stack(cards: List<Card>, tab: Int, deck: Deck, p: Plan, desk: Desk, 
     val pos = deck.pos[tab]; val d = LocalDensity.current; val scope = deck.scope
     val first by remember { derivedStateOf { floor(pos.value + .001f).toInt().coerceAtLeast(0) } }
     val list by rememberUpdatedState(cards)
-    // the pile comes in from the side of its name
-    val come = remember { Animatable(if (deck.way == 0) 1f else 0f) }; val way = remember { deck.way }
-    LaunchedEffect(Unit) { come.animateTo(1f, spring(.82f, 320f)) }
+    // the ticket that fills the screen gets a sharp poster, then the ones beside it; never while something moves
+    val c = LocalContext.current; val rest by remember { derivedStateOf { deck.index } }
+    LaunchedEffect(tab, cards.getOrNull(rest)?.key, cards.size) {
+        delay(700)
+        for (i in listOf(rest, rest + 1, rest - 1)) for (id in cards.getOrNull(i)?.let(Posters::of).orEmpty()) if (desk.sharpen(id)) { while (pos.moving || deck.turn.moving || deck.zoom.moving || deck.deal.moving) delay(60); withContext(Dispatchers.IO) { Posters.sharpen(c, id, p.tw.toInt()) } }
+    }
     // a stub that hangs on its last corner after the film ended gives a little tug now and then
     LaunchedEffect(cards.getOrNull(first)?.key, cards.getOrNull(first)?.look) {
         deck.hole = 0; deck.punch.value = 1f
-        while (cards.getOrNull(first)?.look == Look.DONE) { delay(1700); if (deck.tear.value == 0f && deck.fall.value == 0f && deck.zoom.value == 0f) deck.tear.to(scope, .16f, tween(170)) { deck.tear.to(scope, 0f, Deck.BACK) }; delay(1500) }
+        while (cards.getOrNull(first)?.look == Look.DONE) { delay(1700); if (deck.turn.value == 0f && !deck.pos[tab].moving && deck.tear.value == 0f && deck.fall.value == 0f && deck.zoom.value == 0f) deck.tear.to(scope, .16f, tween(190)) { deck.tear.to(scope, 0f, Deck.BACK) }; delay(1500) }
     }
     // episodes seen in Tonight since the last look are punched before your eyes
     var veil by remember { mutableStateOf<Set<Int>>(emptySet()) }; val top = cards.getOrNull(first)?.pass; val fresh = top?.fresh.orEmpty()
@@ -298,149 +316,120 @@ private fun Stack(cards: List<Card>, tab: Int, deck: Deck, p: Plan, desk: Desk, 
         buzz(Buzz.Thud); deck.tear.to(scope, 1f, tween(70))
         deck.fall.to(scope, 1f, tween(430, easing = Drop)) {
             deck.held = Deck.Held(k.key, tab, cards.indexOfFirst { it.key == k.key }.coerceAtLeast(0)); desk.tear(k); deck.tear.value = 0f; if (k.look != Look.DONE) onUndo(k)
+            deck.deal.value = 0f; deck.fall.value = 0f; deck.deal.to(scope, 1f, Deck.RISE)
         }
     }
     // once a film's stub is off, and its evening has been read: is it better than the ones like it?
     val held = deck.held?.takeIf { it.tab == tab }?.let { h -> cards.find { it.key == h.key } }
-    LaunchedEffect(held?.key, held?.look) { if (held != null) { if (held.look != Look.SEEN) delay(3000); deck.fall.value = 0f; if (held.look == Look.SEEN) { delay(1500); if (held.id.isNotEmpty() && deck.held?.key == held.key && !deck.turned && deck.zoom.value == 0f) onCompare(held.id) } } }
+    LaunchedEffect(held?.key, held?.look) { if (held != null) { if (held.look == Look.SEEN) { delay(2600); if (held.id.isNotEmpty() && deck.held?.key == held.key && !deck.turned && deck.zoom.value == 0f) onCompare(held.id) } } }
     LaunchedEffect(pos) { snapshotFlow { pos.moving to deck.index }.collect { (moving, i) -> if (!moving) deck.held?.let { h -> if (h.tab == tab && cards.indexOfFirst { it.key == h.key }.let { it >= 0 && it != i }) deck.held = null } } }
 
     val finger = Modifier.pointerInput(p, tab) {
+        val press = spring<Float>(.75f, 1100f)
         awaitEachGesture {
-            val down = awaitFirstDown(); if (deck.zoom.value > .02f || deck.turned || deck.fall.value > 0f) return@awaitEachGesture
+            val down = awaitFirstDown(); if (deck.zoom.value > .02f || deck.fall.value > 0f) return@awaitEachGesture
             val k = list.getOrNull(pos.value.roundToInt()) ?: return@awaitEachGesture
-            val x = (down.position.x - p.x) / p.u; val y = (down.position.y - p.y) / p.u; val slop = viewConfiguration.touchSlop
-            val key = if (k.look == Look.PASS) k.play != null && dist(x, y, Face.W - 46, 462f) < 40 else Face.playable(k) && dist(x, y, Face.W - 46, Face.CUT - 48) < 42
-            val stub = y in Face.CUT - 26..Face.H + 30 && (k.look == Look.DONE || k.look == Look.WAITING || k.look == Look.HALF)
-            if (key) { deck.press.to(scope, 1f, spring(.75f, 1100f)); buzz(Buzz.Tap) }
+            val cut = p.cut(k); val x = down.position.x / p.u; val y = down.position.y / p.u - cut; val slop = viewConfiguration.touchSlop; val open = deck.turned; val way = (cut - Face.UP) * p.u // from the poster's edge to where the paper goes
+            val key = !open && Face.playable(k) && Face.key(k).let { (a, b, r) -> dist(x, y, a, b) < r + 10 }
+            val stub = !open && y > -30 && Face.stub(k)
+            if (key) { deck.press.to(scope, 1f, press); buzz(Buzz.Tap) }
             var mode = 0; val start = pos.value; val track = VelocityTracker(); track.addPosition(down.uptimeMillis, down.position); var ticks = 0; var far = Offset.Zero
             while (true) {
                 val e = awaitPointerEvent(); val c = e.changes.firstOrNull { it.id == down.id }
                 if (c == null || c.isConsumed || e.changes.size > 1) { mode = -1; break } // two fingers: that's for the overview
                 track.addPosition(c.uptimeMillis, c.position); far = c.position - down.position
                 if (!c.pressed) break
-                if (mode == 0 && far.getDistance() > slop) { mode = if (abs(far.x) > abs(far.y)) 1 else if (far.y > 0 && stub) 2 else 3; if (mode == 2) buzz(Buzz.Lift); deck.press.to(scope, 0f, spring(.75f, 1100f)) }
-                if (mode == 1) { var q = start - (far.x - slop * (if (far.x > 0) 1 else -1)) / (p.wide * 1.12f); val end = (list.size - 1).toFloat(); if (q < 0) q *= .3f else if (q > end) q = end + (q - end) * .3f; pos.value = q; c.consume() }
+                if (mode == 0 && far.getDistance() > slop) {
+                    mode = if (open) (if (abs(far.y) > abs(far.x)) 4 else 3) else if (abs(far.x) > abs(far.y)) 1 else if (far.y > 0) (if (stub) 2 else 3) else 4
+                    if (mode == 2 || mode == 4) buzz(Buzz.Lift); if (key) deck.press.to(scope, 0f, press)
+                }
+                if (mode == 1) { var q = start - (far.x - slop * (if (far.x > 0) 1 else -1)) / p.wide; val end = (list.size - 1).toFloat(); if (q < 0) q *= .3f else if (q > end) q = end + (q - end) * .3f; pos.value = q; c.consume() }
                 if (mode == 2) { val pull = ((far.y - slop) / (120 * p.u)).coerceIn(0f, 1f); deck.tear.value = pull; val n = (pull * 9).toInt(); if (n != ticks) { ticks = n; buzz(Buzz.Tick) }; c.consume() }
+                if (mode == 4) { val q = (if (open) 1f else 0f) - (far.y + (if (far.y < 0) slop else -slop)) / way; deck.turn.value = if (q > 1) 1 + (q - 1) * .15f else q.coerceAtLeast(0f); c.consume() }
             }
-            if (key) deck.press.to(scope, 0f, spring(.75f, 1100f))
+            if (key) deck.press.to(scope, 0f, press)
             val v = track.calculateVelocity()
             when (mode) {
                 0 -> when {
+                    open -> { buzz(Buzz.Lift); deck.turn.to(scope, 0f, Deck.FLIP) }
                     key -> desk.play(k)
-                    k.look == Look.ADVANCE && y > Face.CUT && x > Face.W * .55f -> { buzz(Buzz.Tick); desk.out(k) }
+                    k.look == Look.ADVANCE && y > 40 && x > Face.REMIND.left - 8 -> { buzz(Buzz.Tick); desk.remind(k, !k.remind) }
+                    k.look == Look.ADVANCE && y > 40 -> { buzz(Buzz.Tick); desk.out(k) }
+                    k.look == Look.STRIP && film(k, x, y) != null -> { buzz(Buzz.Tick); deck.choose(k, film(k, x, y)!!) }
                     k.look == Look.PASS && hit(k, x, y) != null -> hit(k, x, y)!!.let { e -> val on = e !in k.pass!!.holes; buzz(if (on) Buzz.Tap else Buzz.Tick); deck.hole = e; deck.punch.value = if (on) 0f else 1f; if (on) deck.punch.to(scope, 1f, tween(720, easing = LinearEasing)) { deck.hole = 0 } else deck.hole = 0; desk.hole(k.pass.show, k.pass.season, e, on) }
-                    x in 0f..Face.W && y in 0f..Face.high(k) + 70 -> { buzz(Buzz.Lift); deck.turn.to(scope, 1f, Deck.FLIP) }
+                    else -> { buzz(Buzz.Lift); deck.turn.to(scope, 1f, Deck.FLIP) }
                 }
-                1 -> { val speed = -v.x / (p.wide * 1.12f); val to = (if (abs(speed) > .55f) (if (speed > 0) floor(pos.value) + 1 else kotlin.math.ceil(pos.value) - 1) else pos.value.roundToInt().toFloat()).coerceIn(start.roundToInt() - 1f, start.roundToInt() + 1f).coerceIn(0f, (list.size - 1).toFloat()); if (to != start) buzz(Buzz.Tick); pos.to(scope, to, Deck.SLIDE, speed) }
+                1 -> { val speed = -v.x / p.wide; val to = (if (abs(speed) > .55f) (if (speed > 0) floor(pos.value) + 1 else kotlin.math.ceil(pos.value) - 1) else pos.value.roundToInt().toFloat()).coerceIn(start.roundToInt() - 1f, start.roundToInt() + 1f).coerceIn(0f, (list.size - 1).toFloat()); if (to != start) buzz(Buzz.Tick); pos.to(scope, to, Deck.SLIDE, speed) }
                 2 -> if (deck.tear.value > .6f || (deck.tear.value > .25f && v.y > 900 * p.d)) tear(k) else deck.tear.to(scope, 0f, Deck.BACK)
-                else -> { if (pos.value != pos.value.roundToInt().toFloat()) pos.to(scope, pos.value.roundToInt().toFloat().coerceIn(0f, (list.size - 1f).coerceAtLeast(0f)), Deck.SLIDE); if (deck.tear.value > 0f) deck.tear.to(scope, 0f, Deck.BACK) }
+                4 -> { val speed = -v.y / way; deck.turn.to(scope, if (abs(speed) > .8f) (if (speed > 0) 1f else 0f) else if (deck.turn.value > (if (open) .7f else .3f)) 1f else 0f, Deck.FLIP, speed.coerceIn(-8f, 8f)) }
+                else -> { if (pos.value != pos.value.roundToInt().toFloat()) pos.to(scope, pos.value.roundToInt().toFloat().coerceIn(0f, (list.size - 1f).coerceAtLeast(0f)), Deck.SLIDE); if (deck.tear.value > 0f) deck.tear.to(scope, 0f, Deck.BACK); if (deck.turn.value != 0f && deck.turn.value != 1f && !deck.turn.moving) deck.turn.to(scope, if (open) 1f else 0f, Deck.FLIP) }
             }
         }
     }
-    val low = with(d) { (p.thumbs - 6 * p.d).toDp() }
-    val front = cards.getOrNull(first)
-    Box(Modifier.fillMaxSize().graphicsLayer { translationX = (1 - come.value) * way * size.width * .5f; alpha = part(come.value, 0f, .7f) }) {
-        Box(Modifier.fillMaxWidth().height(low).then(finger).testTag("pile").semantics {
-            val k = cards.getOrNull(deck.index); contentDescription = if (k == null) "No tickets" else spoken(k); onClick("Turn over") { deck.turn.to(scope, if (deck.turned) 0f else 1f, Deck.FLIP); true }
-        })
+    Box(Modifier.fillMaxSize().graphicsLayer { translationX = (1 - deck.slide.value) * deck.way * size.width }) {
         if (cards.isEmpty()) Nothing(tab, p, deck)
-        for (i in min(first + 3, cards.size - 1) downTo first) key(cards[i].key) { One(cards[i], i, pos, deck, p, if (i == first) hide else emptySet(), front?.let { Face.high(it) < Face.H } == true && i > first) { onUp -> Back(cards[i], p, desk, buzz, onUp) } }
-        if (cards.size > 1) Tiny(cards, pos, deck, p, buzz)
+        for (i in max(0, first - 1)..min(first + 2, cards.size - 1)) key(cards[i].key) { One(cards[i], i, pos, deck, p, if (i == first) hide else emptySet()) }
+        Box(Modifier.fillMaxWidth().height(with(d) { (p.barTop - 6 * p.d).toDp() }).then(finger).testTag("pile").semantics {
+            val k = cards.getOrNull(deck.index); contentDescription = if (k == null) "No tickets" else spoken(k); stateDescription = if (k == null) "" else "${deck.index + 1} / ${cards.size}"; onClick("Pull up the paper") { deck.turn.to(scope, if (deck.turned) 0f else 1f, Deck.FLIP); true }
+        })
+        // what is written on the paper once it's up
+        val up by remember { derivedStateOf { deck.turned } }; val keys = WindowInsets.ime
+        cards.getOrNull(deck.index)?.takeIf { up }?.let { k -> key(k.key) {
+            Box(Modifier.graphicsLayer { val t = deck.turn.value; translationY = (Face.UP + (1 - t) * (p.cut(k) - Face.UP) - lift(p, keys.getBottom(this).toFloat()) * t) * p.u; alpha = part(t, .45f, 1f) * (1 - part(deck.zoom.value, 0f, .3f)) }.fillMaxWidth().height(with(d) { (p.barTop - 10 * p.d - Face.UP * p.u).toDp() })) { Back(k, p, desk, buzz, deck, way = (p.cut(k) - Face.UP) * p.u) { deck.turn.to(scope, 0f, Deck.FLIP) } }
+        } }
     }
 }
 
+/** How far the paper goes further up, so that what is written stays above the keyboard. */
+private fun lift(p: Plan, keys: Float) = (Face.UP + 420 - (p.high - keys) / p.u).coerceIn(0f, Face.UP - 70)
+/** The small poster of a marathon under a finger. */
+private fun film(k: Card, x: Float, y: Float): Int? { val (w, step) = Face.row(k.strip.size); val i = floor((x - 26 + (step - w) / 2) / step).toInt(); return i.takeIf { it in k.strip.indices && y in 68f..226f } }
 private fun dist(x: Float, y: Float, a: Float, b: Float) = kotlin.math.hypot(x - a, y - b)
 /** The hole under a finger. */
-private fun hit(k: Card, x: Float, y: Float): Int? { val s = k.pass ?: return null; val (at, r) = Face.holes(s.size, 0f); val i = at.indices.minByOrNull { dist(x, y, at[it].first, at[it].second) } ?: return null; return (s.from + i).takeIf { dist(x, y, at[i].first, at[i].second) < r * 1.45f } }
+private fun hit(k: Card, x: Float, y: Float): Int? { val s = k.pass ?: return null; val (at, r) = Face.holes(s.size); val i = at.indices.minByOrNull { dist(x, y, at[it].first, at[it].second) } ?: return null; return (s.from + i).takeIf { dist(x, y, at[i].first, at[i].second) < r * 1.45f } }
 internal fun spoken(k: Card) = k.title + when (k.look) {
     Look.WAITING -> ", not used yet"; Look.ADVANCE -> ", comes out in ${k.toGo} days"; Look.HALF -> ", ${k.left} minutes left"; Look.DONE -> ", pull the stub to tear it"; Look.SEEN -> ", ticket ${k.no}"
     Look.PASS -> ", season ${k.pass!!.season}, ${k.pass.holes.size} of ${k.pass.size}"; Look.STRIP -> ", " + k.strip.joinToString { it.title }; Look.LEFT -> ", given up"
 }
 
-/** One ticket of the pile, wherever it is: on top, underneath, on its way out, or shrinking into its place in the overview. */
+/** One ticket of the pile, wherever it is: filling the screen, next to it, or shrinking into its place in the overview. */
 @Composable
-private fun One(k: Card, i: Int, pos: Glide, deck: Deck, p: Plan, veil: Set<Int>, alone: Boolean, back: @Composable (() -> Unit) -> Unit) {
-    val c = LocalContext.current; val pics = posters(k, p.tw.toInt()); val face = remember { Face(c) }; val d = LocalDensity.current; val bg = Bg.toArgb()
-    // whatever changes on a ticket melts into its new look
+private fun One(k: Card, i: Int, pos: Glide, deck: Deck, p: Plan, veil: Set<Int>) {
+    val c = LocalContext.current; val pics = posters(k, p.tw.toInt()); val face = remember { Face(c) }; val d = LocalDensity.current; val bg = Bg.toArgb(); val dark = !Tone.light; val keys = WindowInsets.ime
+    // whatever changes on a ticket melts into its new look; new paper comes up by itself
     var old by remember { mutableStateOf<Card?>(null) }; var now by remember { mutableStateOf(k) }; val melt = remember { Animatable(1f) }
-    if (now != k) { if (now.look != k.look || now.title != k.title || now.play != k.play || now.out != k.out) old = now; now = k }
+    if (now != k) { if ((now.look != k.look && deck.deal.value == 1f) || now.title != k.title || now.play != k.play || now.out != k.out || now.remind != k.remind) old = now; now = k }
     LaunchedEffect(old) { if (old != null) { melt.snapTo(0f); melt.animateTo(1f, tween(300)); old = null } }
-    val lone by animateFloatAsState(if (alone) 1f else 0f, tween(220), label = "alone")
-    val w = p.tw + 2 * p.pad; val h = Face.H * p.u + 2 * p.pad; val mid = (p.pad + 253 * p.u) / h
+    // the time a film would end moves on
+    val time by produceState(System.currentTimeMillis()) { while (true) { delay(60_000 - System.currentTimeMillis() % 60_000); value = System.currentTimeMillis() } }
+    val w = p.tw + 2 * p.pad; val h = p.high + 2 * p.pad
     fun front() = deck.index == i
-    Box(Modifier.requiredSize(with(d) { w.toDp() }, with(d) { h.toDp() }).graphicsLayer {
-        val z = deck.zoom.value; val x0 = p.x - p.pad; val y0 = p.y - p.pad; transformOrigin = TransformOrigin(.5f, mid); cameraDistance = 15f
-        val over = min(pos.value, 0f); val q = i - max(pos.value, 0f); val deep = q.coerceIn(0f, 3f)
-        // on the pile: each one underneath a little smaller and higher; leaving to the left with a turn
-        var s = (Face.W - 24 * deep) / Face.W; var tc = p.y - 11 * p.u * deep; var tx = 0f; var turn = 0f; var a = if (q > 2) 3 - q else 1f
-        if (q < 0) { tx = q * p.wide * 1.12f; turn = q * 8f; tc -= q * 26 * p.u }
-        if (i == 0) { tx -= over * p.wide * 1.12f; turn -= over * 8f }
-        if (q > 0) a *= 1 - lone * min(q, 1f)
-        // dealt from below when the screen opens
-        val deal = deck.deal.value; if (deal < 1f) { val e = 1 - (1 - part(deal, .1f * (2 - deep.coerceAtMost(2f)), .7f + .1f * (3 - deep))).let { it * it * it }; tc += (1 - e) * p.high * .9f; turn += (1 - e) * (if (i % 2 == 0) -9f else 11f) }
+    val hero by remember(i) { derivedStateOf { deck.zoom.value > 0f && deck.index == i } }
+    Box(Modifier.zIndex(if (hero) 1f else 0f).wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(with(d) { w.toDp() }, with(d) { h.toDp() }).graphicsLayer {
+        val z = deck.zoom.value; transformOrigin = TransformOrigin(.5f, (p.pad + Face.PIVOT * p.u) / h); val q = i - pos.value; val last = deck.pile.size - 1
+        // the next one slides over the one that was there, which gives way more slowly
+        var s = 1f; var tc = 0f; var tx = if (q < 0 && !(i == last && pos.value > last)) q * p.wide * .3f else q * p.wide; var a = if (abs(q) >= 1f && z == 0f) 0f else 1f
         if (z != 0f) {
-            // the overview is a board seen from closer by: this ticket keeps to the fingers, the ones under it slide out to their places
-            val hero = deck.card; val hw = p.width(z); val m = p.mix(z); val g = hw / p.cell; val c0 = hero?.let { deck.place(it, p) }; val me = deck.place(k, p)
+            // the overview is a board seen from closer by: this ticket keeps to the fingers, the others slide out to their places
+            val top = deck.card; val hw = p.width(z); val m = p.mix(z); val g = hw / p.cell; val c0 = top?.let { deck.place(it, p) }; val me = deck.place(k, p)
             if (c0 != null && me != null) {
-                val hx = Face.lerp(p.wide / 2, c0.x + p.cell / 2f, m); val hy = Face.lerp(p.y, c0.y, m); val e = if (hero.key == k.key) 1f else smooth(part(z, 0f, .7f)); val tilt = (deck.sheet.spot(k)?.tilt ?: 0f) * m
-                val ex = hx + g * (me.x - c0.x); val ey = hy + g * (me.y - c0.y)
-                s = Face.lerp(s, hw / p.tw, e); tx = Face.lerp(tx, ex - p.wide / 2, e); tc = Face.lerp(tc, ey, e); turn = Face.lerp(turn, tilt, e)
-                // it leans around its own middle, not around that of the large ticket
-                val v = (Face.SH / 2 - 253) * p.u * s * m; val r = tilt * PI.toFloat() / 180; tx += v * sin(r); tc += v * (1 - cos(r))
-                a = max(a, smooth(part(z, 0f, .3f)) * (if (q < 3.01f && q >= 0) 1f else 0f)); if (q > 0 && lone > 0) a = max(a, part(z, .1f, .5f))
+                val hx = Face.lerp(p.wide / 2, c0.x + p.cell / 2f, m); val hy = Face.lerp(0f, c0.y, m); val e = if (top.key == k.key) 1f else smooth(part(z, 0f, .7f))
+                s = Face.lerp(s, hw / p.tw, e); tx = Face.lerp(tx, hx + g * (me.x - c0.x) - p.wide / 2, e); tc = Face.lerp(tc, hy + g * (me.y - c0.y), e)
             } else { a *= 1 - part(z, .05f, .5f); s *= hw / p.tw }
         }
-        val t = if (front()) deck.turn.value else 0f
-        if (t > 0f) { s *= 1 + .05f * sin(PI.toFloat() * t.coerceIn(0f, 1f)); rotationY = t * 180; if (t > .5f) a = 0f }
-        scaleX = s; scaleY = s; rotationZ = turn; alpha = a.coerceIn(0f, 1f)
-        translationX = x0 + tx; translationY = y0 + (tc - p.y) + (s - 1) * 253 * p.u
+        scaleX = s; scaleY = s; alpha = a.coerceIn(0f, 1f)
+        translationX = tx - p.pad; translationY = tc - p.pad + (s - 1) * Face.PIVOT * p.u
     }.drawBehind {
-        face.board = bg; val z = deck.zoom.value; val m = p.mix(z)
-        val mv = if (front()) Moves(deck.tear.value, deck.fall.value, deck.press.value, deck.hole, deck.punch.value, veil) else if (veil.isEmpty()) Moves.NONE else Moves(veil = veil)
+        face.board = bg; face.dark = dark; face.tall = p.tall; face.bar = p.bar; face.now = time; val m = p.mix(deck.zoom.value)
+        val pick = if (k.look == Look.STRIP) deck.film(k) else -1
+        val mv = if (front()) deck.turn.value.let { up -> Moves(deck.tear.value, deck.fall.value, deck.press.value, deck.hole, deck.punch.value, veil, up, if (up > 0f) lift(p, keys.getBottom(this).toFloat()) else 0f, deck.deal.value, pick, deck.pickWas, deck.pick.value) } else Moves(veil = veil, pick = pick)
         drawIntoCanvas { cv ->
             val n = cv.nativeCanvas; n.save(); n.translate(p.pad, p.pad); val o = old
-            // the lower half of a ticket underneath stays out of the gap of a torn one, until the one on top moves away
-            val low = if (i - pos.value <= 0) 1f else max(part(1 - (i - pos.value), 0f, .1f), max(part(z, 0f, .12f), part(deck.turn.value, 0f, .12f)))
-            if (low < 1f) {
-                val y = (Face.CUT - 16) * p.u; val full = Face.H * p.u + p.pad
-                if (low > 0f) { val l = n.saveLayerAlpha(-p.pad, y, p.tw + p.pad, full, (low * 255).toInt()); n.clipRect(-p.pad, y, p.tw + p.pad, full); face.draw(n, k, p.tw, m, pics, mv); n.restoreToCount(l) }
-                n.clipRect(-p.pad, -p.pad, p.tw + p.pad, y)
-            }
-            if (o != null && melt.value < 1f) { face.draw(n, o, p.tw, m, pics, if (k.look == Look.SEEN || k.look == Look.LEFT) GONE else Moves.NONE); val l = n.saveLayerAlpha(-p.pad, -p.pad, p.tw + p.pad, Face.H * p.u + p.pad, (melt.value * 255).toInt()); face.draw(n, k, p.tw, m, pics, mv); n.restoreToCount(l) }
+            if (o != null && melt.value < 1f) { face.draw(n, o, p.tw, m, pics, Moves(up = mv.up, pick = pick)); val l = n.saveLayerAlpha(-p.pad, -p.pad, p.tw + p.pad, p.high + p.pad, (melt.value * 255).toInt()); face.draw(n, k, p.tw, m, pics, mv); n.restoreToCount(l) }
             else face.draw(n, k, p.tw, m, pics, mv)
             n.restore()
         }
     })
-    Below(k, i, pos, deck, p)
-    // its other side
-    val turned by remember(i) { derivedStateOf { deck.turned && front() } }
-    val keys = WindowInsets.ime
-    if (turned) Box(Modifier.graphicsLayer {
-        val t = deck.turn.value; val lift = (p.y + Face.H * p.u + 14 * p.d - (p.high - keys.getBottom(this))).coerceIn(0f, p.y + 60 * p.u) // what is being written stays above the keyboard
-        transformOrigin = TransformOrigin(.5f, .5f); cameraDistance = 15f; rotationY = (t - 1) * 180; val s = 1 + .05f * sin(PI.toFloat() * t.coerceIn(0f, 1f)); scaleX = s; scaleY = s
-        alpha = if (t > .5f && deck.zoom.value < .5f) 1f else 0f; translationX = p.x; translationY = p.y - lift
-    }.requiredSize(with(d) { p.tw.toDp() }, with(d) { (Face.H * p.u).toDp() })) { back { deck.turn.to(deck.scope, 0f, Deck.FLIP) } }
-}
-
-/** The evening of a seen ticket, under it. */
-@Composable
-private fun Below(k: Card, i: Int, pos: Glide, deck: Deck, p: Plan) {
-    if (k.look != Look.SEEN && k.look != Look.STRIP && k.look != Look.LEFT) return
-    val d = LocalDensity.current; val come = remember(k.key) { Animatable(if (deck.held?.key == k.key) 0f else 1f) }
-    LaunchedEffect(k.key) { come.animateTo(1f, tween(420, delayMillis = 60, easing = FastOutSlowInEasing)) }
-    Column(Modifier.graphicsLayer {
-        val q = i - pos.value; alpha = (1 - abs(q) * 1.9f).coerceIn(0f, 1f) * come.value * (1 - part(deck.zoom.value, 0f, .22f)) * (1 - part(deck.turn.value, 0f, .4f)) * part(deck.deal.value, .7f, 1f)
-        translationX = p.x + q * 90 * p.u; translationY = p.y + Face.high(k) * p.u + 20 * p.u + (1 - come.value) * 14 * p.u
-    }.width(with(d) { p.tw.toDp() }).padding(horizontal = 2.dp)) {
-        Text(k.day?.format(DATE) ?: if (k.look == Look.LEFT) "You gave up on it" else "", style = sans(20f, Ink, FontWeight.SemiBold, -.015f), maxLines = 1)
-        val r = k.run
-        Row(Modifier.fillMaxWidth().padding(top = 5.dp)) {
-            val l = when { k.look == Look.STRIP -> "${k.strip.size} MOVIES · ${spell(k.minutes)}"; k.look == Look.LEFT -> ""; r == null -> length(k.minutes) ?: ""; r.sittings.size > 1 -> "OVER ${r.sittings.size} NIGHTS"; else -> "${Face.clock(r.start)} – ${Face.clock(r.end)}" }
-            Text(l, style = mono(11f, Mut, .05f), modifier = Modifier.weight(1f), maxLines = 1); if (k.look == Look.SEEN && k.times > 1) Text("${nth(k.times)} TIME", style = mono(11f, Mut, .05f), maxLines = 1)
-        }
-        if (r != null && k.look == Look.SEEN) Evening(r, Modifier.padding(top = 9.dp).fillMaxWidth().height(6.dp), Ink)
-    }
 }
 
 internal fun nth(n: Int) = "$n" + when { n % 100 in 11..13 -> "TH"; n % 10 == 1 -> "ST"; n % 10 == 2 -> "ND"; n % 10 == 3 -> "RD"; else -> "TH" }
@@ -454,49 +443,26 @@ internal fun Evening(r: Run, modifier: Modifier, ink: Color) = Canvas(modifier) 
         from.forEach { b -> val l = x + (b.from - n.start) * px; val e = x + (b.to - n.start) * px; drawLine(ink, Offset(l + o, o), Offset(max(e - o, l + o + .1f), o), size.height, StrokeCap.Round) }; x += (n.end - n.start) * px + gap }
 }
 
-/** Where a pile will be. */
+/** Where a pile will be: only its paper is there. */
 @Composable
 private fun Nothing(tab: Int, p: Plan, deck: Deck) {
-    val d = LocalDensity.current; val c = Mut
-    val (a, b) = listOf("Nothing half way" to "A movie or show you begin in Tonight\nshows up here.", "Nothing waiting" to "Add a movie, a show or an anime\nwith the + key.", "No season passes" to "Add a show or an anime with the + key,\nor watch one in Tonight.", "Nothing seen yet" to "Tear your first ticket and\nit is kept here.")[tab]
-    Box(Modifier.offset { IntOffset(p.x.toInt(), p.y.toInt()) }.size(with(d) { p.tw.toDp() }, with(d) { (Face.H * p.u).toDp() }).graphicsLayer { alpha = 1 - part(deck.zoom.value, 0f, .5f) }.drawBehind {
-        drawPath(androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, androidx.compose.ui.geometry.CornerRadius(16 * p.u))) }, c.copy(alpha = .5f), style = Stroke(1.4.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 5.dp.toPx()))))
-        val y = Face.CUT * p.u; drawLine(c.copy(alpha = .4f), Offset(12 * p.u, y), Offset(size.width - 12 * p.u, y), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx())))
-    }) { Column(Modifier.align(Alignment.TopCenter).padding(top = with(d) { (150 * p.u).toDp() }), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(a, style = sans(20f, Ink, FontWeight.SemiBold)); Text(b, style = sans(14.5f, Mut), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
-    } }
+    val d = LocalDensity.current
+    val (a, b) = listOf("Nothing half way" to "A movie or show you begin in Tonight shows up here.", "Nothing waiting" to "Add a movie, a show or an anime with the + key.", "No season passes" to "Add a show or an anime with the + key, or watch one in Tonight.", "Nothing seen yet" to "Tear your first ticket and it is kept here.")[tab]
+    val y = (p.bar - 216) * p.u
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1 - part(deck.zoom.value, 0f, .5f) }.board()) {
+        Box(Modifier.offset { IntOffset(0, y.toInt()) }.fillMaxWidth().height(with(d) { (p.high - y).toDp() }).sheet(p.u))
+        Column(Modifier.offset { IntOffset(0, (y + 40 * p.u).toInt()) }.padding(horizontal = 24.dp)) { Text(a, style = sans(26f, Ink, spacing = -.02f)); Text(b, style = sans(15.5f, Mut), modifier = Modifier.padding(top = 8.dp)) }
+    }
 }
 
-/** Everything in this pile, tiny; the one on top stands up. It can be pushed along. */
+/** Ticket paper with its perforated upper edge, lying on whatever is there. [both]: the lower edge too. */
 @Composable
-private fun Tiny(cards: List<Card>, pos: Glide, deck: Deck, p: Plan, buzz: (Buzz) -> Unit) {
-    val c = LocalContext.current; val face = remember { Face(c) }; val ink = Ink; val step = 54 * p.d; val w = 46 * p.d; val h = 62 * p.d; val list by rememberUpdatedState(cards); val round by Posters.round.collectAsState()
-    fun left(at: Float, n: Int): Float { val all = n * step - 8 * p.d; return if (all <= p.wide - 40 * p.d) (p.wide - all) / 2 else (p.wide / 2 - w / 2 - at * step).coerceIn(p.wide - 20 * p.d - all, 20 * p.d) }
-    val from by remember { derivedStateOf { ((-left(pos.value, list.size)) / step).toInt() / 4 * 4 } }; val many = (p.wide / step).toInt() + 6
-    val pics by produceState(emptyMap<String, Bitmap?>(), cards, from, round) { val near = cards.subList(from.coerceIn(0, cards.size), (from + many).coerceIn(0, cards.size)); value = near.associate { it.poster to Posters.now(it.poster) }; value = withContext(Dispatchers.IO) { near.associate { it.poster to Posters.load(c, it.poster, w.toInt()) } } }
-    Canvas(Modifier.offset { IntOffset(0, (p.thumbs - 10 * p.d).toInt()) }.fillMaxWidth().height(90.dp).graphicsLayer { alpha = (1 - part(deck.zoom.value, 0f, .25f)) * part(deck.deal.value, .55f, .95f); translationY = (1 - part(deck.deal.value, .5f, 1f)).let { it * it } * 30.dp.toPx() + part(deck.zoom.value, 0f, .3f) * 20.dp.toPx() }.testTag("tiny").pointerInput(p) {
-        awaitEachGesture {
-            val down = awaitFirstDown(); if (deck.zoom.value > .02f || deck.turned) return@awaitEachGesture
-            val start = pos.value; val track = VelocityTracker(); var moved = false; var seen = start.roundToInt(); val end = (list.size - 1).toFloat(); val wasLeft = left(start, list.size)
-            while (true) {
-                val c0 = awaitPointerEvent().changes.firstOrNull { it.id == down.id }; if (c0 == null || c0.isConsumed) { moved = true; break }
-                track.addPosition(c0.uptimeMillis, c0.position); val dx = c0.position.x - down.position.x
-                if (!c0.pressed) break
-                if (!moved && abs(dx) > viewConfiguration.touchSlop) moved = true
-                if (moved) { pos.value = (start - dx / step).coerceIn(0f, end); pos.value.roundToInt().let { if (it != seen) { seen = it; buzz(Buzz.Tick) } }; c0.consume() }
-            }
-            if (!moved) { val i = ((down.position.x - wasLeft) / step).toInt(); if (down.position.x >= wasLeft && i in list.indices) { buzz(Buzz.Tick); deck.go(i) } }
-            else { val v = -track.calculateVelocity().x / step; pos.to(deck.scope, (pos.value + v * .16f).roundToInt().toFloat().coerceIn(0f, end), Deck.SLIDE, v) }
-        }
-    }) {
-        val l = left(pos.value.coerceIn(0f, (list.size - 1f).coerceAtLeast(0f)), list.size)
-        drawIntoCanvas { cv -> val n = cv.nativeCanvas
-            for (i in max(0, ((-l) / step).toInt() - 1)..min(list.size - 1, ((p.wide - l) / step).toInt() + 1)) {
-                val up = (1 - abs(i - pos.value)).coerceIn(0f, 1f); val x = l + i * step; val y = 10 * p.d + 8 * p.d * (1 - up)
-                n.save(); n.translate(x, y); face.tiny(n, list[i], w, h, pics[list[i].poster] ?: Posters.now(list[i].poster), p.d); n.restore()
-                if (up > 0) drawLine(ink.copy(alpha = up), Offset(x + w / 2 - 7.5f * p.d * up, 80 * p.d), Offset(x + w / 2 + 7.5f * p.d * up, 80 * p.d), 3 * p.d, StrokeCap.Round)
-            }
-        }
+internal fun Modifier.sheet(u: Float, both: Boolean = false): Modifier {
+    val c = Color(Face.paper(!Tone.light))
+    return drawWithCache {
+        val path = android.graphics.Path().apply { moveTo(0f, 0f); Face.scallop(this, 0f, size.width, 18 * u, 5 * u); lineTo(size.width, size.height); if (both) { val low = android.graphics.Path().apply { moveTo(0f, 0f); Face.scallop(this, 0f, size.width, 18 * u, 5 * u); lineTo(size.width, 30 * u); lineTo(0f, 30 * u); close(); transform(android.graphics.Matrix().apply { setScale(1f, -1f); postTranslate(0f, size.height) }) }; lineTo(size.width, size.height - 20 * u); lineTo(0f, size.height - 20 * u); close(); op(low, android.graphics.Path.Op.UNION) } else { lineTo(0f, size.height); close() } }.asComposePath()
+        val lip = Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = .22f), startY = -14 * u, endY = 0f)
+        onDrawBehind { drawRect(lip, Offset(0f, -14 * u), androidx.compose.ui.geometry.Size(size.width, 14 * u)); drawPath(path, c) }
     }
 }
 
@@ -504,11 +470,12 @@ private fun Tiny(cards: List<Card>, pos: Glide, deck: Deck, p: Plan, buzz: (Buzz
 internal object Small {
     private val kept = object : LruCache<String, Bitmap>(80 * 1024) { override fun sizeOf(k: String, b: Bitmap) = b.byteCount / 1024 }
     private val face = ThreadLocal<Face>()
-    fun now(k: Card, px: Int): Bitmap? = kept["${k.hashCode()} $px ${Posters.round.value}"]
-    suspend fun make(c: android.content.Context, k: Card, px: Int): Bitmap = now(k, px) ?: withContext(Dispatchers.Default) {
-        val name = "${k.hashCode()} $px ${Posters.round.value}"
+    private fun name(k: Card, px: Int, dark: Boolean) = "${k.hashCode()} $px $dark ${Posters.round.value}"
+    fun now(k: Card, px: Int, dark: Boolean): Bitmap? = kept[name(k, px, dark)]
+    suspend fun make(c: android.content.Context, k: Card, px: Int, dark: Boolean): Bitmap = now(k, px, dark) ?: withContext(Dispatchers.Default) {
+        val name = name(k, px, dark)
         val f = face.get() ?: Face(c.applicationContext).also(face::set)
-        f.small(k, px, Posters.of(k).map { Posters.load(c, it, px) }).also { it.prepareToDraw(); kept.put(name, it) }
+        f.dark = dark; f.small(k, px, Posters.of(k).map { Posters.load(c, it, px) }).also { it.prepareToDraw(); kept.put(name, it) }
     }
 }
 
@@ -520,32 +487,33 @@ private fun Overview(deck: Deck, p: Plan, buzz: (Buzz) -> Unit) {
         val z = deck.zoom.value; if (z == 0f && !deck.zoom.moving) { alpha = 0f; return@graphicsLayer }
         alpha = smooth(part(z, .06f, .5f)); transformOrigin = TransformOrigin(0f, 0f)
         val hero = deck.card; val c0 = hero?.let { deck.place(it, p) }
-        if (z != 1f && c0 != null) { val m = p.mix(z); val g = p.width(z) / p.cell; scaleX = g; scaleY = g; translationX = Face.lerp(p.wide / 2, c0.x + p.cell / 2f, m) - g * (c0.x + p.cell / 2f); translationY = Face.lerp(p.y, c0.y, m) - g * c0.y }
+        if (z != 1f && c0 != null) { val m = p.mix(z); val g = p.width(z) / p.cell; scaleX = g; scaleY = g; translationX = Face.lerp(p.wide / 2, c0.x + p.cell / 2f, m) - g * (c0.x + p.cell / 2f); translationY = Face.lerp(0f, c0.y, m) - g * c0.y }
         else if (z != 1f) { val g = Face.lerp(1.3f, 1f, z.coerceIn(0f, 1.2f)); scaleX = g; scaleY = g; translationX = p.wide / 2 * (1 - g); translationY = p.high / 2 * (1 - g) }
     }.testTag("all"), deck.grid, contentPadding = PaddingValues(start = side, end = side, top = with(d) { p.head.toDp() }, bottom = with(d) { (p.high - p.barTop).toDp() } + 24.dp), userScrollEnabled = !deck.near) {
         itemsIndexed(deck.sheet.lines, { _, l -> l.key }, { _, l -> l::class }) { _, l ->
             when (l) {
                 is Head -> Row(Modifier.fillMaxWidth().padding(top = if (l.first) 8.dp else 22.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) { Text(l.name, style = sans(17f, if (l.name == "Now") com.stickerbook.app.spend.Red else Ink, FontWeight.SemiBold), modifier = Modifier.weight(1f)); Text(l.words, style = mono(9.5f, Mut)) }
                 is Switch -> OptionSlider(listOf("LATEST", "BEST"), if (deck.best) 1 else 0, { buzz(Buzz.Tick); deck.best = it == 1 }, Modifier.padding(top = 26.dp).fillMaxWidth())
-                is Row3 -> Row(Modifier.padding(bottom = with(d) { p.rowGap.toDp() }), horizontalArrangement = Arrangement.spacedBy(with(d) { p.gap.toDp() })) { l.cards.forEachIndexed { i, k -> key(k.key) { Cell(k, p, deck, Sheet.tilt(l.at + i), if (l.rank > 0) l.rank + i else 0, buzz) } } }
+                is Row3 -> Row(Modifier.padding(bottom = with(d) { p.rowGap.toDp() }), horizontalArrangement = Arrangement.spacedBy(with(d) { p.gap.toDp() })) { l.cards.forEachIndexed { i, k -> key(k.key) { Cell(k, p, deck, if (l.rank > 0) l.rank + i else 0, buzz) } } }
             }
         }
     }
 }
 
 @Composable
-private fun Cell(k: Card, p: Plan, deck: Deck, tilt: Float, rank: Int, buzz: (Buzz) -> Unit) {
+private fun Cell(k: Card, p: Plan, deck: Deck, rank: Int, buzz: (Buzz) -> Unit) {
     val c = LocalContext.current; val d = LocalDensity.current; val round by Posters.round.collectAsState(); val src = remember { MutableInteractionSource() }
-    val at = remember(k, p.cell, round) { Small.now(k, p.cell) }; val b by produceState(at, k, p.cell, round) { if (at != null) value = at else value = Small.make(c, k, p.cell) }
+    val dark = !Tone.light
+    val at = remember(k, p.cell, round, dark) { Small.now(k, p.cell, dark) }; val b by produceState(at, k, p.cell, round, dark) { value = at ?: Small.make(c, k, p.cell, dark) }
     val come by animateFloatAsState(if (b == null) 0f else 1f, tween(if (at == null) 180 else 0), label = "cell")
-    Box(rememberPressScale(src, .95f).size(with(d) { p.cell.toDp() }, with(d) { p.cellHigh.toDp() }).graphicsLayer {
+    Box(rememberPressScale(src, .95f).size(with(d) { p.cell.toDp() }, with(d) { p.cellHigh(k).toDp() }).graphicsLayer {
         // while it grows or shrinks, the ticket of the pile is drawn instead
-        val away = deck.near && deck.pile.let { l -> (deck.index..min(deck.index + 3, l.size - 1)).any { i -> l[i].key == k.key || l[i].strip.any { it.key == k.key } } }
-        alpha = if (away) 0f else come; rotationZ = tilt
+        val away = deck.near && deck.pile.let { l -> (max(0, deck.index - 1)..min(deck.index + 2, l.size - 1)).any { i -> l[i].key == k.key || l[i].strip.any { it.key == k.key } } }
+        alpha = if (away) 0f else come
     }.clickable(src, null) { buzz(Buzz.Lift); deck.open(k) }.semantics { contentDescription = spoken(k) }.drawBehind {
         b?.let { val e = (it.width - p.cell) / 2; drawImage(it.asImageBitmap(), dstOffset = IntOffset(-e, -e), dstSize = IntSize(it.width, it.height)) }
     }) {
-        if (rank > 0) Box(Modifier.padding(8.dp).size(22.dp).shadow(2.dp, CircleShape).background(Color(Face.PAPER), CircleShape), contentAlignment = Alignment.Center) { Text("$rank", style = mono(10.5f, Color(0xFF26251F), 0f)) }
+        if (rank > 0) Box(Modifier.padding(8.dp).size(22.dp).shadow(2.dp, CircleShape).background(Color(Face.paper(false)), CircleShape), contentAlignment = Alignment.Center) { Text("$rank", style = mono(10.5f, Color(0xFF26251F), 0f)) }
     }
 }
 

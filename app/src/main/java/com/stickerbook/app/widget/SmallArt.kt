@@ -173,28 +173,13 @@ object SmallArt {
     val GLASS = RectF(9f, 9f, 163f, 71f)
 
     // ---- tickets ----
-    /** The film seen last. */
-    fun ticket(c: Context, w: Float, h: Float, shape: Shape, t: Ticket?, dark: Boolean, hour: Float = TodoArt.hourNow(), poster: (Ticket, Int) -> Bitmap? = { x, px -> TicketArt.poster(c, x.id, px) }) = Small.draw(c, w, h, shape, dark, hour) { cv, p, _, px ->
-        val wide = shape == Shape.WIDE; val tw = if (wide) 148f else 54f; val th = if (wide) 56f else 154f; val cut = if (wide) 110f else 118f
-        cv.translate(if (wide) 12f else 13f, 12f); cv.rotate(if (wide) -2.5f else 2f, tw / 2, th / 2)
-        val s = TicketArt.shape(tw, th, cut, !wide, 5f)
-        if (t == null) {
-            cv.drawPath(s, line(p.mut, 1.2f).apply { alpha = 130; pathEffect = DashPathEffect(floatArrayOf(4f, 4f), 0f) })
-            val f = TodoFonts.semibold(c)
-            if (wide) text(cv, "No films yet", cut / 2, th / 2, 14f, cut - 14f, f, p.ink) else { text(cv, "No films", tw / 2, cut / 2 - 7f, 12f, tw - 8f, f, p.ink); text(cv, "yet", tw / 2, cut / 2 + 7f, 12f, tw - 8f, f, p.ink) }
-            return@draw
-        }
-        TicketArt.paper(cv, s) {
-            val room = if (wide) cut else tw
-            TicketArt.picture(cv, if (wide) RectF(0f, 0f, cut, th) else RectF(0f, 0f, tw, cut), poster(t, (room * px).toInt()))
-            val q = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = -1; typeface = TicketArt.title(c); letterSpacing = .02f }
-            val l = TicketArt.lines(t.title.uppercase(), q, room - (if (wide) 15f else 8f), if (wide) floatArrayOf(15.5f, 13f, 10.5f, 8f) else floatArrayOf(15f, 13.5f, 11.5f, 9f))
-            val base = if (wide) 47f else 108f
-            if (!wide) q.textAlign = Paint.Align.CENTER
-            l.forEachIndexed { i, x -> cv.drawText(x, if (wide) 8f else tw / 2, base - (l.size - 1 - i) * q.textSize * 1.08f, q) }
-            cv.drawPath(Path().apply { if (wide) { moveTo(cut, 7f); lineTo(cut, th - 7f) } else { moveTo(7f, cut); lineTo(tw - 7f, cut) } }, TicketArt.tear)
-            TicketArt.bars(cv, if (wide) RectF(121f, 7f, 137f, 49f) else RectF(7f, 128f, 47f, 145f), wide, t.no)
-        }
+    /** The film seen last: its poster and the day. */
+    fun ticket(c: Context, w: Float, h: Float, shape: Shape, t: Ticket?, dark: Boolean, hour: Float = TodoArt.hourNow(), poster: (Ticket, Int) -> Bitmap? = { x, px -> TicketArt.poster(c, x.id, px) }) = Small.draw(c, w, h, shape, dark, hour) { cv, p, a, px ->
+        val wide = shape == Shape.WIDE; val cut = if (wide) a.right - 54f else a.bottom - 58f
+        TicketArt.ticket(c, cv, a, cut, !wide, t, t?.let { poster(it, ((if (wide) cut - a.left else a.width()) * px).toInt()) }, dark, p)
+        val x = if (wide) (cut + a.right) / 2 + 1f else a.centerX(); val y = if (wide) a.centerY() - 19f else (cut + a.bottom) / 2 - 17f
+        if (t != null) TicketArt.date(c, cv, x, y, 28f, t, p)
+        else { val f = TodoFonts.semibold(c); if (wide) { text(cv, "No films yet", (a.left + cut) / 2, a.centerY(), 14f, cut - a.left - 14f, f, p.ink) } else { text(cv, "No films", a.centerX(), (a.top + cut) / 2 - 7f, 13f, a.width() - 10f, f, p.ink); text(cv, "yet", a.centerX(), (a.top + cut) / 2 + 8f, 13f, a.width() - 10f, f, p.ink) } }
     }
 
     // ---- film roll ----

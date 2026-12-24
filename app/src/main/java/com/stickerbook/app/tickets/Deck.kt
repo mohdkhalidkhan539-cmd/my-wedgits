@@ -3,12 +3,14 @@ package com.stickerbook.app.tickets
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
@@ -40,23 +42,21 @@ class Glide(start: Float = 0f) {
 }
 
 /** Where everything lies on this screen, in pixels. [d]: pixels in a dp. */
-class Plan(val wide: Float, val high: Float, top: Float, bottom: Float, val d: Float) {
-    /** the header ends here */
-    val head = top + 52 * d
+class Plan(val wide: Float, val high: Float, val top: Float, bottom: Float, val d: Float) {
+    /** the overview begins here */
+    val head = top + 10 * d
     val barTop = high - bottom - (20 + 52) * d
-    private val room = barTop - 16 * d - 76 * d - 26 * d - (head + 26 * d)
-    /** one unit of a large ticket */
-    val u = min((wide - 76 * d) / Face.W, room / Face.H)
-    private val spare = (room - Face.H * u).coerceAtLeast(0f)
-    val tw = Face.W * u
-    val x = (wide - tw) / 2
-    val y = head + 26 * d + min(spare * .35f, 34 * d)
-    val thumbs = y + Face.H * u + 26 * d + min(spare * .25f, 24 * d)
+    /** one unit of a large ticket, which is as large as the screen */
+    val u = wide / Face.W
+    val tall = high / u; val bar = barTop / u
+    val tw = wide
+    fun cut(k: Card) = Face.cut(k, bar)
     /** the room around a ticket that its shadow needs */
-    val pad = 30 * u
-    val side = 22 * d; val gap = 10 * d; val rowGap = 16 * d
+    val pad = 24 * u
+    val side = 20 * d; val gap = 12 * d; val rowGap = 16 * d
     val cell = ((wide - 2 * side - 2 * gap) / 3).toInt()
     val cellHigh = cell * Face.SH / Face.W
+    fun cellHigh(k: Card) = if (Face.loose(k)) cell * Face.SHORT / Face.W else cellHigh
     /** from the large width to the small one, the way fingers feel it */
     val range = ln(tw / cell)
     fun width(zoom: Float) = tw * exp(-range * zoom)
@@ -65,15 +65,13 @@ class Plan(val wide: Float, val high: Float, top: Float, bottom: Float, val d: F
 }
 
 /** A ticket's place in the overview. */
-class Spot(val row: String, val item: Int, val col: Int, val tilt: Float)
+class Spot(val row: String, val item: Int, val col: Int)
 
 /** What the overview shows from the top down. */
 sealed interface Line { val key: String; val tab: Int }
 data class Head(val name: String, val words: String, override val tab: Int, val first: Boolean) : Line { override val key get() = "h:$name" }
 data class Row3(val cards: List<Card>, override val tab: Int, val rank: Int, val at: Int) : Line { override val key get() = "r:$rank:${cards.first().key}" }
 data object Switch : Line { override val key = "switch"; override val tab = 3 }
-
-private val TILT = floatArrayOf(-1.8f, 1.2f, -1f, 1.6f, -1.4f, .9f, -.8f, 1.5f, -1.7f)
 
 /** The overview's lines, and where each ticket is in them. */
 class Sheet(box: Box, best: Boolean) {
@@ -85,7 +83,7 @@ class Sheet(box: Box, best: Boolean) {
             l += Head(p.name, p.words, p.tab, l.isEmpty())
             p.cards.chunked(3).forEachIndexed { i, row ->
                 val r = Row3(row, p.tab, if (ranked) i * 3 + 1 else 0, n); n += row.size
-                row.forEachIndexed { c, k -> spots.getOrPut(k.key) { Spot(r.key, l.size, c, tilt(r.at + c)) } }
+                row.forEachIndexed { c, k -> spots.getOrPut(k.key) { Spot(r.key, l.size, c) } }
                 l += r
             }
         }
@@ -98,7 +96,6 @@ class Sheet(box: Box, best: Boolean) {
     }
     /** A film of a strip may stand by itself there, and the other way round. */
     fun spot(k: Card): Spot? = spots[k.key] ?: k.strip.firstNotNullOfOrNull { spots[it.key] }
-    companion object { fun tilt(i: Int) = TILT[i % 9] }
 }
 
 /** What the screen is showing, and everything that moves on it. */
@@ -113,12 +110,19 @@ class Deck(val scope: CoroutineScope, val grid: LazyListState) {
     /** 0: one large ticket. 1: all of them. */
     val zoom = Glide()
     var held by mutableStateOf<Held?>(null)
-    /** 0: the front, 1: the back */
+    /** 0: the poster, 1: the paper pulled up over it */
     val turn = Glide(); val turned by derivedStateOf { turn.value > 0f }
     val tear = Glide(); val fall = Glide(); val press = Glide(); val punch = Glide(1f)
     var hole by mutableIntStateOf(0)
-    /** the tickets being dealt when the screen opens */
+    /** the paper coming in from below: when the screen opens, and once the old one is torn off */
     val deal = Glide()
+    /** the film of a marathon that is large; it changes places with the one before it */
+    val picks = mutableStateMapOf<String, Int>(); val pick = Glide(1f); var pickWas by mutableIntStateOf(-1)
+    /** the pile that was there before slides away under the new one */
+    data class Ghost(val card: Card?, val up: Float)
+    var ghost by mutableStateOf<Ghost?>(null); val slide = Glide(1f)
+    /** something with its own upper edge lies over everything: whether the clock has to be dark there */
+    var above by mutableStateOf<Boolean?>(null)
     /** the overview has been put together: not needed for the first picture */
     var ready by mutableStateOf(false)
     var best by mutableStateOf(false)
@@ -158,7 +162,13 @@ class Deck(val scope: CoroutineScope, val grid: LazyListState) {
         .minByOrNull { k -> place(k, p)?.let { (it + Offset(p.cell / 2f, p.cellHigh / 2) - at).getDistance() } ?: Float.MAX_VALUE }
 
     /** Another pile, from the side its name is on. */
-    fun pick(i: Int) { if (i == tab) return; way = if (i > tab) 1 else -1; held = null; turn.value = 0f; tear.value = 0f; fall.value = 0f; tab = i }
+    fun pick(i: Int) {
+        if (i == tab) return
+        way = if (i > tab) 1 else -1; if (zoom.value == 0f && tab >= 0) { ghost = Ghost(card, turn.value.coerceIn(0f, 1f)); slide.value = 0f; slide.to(scope, 1f, PAGE) { ghost = null } }
+        held = null; turn.value = 0f; tear.value = 0f; fall.value = 0f; tab = i
+    }
+    fun film(k: Card) = picks[k.key]?.coerceIn(k.strip.indices) ?: k.strip.lastIndex
+    fun choose(k: Card, i: Int) { val was = film(k); if (i == was) return; pickWas = was; picks[k.key] = i; pick.value = 0f; pick.to(scope, 1f, tween(260)) }
     /** To a ticket of this pile: near ones glide by, far ones are skipped. */
     fun go(i: Int) { val q = pos[tab]; if (abs(q.value - i) > 4) q.value = if (i > q.value) i - 3f else i + 3f; q.to(scope, i.toFloat(), SLIDE) }
     fun jump(line: Int) { scope.launch { grid.animateScrollToItem(line) } }
@@ -169,8 +179,10 @@ class Deck(val scope: CoroutineScope, val grid: LazyListState) {
 
     companion object {
         val ZOOM = spring<Float>(dampingRatio = .86f, stiffness = 210f, visibilityThreshold = .0004f)
-        val SLIDE = spring<Float>(dampingRatio = .84f, stiffness = 260f, visibilityThreshold = .0006f)
-        val FLIP = spring<Float>(dampingRatio = .8f, stiffness = 130f, visibilityThreshold = .001f)
+        val SLIDE = spring<Float>(dampingRatio = .95f, stiffness = 260f, visibilityThreshold = .0006f)
+        val FLIP = spring<Float>(dampingRatio = .9f, stiffness = 240f, visibilityThreshold = .0008f)
+        val PAGE = spring<Float>(dampingRatio = 1f, stiffness = 260f, visibilityThreshold = .0006f)
+        val RISE = spring<Float>(dampingRatio = .86f, stiffness = 170f, visibilityThreshold = .001f)
         val BACK = spring<Float>(dampingRatio = .5f, stiffness = 420f, visibilityThreshold = .001f)
     }
 }

@@ -8,7 +8,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.TouchInjectionScope
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -27,6 +26,7 @@ import com.stickerbook.app.links.LinkArt
 import com.stickerbook.app.screenRule
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import androidx.compose.ui.test.assert
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -57,6 +57,7 @@ class TicketsScreenTest {
         at(a).let { (l, r) -> down(0, l); down(1, r) }; for (i in 1..12) { at(a + (b - a) * i / 12).let { (l, r) -> updatePointerTo(0, l); updatePointerTo(1, r); move(16) } }; up(0); up(1)
     }
 
+    private fun count(s: String) { ui.onNodeWithTag("pile").assert(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, s)) }
     private fun screen(work: () -> Unit) {
         runBlocking {
             Library.update(ctx) { LibraryData(stickers = MadeUp.every, collections = it.collections) }; TicketStore.update(ctx) { MadeUp.kept.copy(films = MadeUp.kept.films.mapValues { (_, e) -> e.copy(looked = 1) }, shows = MadeUp.kept.shows.map { it.copy(looked = System.currentTimeMillis()) }) }
@@ -67,19 +68,19 @@ class TicketsScreenTest {
 
     @Test
     fun pullingTheStubMakesItSeenAndCanBeUndone() = screen {
-        ui.onNodeWithTag("tab1").performClick(); rest(); ui.onNodeWithTag("count").assertTextEquals("1 / 6")
+        ui.onNodeWithTag("tab1").performClick(); rest(); count("1 / 6")
         // a short pull lets go again
-        pile { down(Offset(180f, 540f)); for (i in 1..6) moveBy(Offset(0f, 7f), 16); up() }; assertEquals(0L, sticker("mango").watched)
-        pile { down(Offset(180f, 540f)); for (i in 1..12) moveBy(Offset(0f, 14f), 16); up() }
+        pile { down(Offset(150f, 640f)); for (i in 1..6) moveBy(Offset(0f, 7f), 16); up() }; assertEquals(0L, sticker("mango").watched)
+        pile { down(Offset(150f, 640f)); for (i in 1..12) moveBy(Offset(0f, 14f), 16); up() }
         assertTrue("seen", sticker("mango").watched > 0); ui.onNode(hasContentDescription("Mango Summer, ticket", substring = true)).assertExists()
         ui.onNodeWithText("SEEN TODAY · UNDO").performClick(); rest(); assertEquals(0L, sticker("mango").watched)
     }
 
     @Test
     fun swipeTurnAndWrite() = screen {
-        ui.onNodeWithTag("tab3").performClick(); rest(); ui.onNodeWithTag("count").assertTextEquals("1 / 7")
-        pile { down(Offset(300f, 300f)); for (i in 1..8) moveBy(Offset(-26f, 0f), 16); up() }; ui.onNodeWithTag("count").assertTextEquals("2 / 7")
-        pile { down(Offset(100f, 300f)); for (i in 1..8) moveBy(Offset(26f, 0f), 16); up() }; ui.onNodeWithTag("count").assertTextEquals("1 / 7")
+        ui.onNodeWithTag("tab3").performClick(); rest(); count("1 / 7")
+        pile { down(Offset(300f, 300f)); for (i in 1..8) moveBy(Offset(-26f, 0f), 16); up() }; count("2 / 7")
+        pile { down(Offset(100f, 300f)); for (i in 1..8) moveBy(Offset(26f, 0f), 16); up() }; count("1 / 7")
         pile { click(Offset(120f, 300f)) }; ui.onNodeWithTag("thought").performTextInput("Wow."); rest(1600); assertEquals("Wow.", sticker("bus").note)
         ui.onNodeWithTag("COLLECTION").performClick(); rest(); assertEquals("bus", shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity.getStringExtra(OpenScreen.FILM))
     }
@@ -89,15 +90,15 @@ class TicketsScreenTest {
         ui.onNodeWithTag("tab1").performClick(); rest(); pinch(260f, 60f)
         assertTrue("one is gone", ui.onAllNodesWithTag("pile").fetchSemanticsNodes().isEmpty()); ui.onNodeWithTag("tab0").performClick(); rest()
         ui.onNode(hasContentDescription("Copper Moon", substring = true)).performClick(); rest(2000)
-        ui.onNodeWithTag("count").assertTextEquals("1 / 3"); assertTrue(ui.onAllNodesWithTag("pile").fetchSemanticsNodes().isNotEmpty())
+        count("1 / 3"); assertTrue(ui.onAllNodesWithTag("pile").fetchSemanticsNodes().isNotEmpty())
         // a small pinch springs back
         pinch(260f, 235f); assertTrue(ui.onAllNodesWithTag("pile").fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test
     fun punchingAnEpisodeAndGivingUp() = screen {
-        ui.onNodeWithTag("tab2").performClick(); rest(); val (at, _) = Face.holes(25, 0f); val p = Plan(390f, 844f, 0f, 0f, 1f); val (x, y) = at[5]
-        pile { click(Offset(p.x + x * p.u, p.y + y * p.u)) }; assertTrue(TicketStore.state.value!!.shows.first { it.id == "imdb:tt7" }.hand["1:31"]!! > 0)
+        ui.onNodeWithTag("tab2").performClick(); rest(); val (at, _) = Face.holes(25); val p = Plan(390f, 844f, 0f, 0f, 1f); val (x, y) = at[5]
+        pile { click(Offset(x * p.u, (p.bar - 364 + y) * p.u)) }; assertTrue(TicketStore.state.value!!.shows.first { it.id == "imdb:tt7" }.hand["1:31"]!! > 0)
         ui.onNodeWithTag("tab0").performClick(); rest(); pile { click(Offset(120f, 300f)) }; ui.onNodeWithTag("GIVE UP").performClick(); rest(2000)
         assertTrue(TicketStore.state.value!!.films["moon"]!!.gaveUp > 0); assertTrue(ui.onAllNodesWithText("Copper Moon").fetchSemanticsNodes().isEmpty())
     }

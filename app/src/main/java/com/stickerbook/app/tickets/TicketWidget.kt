@@ -26,7 +26,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.math.roundToInt
 
-/** A pile of cinema tickets: a tap brings the next film to the top, the round key opens the ticket box. */
+/** A cinema ticket, poster and paper: a tap brings the next film, the round key opens the ticket box. */
 class TicketWidget : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = later { Pile.draw(c.applicationContext) }
     override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: Bundle) = later { Pile.draw(c.applicationContext) }
@@ -81,9 +81,9 @@ object Pile {
         }
         val r = RemoteViews(c.packageName, R.layout.ticket_widget); val g = TicketArt.geo(w, h); val d = c.resources.displayMetrics.density
         fun place(id: Int, l: Float, t: Float, rr: Float, b: Float) = r.setViewPadding(id, (l * d).roundToInt().coerceAtLeast(0), (t * d).roundToInt().coerceAtLeast(0), ((w - rr) * d).roundToInt().coerceAtLeast(0), ((h - b) * d).roundToInt().coerceAtLeast(0))
-        r.setImageViewBitmap(R.id.ticket_picture, TicketArt.widget(c, w, h, pile, count, dark))
-        val p = g.pile; val k = g.key; val more = (48f - k.width()) / 2 // easy to hit
-        place(R.id.ticket_pile_place, p.left - 4f, p.top - 4f, p.right + 4f, p.bottom + 4f)
+        r.setImageViewBitmap(R.id.ticket_picture, TicketArt.widget(c, w, h, pile, dark))
+        val p = g.card; val k = g.key; val more = (48f - k.width()) / 2 // easy to hit
+        place(R.id.ticket_pile_place, p.left, p.top, p.right, p.bottom)
         place(R.id.ticket_key_place, k.left - more, k.top - more, k.right + more, k.bottom + more)
         val box = PendingIntent.getActivity(c, 14, OpenScreen.intent(c, OpenScreen.TICKETS), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         r.setOnClickPendingIntent(R.id.ticket_root, box); r.setOnClickPendingIntent(R.id.ticket_key, box)

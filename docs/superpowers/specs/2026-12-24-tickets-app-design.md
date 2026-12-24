@@ -14,6 +14,16 @@ the same tickets in Tonight, so that the two apps feel as one. Beautiful, smooth
 - "Better than this one?" compares only within a genre, and only when the stub comes off.
 - A movie, show or anime can be added inside the app.
 
+## The second look (build 91)
+
+The owner didn't like the first one on their phone: the name twice, dark fog over the poster, a crooked torn stub. From three new drawings they chose C, then the second of three marathons.
+
+- The poster fills the width, untouched; below it lies paper with a perforated edge. The paper is pulled up over the poster to read more and to write; nothing turns over any more.
+- A slide brings the next ticket over the one before it. Tearing takes the paper off, and new paper with the evening comes up.
+- A marathon shows one poster at a time, with the small ones of that evening joined by dots; tapping one makes it the large one.
+- A punched hole of a season pass shows the poster through it.
+- The widget is one such ticket. Tonight still has the first look; it needs pictures of its own first.
+
 ## Decided against
 
 Stars and stamps (the owner took them out), one list of best films across genres (every movie is made for something else), one app for both.

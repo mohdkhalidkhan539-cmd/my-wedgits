@@ -120,6 +120,7 @@ class TicketsActivity : ComponentActivity(), Desk {
 
     override suspend fun search(q: String) = Cinema.search(q)
     override suspend fun about(f: Found) = Cinema.about(f.id, f.show)
+    override suspend fun sharpen(file: String) = runCatching { Sharp.fetch(applicationContext, file) }.getOrDefault(false)
     override suspend fun add(k: Known, seen: Boolean): String? { if (k.out != null && k.out > LocalDate.now()) mayNotify(); return TicketKeeper.add(applicationContext, k, seen) }
 
     private companion object { const val TONIGHT = "com.tonight.player" }

@@ -39,6 +39,7 @@ open class NoDesk : Desk {
     override fun takeAway(show: String) {}
     override fun film(id: String) {}
     override fun compared(id: String, kind: String, order: List<String>?) {}
+    override suspend fun sharpen(file: String) = false
     override suspend fun search(q: String): List<Found>? = listOf(Found("tt21", false, "Mango Summer", 2025), Found("tt22", false, "Mango Lane", 2016), Found("tt23", false, "The Mango Boat", 2027), Found("tt24", true, "Mango High", 2024))
     override suspend fun about(f: Found): Known? = Known(f.id, f.show, f.name, f.year, 132, listOf("Comedy"), null, if (f.id == "tt23") java.time.LocalDate.of(2030, 2, 14) else null, if (f.show) mapOf(1 to 12, 2 to 12) else emptyMap(), f.show)
     override suspend fun add(k: Known, seen: Boolean): String? = null
@@ -109,7 +110,7 @@ class BoxPreviewTest {
         MadeUp.names.forEachIndexed { i, n -> LinkArt.saveCover(ctx, n, MadeUp.poster(i)) }; Posters.forget()
         val films = TicketRules().of(MadeUp.every + MadeUp.every.first { it.id == "mango" }.copy(id = "new", watched = MadeUp.now)); LinkArt.saveCover(ctx, "new", MadeUp.poster(3))
         val a = Robolectric.buildActivity(ComponentActivity::class.java).setup()
-        a.get().setContent { TicketsScreenTest.Plain { p -> Compare("new", "Comedy", films, old, p) { l += it.toString() } } }
+        a.get().setContent { TicketsScreenTest.Plain { p -> Compare("new", "Comedy", films, old, p, {}) { l += it.toString() } } }
         fun rest() { ui.waitForIdle(); repeat(4) { Thread.sleep(60); ui.mainClock.advanceTimeBy(300); ui.waitForIdle() } }
         fun shot(): Bitmap { rest(); val v = a.get().window.decorView; lateinit var b: Bitmap; ui.runOnUiThread { b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(Canvas(b)) }; return b }
         val one = shot(); ui.onNodeWithTag("mine").performClick(); val two = shot(); ui.onNodeWithTag("mine").performClick(); shot(); ui.onNodeWithTag("mine").performClick(); ui.waitForIdle(); ui.mainClock.advanceTimeBy(900); ui.waitForIdle(); val v = a.get().window.decorView; lateinit var three: Bitmap; ui.runOnUiThread { three = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(Canvas(three)) }; ui.mainClock.advanceTimeBy(2500); rest()

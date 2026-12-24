@@ -81,6 +81,19 @@ class TicketPreviewTest {
     @Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
     fun picturesFitTheLimit() {
         val m = ctx.resources.displayMetrics
-        for ((w, h) in listOf(110f to 115f, 356f to 178f, 356f to 600f)) TicketArt.widget(ctx, w, h, MadeUp.tickets.take(3), 24, false).let { assertTrue(it.width * it.height < 1.5f * m.widthPixels * m.heightPixels) }
+        for ((w, h) in listOf(110f to 115f, 356f to 178f, 356f to 600f)) TicketArt.widget(ctx, w, h, MadeUp.tickets.take(3), false).let { assertTrue(it.width * it.height < 1.5f * m.widthPixels * m.heightPixels) }
+    }
+
+    @Test
+    fun aSharpPosterIsOnlyEverTheSamePicture() = runBlocking {
+        fun big(b: Bitmap) = Bitmap.createScaledBitmap(b, 1600, 1600 * b.height / b.width, true)
+        Library.update(ctx) { it.copy(stickers = MadeUp.films.take(2).mapIndexed { i, f -> f.copy(url = "https://www.imdb.com/title/tt000000$i/") }) }
+        for (i in 0..1) LinkArt.saveCover(ctx, MadeUp.films[i].id, Bitmap.createScaledBitmap(MadeUp.poster(0), 400, 600, true))
+        runCatching { Sharp.fetch(ctx, MadeUp.films[0].id) { throw kotlinx.coroutines.CancellationException("swiped on") } }
+        assertTrue("the same one", Sharp.fetch(ctx, MadeUp.films[0].id) { assertEquals("tt0000000", it); big(MadeUp.poster(0)) })
+        assertEquals(1280, TicketArt.poster(ctx, MadeUp.films[0].id, 1200)!!.width); assertEquals("small ones stay small", 400, TicketArt.poster(ctx, MadeUp.films[0].id, 300)!!.width)
+        assertTrue("another one", !Sharp.fetch(ctx, MadeUp.films[1].id) { big(MadeUp.poster(1)) }); assertEquals(400, TicketArt.poster(ctx, MadeUp.films[1].id, 1200)!!.width)
+        // a new poster is not hidden behind the old sharp one
+        Sharp.of(ctx, MadeUp.films[0].id)!!.setLastModified(1000); assertEquals(400, TicketArt.poster(ctx, MadeUp.films[0].id, 1200)!!.width)
     }
 }
