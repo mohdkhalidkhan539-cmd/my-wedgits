@@ -8,15 +8,6 @@ import android.graphics.Canvas
 import android.os.Looper
 import android.view.View
 import android.widget.FrameLayout
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
-import androidx.test.core.app.ActivityScenario
 import com.stickerbook.app.OpenScreen
 import com.stickerbook.app.R
 import com.stickerbook.app.Settled
@@ -37,7 +28,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
-/** The real Tickets widget and the ticket box, with made-up films. */
+/** The real Tickets widget, with made-up films. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
@@ -92,25 +83,4 @@ class TicketPreviewTest {
         val m = ctx.resources.displayMetrics
         for ((w, h) in listOf(110f to 115f, 356f to 178f, 356f to 600f)) TicketArt.widget(ctx, w, h, MadeUp.tickets.take(3), 24, false).let { assertTrue(it.width * it.height < 1.5f * m.widthPixels * m.heightPixels) }
     }
-
-    private fun screens(dark: Boolean) {
-        fill(); ctx.getSharedPreferences("look", Context.MODE_PRIVATE).edit().putString("theme", if (dark) "dark" else "light").commit()
-        ActivityScenario.launch(TicketsActivity::class.java).use { s ->
-            fun shoot(n: String) { ui.waitForIdle(); repeat(6) { Thread.sleep(150); ui.mainClock.advanceTimeBy(200); ui.waitForIdle() }; s.onActivity { save(shot(it.window.decorView), "ticket-app-$n-${if (dark) "dark" else "light"}") } }
-            shoot("1-latest"); ui.onNodeWithText("BEST").performClick(); shoot("2-best")
-            ui.onNode(hasContentDescription("Copper Moon, ticket 7")).performClick(); shoot("3-front")
-            ui.onNodeWithText("TURN OVER").performClick(); shoot("4-back")
-            ui.onNodeWithTag("star3").performClick(); ui.onNodeWithTag("thought").performTextInput("Wow. "); ui.waitForIdle(); ui.mainClock.advanceTimeBy(900); ui.waitForIdle()
-            ui.waitUntil(5000) { Library.state.value.stickers.first { it.id == "f1" }.let { it.rating == 3 && it.note.contains("Wow.") } }
-            ui.waitUntil(5000) { ui.onAllNodesWithContentDescription("3 of 5 stars").fetchSemanticsNodes().isNotEmpty() }
-            ui.onNodeWithText("SEE FILM").performClick()
-            assertEquals("f1", shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity.getStringExtra(OpenScreen.FILM))
-            s.onActivity { it.onBackPressedDispatcher.onBackPressed() }; ui.waitForIdle(); ui.onNode(hasTestTag("box")).assertExists()
-            ui.onNodeWithText("LATEST").performClick(); ui.waitForIdle()
-            ui.onNode(hasContentDescription("${MadeUp.films[3].title}, ticket 4")).performClick(); ui.onNodeWithText("TURN OVER").performClick(); shoot("5-long")
-            runBlocking { Library.update(ctx) { it.copy(stickers = emptyList()) } }; ui.waitUntil(5000) { ui.onAllNodesWithText("No tickets yet").fetchSemanticsNodes().isNotEmpty() }; shoot("6-empty")
-        }
-    }
-    @Test fun appLight() = screens(false)
-    @Test fun appDark() = screens(true)
 }

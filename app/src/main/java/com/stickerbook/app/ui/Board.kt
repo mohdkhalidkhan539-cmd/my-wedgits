@@ -233,6 +233,9 @@ fun BoardScreen(vm: BoardViewModel, onGallery: () -> Unit, onCamera: () -> Unit,
     LaunchedEffect(vm.tlCue) { if (vm.tlCue) buzz(Buzz.Tick) }
 
     // a one-time hint once there is something to search
+    // hiding or showing the movies happens before your eyes, or at once when you leave
+    LaunchedEffect(sheetOpen) { if (!sheetOpen) vm.settleFilms(true) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { vm.settleFilms(false) }
     LaunchedEffect(vm.currentStickers.size) {
         val prefs = ctx.getSharedPreferences("hints", android.content.Context.MODE_PRIVATE)
         if (vm.currentStickers.size >= 3 && !prefs.getBoolean("search", false)) {
@@ -322,10 +325,11 @@ fun BoardScreen(vm: BoardViewModel, onGallery: () -> Unit, onCamera: () -> Unit,
                 Modifier.align(Alignment.Center).padding(40.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("Your collection is empty", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                val hidden = vm.data.hideFilms && vm.data.stickers.isNotEmpty()
+                Text(if (hidden) "Only movies and shows here" else "Your collection is empty", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Add a photo from your gallery or camera, or write a note. Each one comes back as a sticker.",
+                    if (hidden) "They are hidden and live in Tickets. You can show them again in the settings." else "Add a photo from your gallery or camera, or write a note. Each one comes back as a sticker.",
                     color = Soft, fontSize = 15.sp, style = TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
                 )
             }
@@ -708,6 +712,9 @@ private fun StickerOnBoard(vm: BoardViewModel, s: Sticker, pos: Offset, img: Ima
             drop.animateTo(1f, tween(if (isHero) 480 else 340, easing = LinearEasing)); vm.introFinished(s.id)
         }
     }
+    // a movie on its way to where only Tickets shows it
+    val gone = remember(s.id) { Animatable(0f) }; val leave = vm.leaving[s.id]
+    LaunchedEffect(leave) { if (leave != null) { delay(leave.toLong()); gone.animateTo(1f, tween(230, easing = androidx.compose.animation.core.FastOutLinearInEasing)) } }
     val seed = remember(s.id) { (s.id.hashCode() and 0xffff) / 65535f }
     // the glint only redraws the sticker while it's actually sweeping across (about a quarter of the time)
     val glintQ = remember(s.id, isHero) {
@@ -800,10 +807,11 @@ private fun StickerOnBoard(vm: BoardViewModel, s: Sticker, pos: Offset, img: Ima
                 val hk = if (isHero) 1.6f else 1f
                 rotationZ = s.r + dropFrom[1] * (1 - e)
                 translationY = -dropFrom[0] * hk * density * (1 - e)
-                val sc = (1 + (if (isHero) 0.3f else 0.16f) * (1 - e) - press) * lift * push
+                val go = gone.value; if (go > 0) { translationY -= 26f * density * go; rotationZ += dropFrom[1] * go }
+                val sc = (1 + (if (isHero) 0.3f else 0.16f) * (1 - e) - press) * lift * push * (1 - .45f * go)
                 scaleX = sc; scaleY = sc
                 // while its card is open, its picture is up there, not here
-                alpha = if (vm.flying == s.id) 0f else (t / 0.55f).coerceIn(0f, 1f)
+                alpha = if (vm.flying == s.id) 0f else (t / 0.55f).coerceIn(0f, 1f) * (1 - go)
             }
     ) {
         // soft shadow
@@ -1307,6 +1315,11 @@ private fun Sheet(vm: BoardViewModel, onClose: () -> Unit, onUnlockChosen: () ->
             // ---------- appearance ----------
             Section("Appearance", if (vm.themeMode == "auto") "Follows your phone's light or dark setting." else null) {
                 Segmented(listOf("auto" to "Auto", "light" to "Light", "dark" to "Dark"), vm.themeMode) { vm.setTheme(it) }
+            }
+
+            // ---------- movies and shows ----------
+            Section("Movies and TV shows", if (vm.filmsHidden) "They are only in Tickets now. Nothing is deleted." else "Hide them to see them only in Tickets.") {
+                Segmented(listOf("show" to "Show here", "hide" to "Hide"), if (vm.filmsHidden) "hide" else "show") { vm.hideFilms(it == "hide") }
             }
 
             // ---------- collections ----------

@@ -189,10 +189,9 @@ object SmallArt {
             TicketArt.picture(cv, if (wide) RectF(0f, 0f, cut, th) else RectF(0f, 0f, tw, cut), poster(t, (room * px).toInt()))
             val q = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = -1; typeface = TicketArt.title(c); letterSpacing = .02f }
             val l = TicketArt.lines(t.title.uppercase(), q, room - (if (wide) 15f else 8f), if (wide) floatArrayOf(15.5f, 13f, 10.5f, 8f) else floatArrayOf(15f, 13.5f, 11.5f, 9f))
-            val base = if (wide) 39f else 97f
+            val base = if (wide) 47f else 108f
             if (!wide) q.textAlign = Paint.Align.CENTER
             l.forEachIndexed { i, x -> cv.drawText(x, if (wide) 8f else tw / 2, base - (l.size - 1 - i) * q.textSize * 1.08f, q) }
-            TicketArt.stars(cv, if (wide) 8f else 6.8f, if (wide) 47.5f else 107f, t.stars, 3.6f)
             cv.drawPath(Path().apply { if (wide) { moveTo(cut, 7f); lineTo(cut, th - 7f) } else { moveTo(7f, cut); lineTo(tw - 7f, cut) } }, TicketArt.tear)
             TicketArt.bars(cv, if (wide) RectF(121f, 7f, 137f, 49f) else RectF(7f, 128f, 47f, 145f), wide, t.no)
         }

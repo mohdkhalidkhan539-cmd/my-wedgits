@@ -76,7 +76,7 @@ object Pile {
             val box = PendingIntent.getActivity(c, 14, OpenScreen.intent(c, OpenScreen.TICKETS), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             // a larger one had tap areas of its own
             for (id in listOf(R.id.ticket_root, R.id.ticket_pile, R.id.ticket_key)) r.setOnClickPendingIntent(id, box)
-            r.setContentDescription(R.id.ticket_root, t?.let { "${it.title}, ${it.stars} stars" } ?: "No films yet")
+            r.setContentDescription(R.id.ticket_root, t?.title ?: "No films yet")
             return r
         }
         val r = RemoteViews(c.packageName, R.layout.ticket_widget); val g = TicketArt.geo(w, h); val d = c.resources.displayMetrics.density
@@ -89,7 +89,7 @@ object Pile {
         r.setOnClickPendingIntent(R.id.ticket_root, box); r.setOnClickPendingIntent(R.id.ticket_key, box)
         // with one film there is no next one
         r.setOnClickPendingIntent(R.id.ticket_pile, if (count < 2) box else PendingIntent.getBroadcast(c, 0, Intent(c, TicketTap::class.java).addFlags(Intent.FLAG_RECEIVER_FOREGROUND), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-        r.setContentDescription(R.id.ticket_pile, pile.firstOrNull()?.let { "${it.title}, ${it.stars} stars${if (count > 1) ", next film" else ""}" } ?: "No films yet")
+        r.setContentDescription(R.id.ticket_pile, pile.firstOrNull()?.let { "${it.title}${if (count > 1) ", next film" else ""}" } ?: "No films yet")
         r.setContentDescription(R.id.ticket_key, "All tickets")
         return r
     }

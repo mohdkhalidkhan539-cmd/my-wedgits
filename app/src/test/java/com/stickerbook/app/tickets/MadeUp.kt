@@ -19,6 +19,33 @@ object MadeUp {
         film("f2", "Paper Boats", "2016 · 1h 46m · Dir. Ken Mori", 12, 14, 5), film("f3", "KTR", "2022 · 3h 7m", 12, 6, 4),
         film("f4", "The Long Way Back to the Lighthouse Keeper's Daughter", "2024 · 2h 46m · Dir. Someone With A Longname, Another Person", 11, 29, 4),
         film("f5", "Sandstorm: Part Two", "", 11, 21, 0), film("f6", "Night Bus", "2001 · 2h 5m", 11, 8, 5), film("f7", "Unputdownable", "2010 · 2h 28m", 10, 25, 3))
+    // ---- one ticket in every state, as it is on the evening of 24 December ----
+    private fun at(m: Int, d: Int, h: Int, min: Int) = LocalDateTime.of(2026, m, d, h, min).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    val now = at(12, 24, 20, 0)
+    private fun one(id: String, title: String, info: String, seen: Long = 0, added: Int = 1) = Sticker(id, "all", 1.45f, 0f, at(12, added, 12, 0), kind = "link", title = title, ltype = "Movie", info = info, watched = seen, cols = listOf("all"), url = "")
+    val every = listOf(
+        one("moon", "Copper Moon", "2024 · 2h 11m · Drama"),
+        one("mango", "Mango Summer", "2025 · 2h 12m · Comedy", added = 20), one("rain", "Paper Rain", "2023 · 1h 48m · Thriller", added = 18), one("low", "Low Battery", "2024 · 1h 39m · Comedy", added = 15), one("kettle", "The Second Kettle on the Left", "2022 · 58m · Drama", added = 14),
+        one("hills", "Far Hills", "2027 · 2h 20m · Adventure"), one("boat", "The Mango Boat", "2027 · Comedy"),
+        one("bus", "Night Bus", "2022 · 1h 54m · Thriller", at(3, 14, 23, 34)),
+        one("cat", "The Cat Upstairs", "2021 · 1h 38m · Comedy", at(12, 12, 20, 48)), one("wall", "Wall", "2016 · 2h 2m · Comedy", at(12, 12, 23, 7)), one("chai", "Chai", "2020 · 1h 58m · Comedy", at(12, 13, 1, 28)),
+        one("lamp", "The Last Lamp", "2019 · 2h 8m · Drama", at(12, 6, 21, 0)), one("sea", "Sandstorm: Part Two", "2024 · 2h 46m · Adventure", at(11, 28, 21, 0)), one("tyre", "Flat Tyre", "2019 · 1h 31m · Comedy", at(11, 21, 21, 0)), one("ktr", "KTR", "2022 · 3h 7m · Action", at(11, 2, 21, 0)),
+        one("dust", "Dust Road", "2023 · 2h 5m · Drama"),
+    )
+    private fun run(vararg t: Long) = Run(t.toList().chunked(2).map { (a, b) -> Stretch(a, b) })
+    private fun eps(season: Int, n: Int, day: Int) = (1..n).associate { "$season:$it" to at(12, day + it / 2, 22, it) }
+    val kept = Kept(mapOf(
+        "moon" to Extra("imdb:tt1", true, 79 * 60_000L, 131 * 60_000L, at(12, 19, 22, 0), at(12, 23, 23, 0)), "mango" to Extra("imdb:tt2", true), "hills" to Extra(out = "2027-01-05"), "boat" to Extra(out = "2027-02-14"),
+        "bus" to Extra("imdb:tt3", true, runs = listOf(run(at(12, 19, 21, 40), at(12, 19, 22, 30), at(12, 19, 22, 42), at(12, 19, 23, 46)))),
+        "cat" to Extra(runs = listOf(run(at(12, 12, 19, 10), at(12, 12, 20, 48)))), "wall" to Extra(runs = listOf(run(at(12, 12, 21, 5), at(12, 12, 23, 7)))), "chai" to Extra(runs = listOf(run(at(12, 12, 23, 30), at(12, 13, 1, 28)))),
+        "dust" to Extra(at = 30 * 60_000L, of = 125 * 60_000L, began = at(10, 3, 22, 0), last = at(10, 3, 23, 0), gaveUp = at(11, 1, 10, 0)),
+    ), listOf(
+        Show("imdb:tt8", "Lantern Town", 2025, true, 24, mapOf(1 to 12, 2 to 12), eps(1, 12, 1) + eps(2, 8, 10), have = setOf("2:9", "2:10"), tonight = "anilist:8"),
+        Show("imdb:tt9", "Harbour", 2020, false, 48, mapOf(1 to 10), eps(1, 10, 2), tonight = "tvmaze:9"), Show("imdb:tt7", "The Long Voyage", 1999, true, 24, mapOf(1 to 60), eps(1, 30, 1)),
+    ), mapOf("Comedy" to listOf("cat", "chai", "wall", "tyre"), "Drama" to listOf("lamp", "moon")))
+    val box get() = Life().box(every, kept, now)
+    val names get() = every.map { it.id } + kept.shows.map { Life.file(it.id) }
+
     val tickets get() = TicketRules().of(films).map { it.copy(no = it.no + 17) }
 
     fun poster(n: Int): Bitmap {

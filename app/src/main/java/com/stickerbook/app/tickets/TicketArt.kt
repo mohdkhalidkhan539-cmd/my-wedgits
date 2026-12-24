@@ -27,10 +27,8 @@ import com.stickerbook.app.work.Led
 import com.stickerbook.app.work.WorkArt
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sin
 
 /** Multiplex tickets: a colour poster and a white stub, with bites where it tears. All sizes are in the ticket's own units. */
 object TicketArt {
@@ -61,12 +59,6 @@ object TicketArt {
         val bites = Path().apply { if (upright) { addCircle(0f, cut, 5f, Path.Direction.CW); addCircle(w, cut, 5f, Path.Direction.CW) } else { addCircle(cut, 0f, 5f, Path.Direction.CW); addCircle(cut, h, 5f, Path.Direction.CW) } }
         return p.apply { op(bites, Path.Op.DIFFERENCE) }
     }
-
-    fun star(cx: Float, cy: Float, r: Float) = Path().apply {
-        for (k in 0..9) { val a = -Math.PI / 2 + k * Math.PI / 5; val q = if (k % 2 == 1) r * .42f else r; val x = cx + q * cos(a).toFloat(); val y = cy + q * sin(a).toFloat(); if (k == 0) moveTo(x, y) else lineTo(x, y) }
-        close()
-    }
-    internal fun stars(cv: Canvas, x: Float, y: Float, n: Int, r: Float) { for (i in 0..4) cv.drawPath(star(x + r + i * r * 2.35f, y, r), fill(if (i < n) -1 else 0x55FFFFFF)) }
 
     /** It only looks like one. */
     internal fun bars(cv: Canvas, b: RectF, down: Boolean, no: Int) {
@@ -113,10 +105,9 @@ object TicketArt {
     fun lying(c: Context, cv: Canvas, t: Ticket, pic: Bitmap?) = paper(cv, shape(LW, LH, LCUT, false)) {
         picture(cv, RectF(0f, 0f, LCUT, LH), pic)
         val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = -1; typeface = title(c); letterSpacing = .016f }
-        val facts = t.facts; val low = if (facts.isEmpty()) LH - 13f else LH - 24f
+        val facts = t.facts; val low = if (facts.isEmpty()) LH - 1f else LH - 11f
         val l = lines(t.title.uppercase(), p, 158f, floatArrayOf(24f, 19f, 15f, 12f))
         l.forEachIndexed { i, s -> cv.drawText(s, 13f, low - 13f - (l.size - 1 - i) * p.textSize * 1.04f, p) }
-        stars(cv, 13f, low, t.stars, 5f)
         if (facts.isNotEmpty()) cv.drawText(facts, 13f, LH - 8.5f, Led.print(c, 8.5f, 0xDDFFFFFF.toInt(), .07f))
         cv.drawLine(LCUT, 9f, LCUT, LH - 9f, tear)
         val m = Led.print(c, 9.5f, INK, .1f).apply { textAlign = Paint.Align.CENTER }
@@ -128,8 +119,7 @@ object TicketArt {
         picture(cv, RectF(0f, 0f, W, CUT), pic)
         val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = -1; typeface = title(c); letterSpacing = .016f }
         val l = lines(t.title.uppercase(), p, W - 18f, floatArrayOf(17f, 12.5f, 11f, 9f))
-        l.forEachIndexed { i, s -> cv.drawText(s, 9f, CUT - 19f - (l.size - 1 - i) * p.textSize * 1.04f, p) }
-        stars(cv, 9f, CUT - 9.5f, t.stars, 4f)
+        l.forEachIndexed { i, s -> cv.drawText(s, 9f, CUT - 10f - (l.size - 1 - i) * p.textSize * 1.04f, p) }
         cv.drawLine(8f, CUT, W - 8f, CUT, tear)
         bars(cv, RectF(11f, CUT + 9f, 87f, CUT + 23f), false, t.no)
         cv.drawText("${t.number} · ${date(t, "dd MMM")}", W / 2, CUT + 33f, Led.print(c, 8f, INK, .075f).apply { textAlign = Paint.Align.CENTER })
@@ -206,7 +196,7 @@ object TicketArt {
         val t = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = TodoFonts.semibold(c); textSize = 15f; color = p.ink; textAlign = Paint.Align.CENTER }
         while (t.measureText("No films yet") > room && t.textSize > 8f) t.textSize -= .5f
         cv.drawText("No films yet", x, 0f, t)
-        listOf("MARK ONE AS SEEN", "ON THE MOODBOARD_").forEachIndexed { i, s -> val q = Led.print(c, 8.5f, p.mut, .06f).apply { textAlign = Paint.Align.CENTER }; while (q.measureText(s) > room && q.textSize > 5.5f) q.textSize -= .25f; cv.drawText(s, x, 15f + i * 12f, q) }
+        listOf("ADD THE FIRST ONE", "WITH THE + INSIDE_").forEachIndexed { i, s -> val q = Led.print(c, 8.5f, p.mut, .06f).apply { textAlign = Paint.Align.CENTER }; while (q.measureText(s) > room && q.textSize > 5.5f) q.textSize -= .25f; cv.drawText(s, x, 15f + i * 12f, q) }
         cv.restore()
     }
 }

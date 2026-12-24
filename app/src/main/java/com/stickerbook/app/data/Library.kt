@@ -80,11 +80,14 @@ data class LibraryData(
     val collections: List<Collection> = emptyList(),
     val stickers: List<Sticker> = emptyList(),
     val active: String = "",
+    // movies and shows live only in Tickets: they are kept, but no board, count, search or widget shows them
+    val hideFilms: Boolean = false,
 ) {
+    fun shows(s: Sticker) = !hideFilms || s.ltype != "Movie"
     val current: Collection? get() = collections.find { it.id == active } ?: collections.find { it.isAll } ?: collections.minByOrNull { it.t }
-    fun inCol(id: String): List<Sticker> = stickers.filter { id in it.cols }.sortedBy { it.t }
+    fun inCol(id: String): List<Sticker> = stickers.filter { id in it.cols && shows(it) }.sortedBy { it.t }
     fun inCurrent(): List<Sticker> = current?.let { inCol(it.id) } ?: emptyList()
-    fun count(id: String) = stickers.count { id in it.cols }
+    fun count(id: String) = stickers.count { id in it.cols && shows(it) }
 }
 
 /** Everything lives on the phone: a small JSON index plus one PNG per sticker. */
@@ -167,6 +170,7 @@ object Library {
                 )
             },
             active = o.optString("active", ""),
+            hideFilms = o.optBoolean("hideFilms", false),
         ).let { d ->
             // from when each collection had one favourite: those stickers are favourites now, everywhere
             val hs = d.collections.map { it.hero }.filter { it.isNotEmpty() }.toSet()
@@ -208,6 +212,7 @@ object Library {
             }
         })
         o.put("active", d.active)
+        if (d.hideFilms) o.put("hideFilms", true)
         SafeFile.write(index(c), o.toString())
     }
 

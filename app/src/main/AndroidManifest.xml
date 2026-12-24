@@ -145,7 +145,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
             android:launchMode="singleTop"
             android:theme="@style/Theme.Tasks"
-            android:windowSoftInputMode="adjustNothing" />
+            android:windowSoftInputMode="adjustResize" />
         <receiver
             android:name=".tickets.TicketWidget"
             android:exported="true"
@@ -158,6 +158,13 @@
                 android:resource="@xml/ticket_widget_info" />
         </receiver>
         <receiver android:name=".tickets.TicketTap" android:exported="false" />
+        <!-- One reminder on the morning a film comes out -->
+        <receiver android:name=".tickets.PremiereTick" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- One photo a day, on a film -->
         <activity

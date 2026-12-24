@@ -1,0 +1,118 @@
+package com.stickerbook.app.tickets
+
+import android.content.Context
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.core.app.ActivityScenario
+import com.stickerbook.app.OpenScreen
+import com.stickerbook.app.Settled
+import com.stickerbook.app.data.Library
+import com.stickerbook.app.data.LibraryData
+import com.stickerbook.app.links.LinkArt
+import com.stickerbook.app.screenRule
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The ticket box, used the way fingers do, with everything it keeps. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w390dp-h844dp-mdpi")
+class TicketsScreenTest {
+    companion object {
+        @Composable internal fun Plain(work: @Composable (Plan) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) { work(Plan(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), 0f, 0f, LocalDensity.current.density)) }
+    }
+    private val ctx: Context get() = RuntimeEnvironment.getApplication()
+    @get:Rule(order = 0) val settled = Settled()
+    @get:Rule(order = 1) val ui = screenRule()
+    private fun rest(ms: Long = 1200) { ui.waitForIdle(); repeat(4) { Thread.sleep(40); ui.mainClock.advanceTimeBy(ms / 4); ui.waitForIdle() } }
+    private fun sticker(id: String) = Library.state.value.stickers.first { it.id == id }
+    private fun pile(f: TouchInjectionScope.() -> Unit) { ui.onNodeWithTag("pile").performTouchInput(f); rest() }
+    /** two fingers, from [a] to [b] dp apart */
+    private fun pinch(a: Float, b: Float) = pile {
+        val m = Offset(195f, 380f); fun at(d: Float) = listOf(m - Offset(d / 2, 0f), m + Offset(d / 2, 0f))
+        at(a).let { (l, r) -> down(0, l); down(1, r) }; for (i in 1..12) { at(a + (b - a) * i / 12).let { (l, r) -> updatePointerTo(0, l); updatePointerTo(1, r); move(16) } }; up(0); up(1)
+    }
+
+    private fun screen(work: () -> Unit) {
+        runBlocking {
+            Library.update(ctx) { LibraryData(stickers = MadeUp.every, collections = it.collections) }; TicketStore.update(ctx) { MadeUp.kept.copy(films = MadeUp.kept.films.mapValues { (_, e) -> e.copy(looked = 1) }, shows = MadeUp.kept.shows.map { it.copy(looked = System.currentTimeMillis()) }) }
+        }
+        MadeUp.names.forEachIndexed { i, n -> LinkArt.saveCover(ctx, n, MadeUp.poster(i)) }
+        ActivityScenario.launch(TicketsActivity::class.java).use { rest(2400); work() }
+    }
+
+    @Test
+    fun pullingTheStubMakesItSeenAndCanBeUndone() = screen {
+        ui.onNodeWithTag("tab1").performClick(); rest(); ui.onNodeWithTag("count").assertTextEquals("1 / 6")
+        // a short pull lets go again
+        pile { down(Offset(180f, 540f)); for (i in 1..6) moveBy(Offset(0f, 7f), 16); up() }; assertEquals(0L, sticker("mango").watched)
+        pile { down(Offset(180f, 540f)); for (i in 1..12) moveBy(Offset(0f, 14f), 16); up() }
+        assertTrue("seen", sticker("mango").watched > 0); ui.onNode(hasContentDescription("Mango Summer, ticket", substring = true)).assertExists()
+        ui.onNodeWithText("SEEN TODAY · UNDO").performClick(); rest(); assertEquals(0L, sticker("mango").watched)
+    }
+
+    @Test
+    fun swipeTurnAndWrite() = screen {
+        ui.onNodeWithTag("tab3").performClick(); rest(); ui.onNodeWithTag("count").assertTextEquals("1 / 7")
+        pile { down(Offset(300f, 300f)); for (i in 1..8) moveBy(Offset(-26f, 0f), 16); up() }; ui.onNodeWithTag("count").assertTextEquals("2 / 7")
+        pile { down(Offset(100f, 300f)); for (i in 1..8) moveBy(Offset(26f, 0f), 16); up() }; ui.onNodeWithTag("count").assertTextEquals("1 / 7")
+        pile { click(Offset(120f, 300f)) }; ui.onNodeWithTag("thought").performTextInput("Wow."); rest(1600); assertEquals("Wow.", sticker("bus").note)
+        ui.onNodeWithTag("COLLECTION").performClick(); rest(); assertEquals("bus", shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity.getStringExtra(OpenScreen.FILM))
+    }
+
+    @Test
+    fun pinchingInShowsAllOfThemAndATapBringsOneBack() = screen {
+        ui.onNodeWithTag("tab1").performClick(); rest(); pinch(260f, 60f)
+        assertTrue("one is gone", ui.onAllNodesWithTag("pile").fetchSemanticsNodes().isEmpty()); ui.onNodeWithTag("tab0").performClick(); rest()
+        ui.onNode(hasContentDescription("Copper Moon", substring = true)).performClick(); rest(2000)
+        ui.onNodeWithTag("count").assertTextEquals("1 / 3"); assertTrue(ui.onAllNodesWithTag("pile").fetchSemanticsNodes().isNotEmpty())
+        // a small pinch springs back
+        pinch(260f, 235f); assertTrue(ui.onAllNodesWithTag("pile").fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun punchingAnEpisodeAndGivingUp() = screen {
+        ui.onNodeWithTag("tab2").performClick(); rest(); val (at, _) = Face.holes(25, 0f); val p = Plan(390f, 844f, 0f, 0f, 1f); val (x, y) = at[5]
+        pile { click(Offset(p.x + x * p.u, p.y + y * p.u)) }; assertTrue(TicketStore.state.value!!.shows.first { it.id == "imdb:tt7" }.hand["1:31"]!! > 0)
+        ui.onNodeWithTag("tab0").performClick(); rest(); pile { click(Offset(120f, 300f)) }; ui.onNodeWithTag("GIVE UP").performClick(); rest(2000)
+        assertTrue(TicketStore.state.value!!.films["moon"]!!.gaveUp > 0); assertTrue(ui.onAllNodesWithText("Copper Moon").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun aNewTicketAlsoComesToTheMoodboardAndIsNeverThereTwice() = runBlocking {
+        Library.update(ctx) { LibraryData(stickers = MadeUp.every, collections = it.collections) }; TicketStore.update(ctx) { Kept() }; val n = MadeUp.every.size
+        val k = Known("tt0099001", false, "Green Kite", 2025, 101, listOf("Drama"), null, null, emptyMap(), false)
+        val key = TicketKeeper.add(ctx, k, false) { MadeUp.poster(1) }!!; val s = Library.state.value.stickers.last()
+        assertEquals("f:${s.id}", key); assertEquals("Movie", s.ltype); assertEquals(0L, s.watched); assertTrue(LinkArt.coverFile(ctx, s.id).exists()); assertEquals(n + 1, Library.state.value.stickers.size)
+        assertEquals(key, TicketKeeper.add(ctx, k, true) { null }); assertTrue(sticker(s.id).watched > 0); assertEquals(n + 1, Library.state.value.stickers.size)
+        val old = TicketKeeper.add(ctx, k.copy(id = "tt0099002", name = "Mango Summer"), false) { null }; assertEquals("f:mango", old)
+        val show = Known("tt0099003", true, "Blue Lamp", 2024, 24, listOf("Animation"), null, null, mapOf(1 to 12, 2 to 12), true)
+        assertEquals("p:imdb:tt0099003:1:1", TicketKeeper.add(ctx, show, false) { null }); assertEquals("p:imdb:tt0099003:1:1", TicketKeeper.add(ctx, show, false) { null }); assertEquals(1, TicketStore.state.value!!.shows.size)
+        // the show's sticker is no film's ticket
+        assertTrue(Life().box(Library.state.value.stickers, TicketStore.state.value!!, System.currentTimeMillis()).all.none { it.look == Look.WAITING && it.title == "Blue Lamp" })
+    }
+}

@@ -79,7 +79,7 @@ object Tv {
     suspend fun life(c: Context): Life {
         val now = wall(); val zone = ZoneId.systemDefault(); val t = Instant.ofEpochMilli(now).atZone(zone); val today = t.toLocalDate()
         val w = WorkStore.load(c); val r = WorkRules(); val run = w.running
-        val lib = Library.load(c); val films = TicketRules().of(lib.stickers); val things = lib.stickers.filter { !it.isGroup }
+        val lib = Library.load(c); val films = TicketRules().of(lib.stickers); val things = lib.stickers.filter { !it.isGroup && lib.shows(it) }
         val list = TodoStore.load(c).filter { it.list == Lists.TODAY }; val m = SpendStore.load(c); val counts = StepStore.status(c) == StepStatus.OK
         val film = Can.rules(c, today)
         return Life(

@@ -234,6 +234,7 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var layoutSig: String? = null
+    private var refit = false
 
     private suspend fun relayout() {
         heroes = computeHeroes()
@@ -268,7 +269,8 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
         val cid = data.current?.id
         val newOnes = placed.keys - before.keys
         if (cid != null && fittedFor != cid && screen != Size.Zero) { fittedFor = cid; fitAll(animate = false) }
-        else if (newOnes.any { it in fresh } || overflowing()) fitAll(animate = true)
+        else if (refit || newOnes.any { it in fresh } || overflowing()) fitAll(animate = true)
+        refit = false
     }
 
     // ---------- view ----------
@@ -411,7 +413,7 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
             Library.load(ctx)
             if (data.stickers.none { it.id == id }) return@launch
             closeSearch(); timeline = false; groupBack = null
-            if (data.inCurrent().none { it.id == id }) switchTo(com.stickerbook.app.data.ALL)
+            if (!data.hideFilms && data.inCurrent().none { it.id == id }) switchTo(com.stickerbook.app.data.ALL)
             openCard(id, Offset(screen.width / 2f, screen.height / 2f))
         }
     }
@@ -692,7 +694,7 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
         val w = words(); if (w.isEmpty()) return emptyList()
         val cur = data.current?.id
         return data.collections.sortedBy { it.t }.filter { it.id != cur }.mapNotNull { c ->
-            val n = data.stickers.count { c.id in it.cols && hit(it, w) }
+            val n = data.stickers.count { c.id in it.cols && data.shows(it) && hit(it, w) }
             val named = w.all { Md.plain(c.name).contains(it) }
             if (n > 0 || named) c to n else null
         }
@@ -754,7 +756,7 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
                 url = url, title = (if (type == "Product") Shop.nameInShare(text)?.take(140) else null) ?: LinkMeta.guessTitle(url), site = site, ltype = type, tags = linkTags(type, site),
             )
             withContext(Dispatchers.IO) { LinkArt.save(ctx, s) }
-            fresh += s.id
+            if (data.shows(s)) fresh += s.id else showToast("Saved in Tickets. Movies are hidden here", null)
             Library.update(ctx) { d -> d.copy(stickers = d.stickers + s) }
             Shuffler.libraryChanged(ctx)
             enrich(s)
@@ -1170,6 +1172,32 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     val manual: Boolean get() = data.current?.manual == true
+
+    // ---------- movies and shows: here too, or only in Tickets ----------
+    /** What was chosen in the settings. It happens once they are closed, so that you see them go and come. */
+    private var filmsWish by mutableStateOf<Boolean?>(null)
+    private var filmsJob: Job? = null
+    val filmsHidden: Boolean get() = filmsWish ?: data.hideFilms
+    /** on their way off the board, each after its own little wait (ms) */
+    val leaving = mutableStateMapOf<String, Int>()
+    fun hideFilms(on: Boolean) { filmsWish = on }
+    fun settleFilms(watched: Boolean) {
+        val hide = filmsWish ?: return
+        if (hide == data.hideFilms) { filmsWish = null; return }
+        if (filmsJob?.isActive == true) return
+        filmsJob = viewModelScope.launch {
+            val films = data.stickers.filter { it.ltype == "Movie" && data.current?.id in it.cols }.shuffled(); val step = (300 / max(1, films.size)).coerceIn(6, 45)
+            if (watched) {
+                delay(200)
+                films.forEachIndexed { i, s -> if (hide) leaving[s.id] = i * step else intro[s.id] = 60 + i * step }
+                if (hide && films.isNotEmpty()) { buzz(Buzz.Lift); delay(films.size * step + 240L) }
+            }
+            refit = films.isNotEmpty()
+            Library.update(ctx) { it.copy(hideFilms = hide) }
+            filmsWish = null; leaving.clear()
+            Shuffler.libraryChanged(ctx)
+        }
+    }
 
     /** The sticker being dragged right now. */
     var dragging by mutableStateOf<String?>(null)

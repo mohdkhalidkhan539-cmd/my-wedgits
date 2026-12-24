@@ -71,7 +71,7 @@ class OpenScreen : Activity() {
         const val ROLL = "roll"
         /** the film roll asks for today's photo at once */
         const val SHOOT = "shoot"
-        /** a film whose card the moodboard opens */
+        /** a film whose card the moodboard opens, or whose ticket */
         const val FILM = "film"
 
         /** For notifications. The action only keeps Android from mixing up two of these. */

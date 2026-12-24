@@ -20,7 +20,15 @@ import java.io.File
 import kotlin.math.abs
 
 /** A movie the owner's own video player (Tonight) has on the phone. [id]: "imdb:tt123" or "anilist:123". [seen]: when it was watched there, 0 = not. */
-data class Film(val id: String, val names: List<String>, val year: Int?, val minutes: Int, val genres: List<String>, val poster: String?, val seen: Long) {
+data class Film(
+    val id: String, val names: List<String>, val year: Int?, val minutes: Int, val genres: List<String>, val poster: String?, val seen: Long,
+    /** where it was left, how long it is, when it was begun and last watched; at = 0: not under way */
+    val at: Long = 0, val of: Long = 0, val began: Long = 0, val last: Long = 0,
+    /** every time it was watched to the end */
+    val runs: List<Run> = emptyList(),
+) {
+    /** The first time. */
+    val first get() = if (seen <= 0) 0 else runs.firstOrNull()?.end?.let { minOf(it, seen) } ?: seen
     val url get() = id.substringAfter(':').let { if (id.startsWith("imdb:")) "https://www.imdb.com/title/$it/" else "https://anilist.co/anime/$it" }
     /** Written as [LinkMeta.describeFilm] does. */
     val info get() = listOfNotNull(
@@ -28,6 +36,9 @@ data class Film(val id: String, val names: List<String>, val year: Int?, val min
         genres.take(2).joinToString(", ").ifEmpty { null },
     ).joinToString(" · ")
 }
+
+/** A show Tonight has on the phone, or had: the episodes there and the ones seen, as "season:number". */
+data class Series(val id: String, val names: List<String>, val year: Int?, val minutes: Int, val anime: Boolean, val poster: String?, val have: Set<String>, val done: Map<String, Long>)
 
 /** Which sticker a film is, and whether it was marked as seen [here] and [there] (in Tonight) when the two last met. */
 data class Tie(val sticker: String, val here: Boolean = false, val there: Boolean = false)
@@ -68,6 +79,44 @@ object TonightRules {
             else -> Deal(false, true, was) // remembered once Tonight says it has marked it
         }
     }
+
+    /** What Tonight noted about its films goes onto their tickets. [sticker]: which sticker a film is. [seenBefore]: stickers that were seen already. */
+    fun note(k: Kept, films: List<Film>, sticker: (String) -> String?, seenBefore: Set<String>, now: Long): Kept {
+        val all = LinkedHashMap(k.films); val here = HashSet<String>()
+        for (f in films) {
+            val id = sticker(f.id) ?: continue; here += id; val e = all[id] ?: Extra()
+            val new = f.runs.filter { r -> e.runs.none { it.start == r.start } }
+            all[id] = e.copy(
+                film = f.id, phone = true, at = f.at, of = f.of, began = f.began, last = f.last, runs = if (new.isEmpty()) e.runs else (e.runs + new).sortedBy { it.end },
+                // the stub is torn off by hand after the first time; the times after that only punch a hole
+                whole = e.whole || (id !in seenBefore && new.any { now - it.end in 0..24 * 3_600_000L }),
+            )
+        }
+        for ((id, e) in all.entries.toList()) if (e.phone && id !in here) all[id] = e.copy(phone = false)
+        return if (all == k.films) k else k.copy(films = all)
+    }
+
+    /** The passes of Tonight's shows. What was punched here by hand is kept until Tonight says the same. */
+    fun seasons(k: Kept, l: List<Series>, now: Long): Kept {
+        var shows = k.shows
+        for (s in l) {
+            if (s.id in k.gone) continue
+            val names = s.names.map(::plain)
+            val was = shows.find { it.tonight == s.id } ?: shows.find { it.tonight == null && plain(it.name) in names && (it.year == null || s.year == null || abs(it.year - s.year) <= 1) }
+            if (was == null) { shows = shows + Show(s.id, s.names.first(), s.year, s.anime, s.minutes, done = s.done, have = s.have, added = now, tonight = s.id, poster = s.poster); continue }
+            val new = if (was.tonight == null) emptySet() else s.done.keys.filter { it !in was.seen && now - s.done.getValue(it) < 14 * 86_400_000L }
+            val next = was.copy(tonight = s.id, minutes = if (was.minutes > 0) was.minutes else s.minutes, done = s.done, have = s.have, fresh = was.fresh + new, hand = was.hand.filter { (e, t) -> e !in s.have || (t > 0) != (e in s.done) }, poster = was.poster ?: s.poster)
+            shows = shows.map { if (it.id == was.id) next else it }
+        }
+        val there = l.map { it.id }.toSet()
+        shows = shows.map { if (it.tonight != null && it.tonight !in there && it.have.isNotEmpty()) it.copy(have = emptySet()) else it }
+        return if (shows == k.shows) k else k.copy(shows = shows)
+    }
+
+    /** Episodes Tonight has to mark (or not), by show. */
+    fun wishes(k: Kept, l: List<Series>): Map<String, Map<String, Boolean>> = l.mapNotNull { s ->
+        k.shows.find { it.tonight == s.id }?.hand?.filter { (e, t) -> e in s.have && (t > 0) != (e in s.done) }?.mapValues { it.value > 0 }?.takeIf { it.isNotEmpty() }?.let { s.id to it }
+    }.toMap()
 }
 
 /** Tonight and the moodboard know the same films. Tonight asks, whenever it's opened or a film ends there; nothing goes over the internet but the poster. */
@@ -81,18 +130,18 @@ object Together {
 
     /** [asked]: Tonight's films. Answers which of them it should mark (or not), and whether there is more to do. */
     suspend fun meet(c: Context, asked: String, picture: suspend (String) -> android.graphics.Bitmap? = { LinkMeta.image(it) }): String = one.withLock {
-        val films = films(asked); val ids = films.map { it.id }.toSet()
+        val films = films(asked); val ids = films.map { it.id }.toSet(); val now = System.currentTimeMillis()
         Library.ensureCollection(c)
         val before = SafeFile.read(file(c), ::ties) ?: emptyMap()
         val ties = LinkedHashMap(before); val tell = JSONObject(); val marks = HashMap<String, Long>(); val new = ArrayList<Film>()
-        val all = Library.load(c).stickers
+        val all = Library.load(c).stickers; val seenBefore = all.filter { it.watched > 0 }.map { it.id }.toSet()
         for (f in films) {
             val taken = ties.filter { it.key != f.id && it.key in ids }.map { it.value.sticker }.toSet()
             val s = ties[f.id]?.let { t -> all.find { it.id == t.sticker } } ?: TonightRules.find(f, all, taken)
             if (s == null) { if (f.id !in ties) new += f; continue } // one that was thrown away stays away
             val d = TonightRules.settle(f.seen > 0, s, ties[f.id])
             ties[f.id] = d.tie
-            if (d.mark) marks[s.id] = f.seen
+            if (d.mark) marks[s.id] = f.first
             d.tell?.let { tell.put(f.id, it) }
         }
         if (marks.isNotEmpty()) {
@@ -111,24 +160,42 @@ object Together {
         if (made.isNotEmpty()) Library.update(c) { d -> d.copy(stickers = d.stickers + made) }
         if (ties != before) SafeFile.write(file(c), text(ties))
         if (made.isNotEmpty() || marks.isNotEmpty()) Shuffler.libraryChanged(c)
-        JSONObject().put("tell", tell).put("more", new.size > made.size).toString()
+        val answer = JSONObject().put("tell", tell).put("more", new.size > made.size)
+        // Tonight also notes evenings and episodes since its version 24
+        if (JSONObject(asked).optInt("v") >= 2) {
+            val series = series(asked)
+            val k = TicketStore.update(c) { k -> TonightRules.seasons(TonightRules.note(k, films, { ties[it]?.sticker }, seenBefore, now), series, now) }
+            answer.put("episodes", JSONObject().apply { TonightRules.wishes(k, series).forEach { (id, m) -> put(id, JSONObject(m)) } })
+        }
+        answer.toString()
     }
 
-    private fun sticker(f: Film): Sticker {
+    internal fun sticker(f: Film): Sticker {
         val site = LinkMeta.siteName(f.url, if (f.id.startsWith("anilist:")) "AniList" else null)
         return Sticker(
             Library.newId(), com.stickerbook.app.data.ALL, LinkArt.arFor("Movie"), Math.round((Math.random() * 6 - 3) * 10) / 10f, System.currentTimeMillis(), kind = "link",
             cols = Library.colsFor(com.stickerbook.app.data.ALL), url = f.url, title = f.names.first().take(140), site = site, ltype = "Movie", tags = listOf("Movie", site),
-            info = f.info.take(160), watched = f.seen,
+            info = f.info.take(160), watched = f.first,
         )
+    }
+
+    private fun org.json.JSONArray?.words() = (0 until (this?.length() ?: 0)).map { this!!.getString(it) }.filter { it.isNotBlank() }
+
+    private fun series(t: String): List<Series> {
+        val a = JSONObject(t).optJSONArray("shows") ?: return emptyList(); val now = System.currentTimeMillis(); val episode = Regex("\\d+:\\d+")
+        return (0 until a.length()).map { a.getJSONObject(it) }.map { o ->
+            val done = o.optJSONObject("done") ?: JSONObject()
+            Series(o.getString("id"), o.getJSONArray("names").words(), o.optInt("year").takeIf { it > 0 }, o.optInt("minutes"), o.optBoolean("anime"), o.optString("poster").takeIf { it.startsWith("https://") },
+                o.optJSONArray("have").words().filter(episode::matches).toSet(), done.keys().asSequence().filter(episode::matches).associateWith { done.getLong(it).coerceIn(1, now) })
+        }.filter { it.names.isNotEmpty() }.distinctBy { it.id }
     }
 
     private fun films(t: String): List<Film> {
         val a = JSONObject(t).getJSONArray("films"); val now = System.currentTimeMillis()
-        fun org.json.JSONArray?.words() = (0 until (this?.length() ?: 0)).map { this!!.getString(it) }.filter { it.isNotBlank() }
         return (0 until a.length()).map { a.getJSONObject(it) }.map { o ->
             Film(o.getString("id"), o.getJSONArray("names").words(), o.optInt("year").takeIf { it > 0 }, o.optInt("minutes"), o.optJSONArray("genres").words(),
-                o.optString("poster").takeIf { it.startsWith("https://") }, o.optLong("seen").coerceIn(0, now))
+                o.optString("poster").takeIf { it.startsWith("https://") }, o.optLong("seen").coerceIn(0, now),
+                o.optLong("at"), o.optLong("of"), o.optLong("began"), o.optLong("last"), Kept.runs(o.optJSONArray("runs")).sortedBy { it.end })
         }.filter { it.names.isNotEmpty() }.distinctBy { it.id }
     }
 
