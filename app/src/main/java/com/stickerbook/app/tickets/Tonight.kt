@@ -42,7 +42,9 @@ data class Film(
 }
 
 /** A show Tonight has on the phone, or had: the episodes there and the ones seen, as "season:number". */
-data class Series(val id: String, val names: List<String>, val year: Int?, val minutes: Int, val anime: Boolean, val poster: String?, val have: Set<String>, val done: Map<String, Long>)
+data class Series(val id: String, val names: List<String>, val year: Int?, val minutes: Int, val anime: Boolean, val poster: String?, val have: Set<String>, val done: Map<String, Long>,
+    /** when each episode was playing, every time it was watched to the end, and the one under way */
+    val runs: Map<String, List<Run>> = emptyMap(), val now: Place? = null)
 
 /** Which sticker a film is, and whether it was marked as seen [here] and [there] (in Tonight) when the two last met. */
 data class Tie(val sticker: String, val here: Boolean = false, val there: Boolean = false)
@@ -107,9 +109,10 @@ object TonightRules {
             if (s.id in k.gone) continue
             val names = s.names.map(::plain)
             val was = shows.find { it.tonight == s.id } ?: shows.find { it.tonight == null && plain(it.name) in names && (it.year == null || s.year == null || abs(it.year - s.year) <= 1) }
-            if (was == null) { shows = shows + Show(s.id, s.names.first(), s.year, s.anime, s.minutes, done = s.done, have = s.have, added = now, tonight = s.id, poster = s.poster); continue }
+            if (was == null) { shows = shows + Show(s.id, s.names.first(), s.year, s.anime, s.minutes, done = s.done, have = s.have, added = now, tonight = s.id, poster = s.poster, runs = s.runs, now = s.now); continue }
             val new = if (was.tonight == null) emptySet() else s.done.keys.filter { it !in was.seen && now - s.done.getValue(it) < 14 * 86_400_000L }
-            val next = was.copy(tonight = s.id, minutes = if (was.minutes > 0) was.minutes else s.minutes, done = s.done, have = s.have, fresh = was.fresh + new, hand = was.hand.filter { (e, t) -> e !in s.have || (t > 0) != (e in s.done) }, poster = was.poster ?: s.poster)
+            val next = was.copy(tonight = s.id, minutes = if (was.minutes > 0) was.minutes else s.minutes, done = s.done, have = s.have, fresh = was.fresh + new, hand = was.hand.filter { (e, t) -> e !in s.have || (t > 0) != (e in s.done) }, poster = was.poster ?: s.poster, now = s.now,
+                runs = was.runs + s.runs.mapValues { (e, l) -> (was.runs[e].orEmpty() + l).distinctBy { it.start }.sortedBy { it.end } })
             shows = shows.map { if (it.id == was.id) next else it }
         }
         val there = l.map { it.id }.toSet()
@@ -199,7 +202,8 @@ object Together {
         return (0 until a.length()).map { a.getJSONObject(it) }.map { o ->
             val done = o.optJSONObject("done") ?: JSONObject()
             Series(o.getString("id"), o.getJSONArray("names").words(), o.optInt("year").takeIf { it > 0 }, o.optInt("minutes"), o.optBoolean("anime"), o.optString("poster").takeIf { it.startsWith("https://") },
-                o.optJSONArray("have").words().filter(episode::matches).toSet(), done.keys().asSequence().filter(episode::matches).associateWith { done.getLong(it).coerceIn(1, now) })
+                o.optJSONArray("have").words().filter(episode::matches).toSet(), done.keys().asSequence().filter(episode::matches).associateWith { done.getLong(it).coerceIn(1, now) },
+                Kept.episodes(o.optJSONObject("runs")).filterKeys(episode::matches), o.optJSONObject("now")?.let(Kept::place)?.takeIf { episode.matches(it.episode) })
         }.filter { it.names.isNotEmpty() }.distinctBy { it.id }
     }
 

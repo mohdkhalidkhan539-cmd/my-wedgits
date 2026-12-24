@@ -83,14 +83,19 @@ class TicketsActivity : ComponentActivity(), Desk {
     }
 
     override fun tear(k: Card) = later { c ->
-        k.whole?.let { w -> TicketStore.update(c) { x -> x.show(w.show) { Life().tear(it, System.currentTimeMillis()) } }; return@later }
+        k.series?.let { id -> TicketStore.update(c) { x -> x.show(id) { if (k.full) Life().tear(it, System.currentTimeMillis()) else Life().finish(it, System.currentTimeMillis()) } }; return@later }
         TicketStore.update(c) { it.film(k.id) { e -> e.copy(whole = false, gaveUp = 0) } }
         if (k.seen <= 0) { Library.edit(c, k.id) { if (it.watched > 0) it else it.copy(watched = System.currentTimeMillis()) }; TicketKeeper.redraw(c, k.id) }
     }
-    override fun mend(k: Card) = later { c -> k.whole?.let { w -> TicketStore.update(c) { x -> x.show(w.show) { it.copy(torn = if (k.full) w.was else null) } }; return@later }; Library.edit(c, k.id) { it.copy(watched = k.seen) }; TicketStore.update(c) { it.film(k.id) { e -> e.copy(whole = k.look == Look.DONE) } }; TicketKeeper.redraw(c, k.id) }
-    override fun note(id: String, text: String) { if (id.isNotEmpty()) later { c -> Library.edit(c, id) { it.copy(note = text) } } }
+    override fun mend(k: Card) = later { c -> k.whole?.let { w -> TicketStore.update(c) { x -> x.show(w.show) { Life().mend(it, if (k.full) w.was else null) } }; return@later }; Library.edit(c, k.id) { it.copy(watched = k.seen) }; TicketStore.update(c) { it.film(k.id) { e -> e.copy(whole = k.look == Look.DONE) } }; TicketKeeper.redraw(c, k.id) }
+    override fun note(id: String, text: String) { if (id.startsWith("show:")) later { c -> TicketStore.update(c) { x -> x.show(id.removePrefix("show:")) { it.copy(note = text) } } } else if (id.isNotEmpty()) later { c -> Library.edit(c, id) { it.copy(note = text) } } }
 
-    override fun day(k: Card) {
+    override fun day(k: Card, first: Boolean) {
+        k.series?.let { id ->
+            val d = (if (first) k.began else k.day) ?: LocalDate.now()
+            DatePickerDialog(this, { _, y, m, day -> LocalDate.of(y, m + 1, day).let { on -> if (on != d) later { c -> TicketStore.update(c) { x -> x.show(id) { Life().on(it, k, first, on, System.currentTimeMillis()) } } } } }, d.year, d.monthValue - 1, d.dayOfMonth)
+                .apply { datePicker.maxDate = if (first && k.day != null) k.day.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() else System.currentTimeMillis() }.show(); return
+        }
         val r = TicketRules(); val d = r.day(k.seen)
         DatePickerDialog(this, { _, y, m, day -> later { c ->
             val on = LocalDate.of(y, m + 1, day); if (on == d) return@later
@@ -105,10 +110,10 @@ class TicketsActivity : ComponentActivity(), Desk {
     }
     override fun remind(k: Card, on: Boolean) { if (on) mayNotify(); later { c -> TicketStore.update(c) { it.film(k.id) { e -> e.copy(remind = on) } }; Premiere.schedule(c) } }
     private fun mayNotify() { if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) runCatching { askNotes.launch(Manifest.permission.POST_NOTIFICATIONS) } }
-    override fun giveUp(k: Card, yes: Boolean) = later { c -> TicketStore.update(c) { it.film(k.id) { e -> e.copy(gaveUp = if (yes) System.currentTimeMillis() else 0) } } }
+    override fun giveUp(k: Card, yes: Boolean) = later { c -> k.series?.let { id -> TicketStore.update(c) { x -> x.show(id) { it.copy(gaveUp = if (yes) System.currentTimeMillis() else 0) } }; return@later }; TicketStore.update(c) { it.film(k.id) { e -> e.copy(gaveUp = if (yes) System.currentTimeMillis() else 0) } } }
 
     override fun hole(show: String, season: Int, episode: Int, on: Boolean) = later { c -> val e = "$season:$episode"; TicketStore.update(c) { k -> k.show(show) { s ->
-        s.copy(hand = if (on) (if (e in s.done) s.hand - e else s.hand + (e to System.currentTimeMillis())) else (if (e in s.done) s.hand + (e to 0L) else s.hand - e), fresh = s.fresh - e)
+        s.copy(hand = if (on) (if (e in s.done) s.hand - e else s.hand + (e to System.currentTimeMillis())) else (if (e in s.done) s.hand + (e to 0L) else s.hand - e), fresh = s.fresh - e, days = s.days - e)
     } } }
     override fun shown(show: String) = later { c -> TicketStore.update(c) { k -> k.show(show) { it.copy(fresh = emptySet()) } } }
     override fun takeAway(show: String) = later { c -> TicketStore.update(c) { k ->

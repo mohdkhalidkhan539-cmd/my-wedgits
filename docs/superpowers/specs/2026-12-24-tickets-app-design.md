@@ -33,3 +33,12 @@ Stars and stamps (the owner took them out), one list of best films across genres
 ## Not to be checked without the phone
 
 How smooth it is, whether the phone lets Tonight wake this app, whether the reminder comes on time.
+
+## Shows like movies (later the same day, the owner's wish)
+
+- The day a show was finished and the day it was begun can be changed, on its pass and on its torn ticket. Changing one never touches the day in Tonight.
+- Tonight sends, for each show, when every episode was playing (`runs`) and the episode under way (`now`: episode, at, of, last). An older Tonight sends neither, and nothing changes then.
+- A pass with an episode under way says how many minutes are left and when it ends, with the red line of a movie half way.
+- A torn show has its last evening, the number of evenings, a note, PLAY AGAIN, and is seen a second time once every episode was watched again.
+- ALL SEEN (two taps) and GIVE UP on a pass; ALREADY SEEN when a show is added. BACK TO SEASONS takes ALL SEEN back.
+- Torn shows are in the widget with the movies, by day.

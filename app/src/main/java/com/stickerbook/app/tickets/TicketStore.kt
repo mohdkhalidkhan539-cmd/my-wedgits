@@ -35,7 +35,7 @@ object TicketStore {
     suspend fun update(c: Context, change: (Kept) -> Kept): Kept = withContext(Dispatchers.IO) {
         lock.withLock {
             val was = read(c); val next = change(was)
-            if (next != was) { SafeFile.write(file(c), next.text()); _state.value = next }
+            if (next != was) { SafeFile.write(file(c), next.text()); _state.value = next; if (next.shows != was.shows && Pile.shows(next) != Pile.shows(was)) Pile.refresh(c) }
             next
         }
     }

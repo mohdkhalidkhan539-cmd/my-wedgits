@@ -56,6 +56,9 @@ import kotlinx.coroutines.delay
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/** "9:10 – 11:02 PM · 4 episodes" */
+private fun night(k: Card, r: Run) = "${half(r.start)} – ${half(r.end)}" + if (k.many > 1) " · ${k.many} episodes" else ""
+
 private val BInk get() = Color(if (Tone.light) 0xFF26251F else 0xFFEFEDE6); private val BMut get() = Color(if (Tone.light) 0xFF5F5C52 else 0xFFB0ADA2); private val Hair get() = Color(if (Tone.light) 0xFFC6C2B6 else 0xFF4B4942)
 private val Pen get() = Color(if (Tone.light) 0xFF2C3A73 else 0xFFB9C4F2); private val BRed get() = Color(if (Tone.light) 0xFFE8442A else 0xFFFF5A3C); private val Key2 get() = Color(if (Tone.light) 0xFFF4F2EC else 0xFF4A4841)
 private fun half(t: Long) = Face.clock(t).substringBefore(' ')
@@ -67,8 +70,8 @@ internal fun Back(k: Card, p: Plan, desk: Desk, buzz: (Buzz) -> Unit, deck: Deck
     val focus = LocalFocusManager.current
     val s = p.u / p.d; val f = s / LocalDensity.current.fontScale
     // what is written is kept a moment after the last letter, and at once when the paper goes down
-    var words by rememberSaveable(k.id) { mutableStateOf(k.note) }; var written by remember { mutableStateOf(false) }
-    val save by rememberUpdatedState { if (written) { written = false; desk.note(k.id, words) } }
+    var words by rememberSaveable(k.paper) { mutableStateOf(k.note) }; var written by remember { mutableStateOf(false) }
+    val save by rememberUpdatedState { if (written) { written = false; desk.note(k.paper, words) } }
     LaunchedEffect(k.note) { if (!written) words = k.note }
     LaunchedEffect(words) { if (written) { delay(600); save() } }
     DisposableEffect(Unit) { onDispose { save() } }
@@ -97,14 +100,17 @@ internal fun Back(k: Card, p: Plan, desk: Desk, buzz: (Buzz) -> Unit, deck: Deck
             val facts = if (k.look == Look.STRIP) "MARATHON · ${k.strip.size} MOVIES" else listOfNotNull(k.year, length(k.minutes).takeIf { k.pass == null }, k.pass?.let { k.facts }, k.kinds.firstOrNull()?.uppercase()).joinToString(" · ")
             val head = k.look == Look.SEEN || k.look == Look.DONE || k.look == Look.STRIP
             // a seen one begins with its evening, the others with their name
-            if (head) { Small(if (k.look == Look.STRIP) facts else listOfNotNull(k.title.uppercase(), k.year).joinToString(" · ")); Gap(4); Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Word(k.day?.format(DATE) ?: "", 26f, Modifier.weight(1f)); if (k.look != Look.STRIP && k.whole == null && k.times <= 1) Link("CHANGE") { desk.day(k) } } }
+            if (head) { Small(if (k.look == Look.STRIP) facts else listOfNotNull(k.title.uppercase(), k.year).joinToString(" · ")); Gap(4); Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Word(k.day?.format(DATE) ?: "", 26f, Modifier.weight(1f)); if (k.look != Look.STRIP && k.times <= 1) Link("CHANGE") { desk.day(k) } } }
             else { Word(k.title, if (k.title.length > 30) 20f else 26f, lines = 2); Gap(5); Small(facts); Line() }
             when (k.look) {
                 Look.SEEN, Look.DONE -> if (k.whole != null) {
-                    Small(listOfNotNull(k.whole.words, length(k.minutes)).joinToString(" · "), m = Modifier.padding(top = (6 * s).dp)); Gap(20)
-                    k.began?.let { Small("STARTED"); Word(it.format(FULL), 18f, Modifier.padding(top = (3 * s).dp)); Gap(16) }
-                    if (k.id.isNotEmpty()) { Thought("WHAT I THOUGHT"); Gap(12) } else Box(Modifier.weight(1f))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((10 * s).dp)) { Key("BACK TO SEASONS", k.id.isEmpty()) { save(); desk.mend(k); onUp() }; if (k.id.isNotEmpty()) Key("COLLECTION", true) { save(); desk.film(k.id) } }
+                    Small(listOfNotNull(k.whole.words, length(k.minutes)).joinToString(" · "), m = Modifier.padding(top = (6 * s).dp)); Gap(16)
+                    k.began?.let { b -> Label("STARTED", if (k.times <= 1) "CHANGE FIRST DAY" else null) { desk.day(k, true) }; Word(b.format(DATE), 18f, Modifier.padding(top = (3 * s).dp)); if (k.whole.nights > 1) Small("${k.whole.nights} EVENINGS", m = Modifier.padding(top = (4 * s).dp)); Gap(14) }
+                    k.run?.let { r -> Small("THE LAST EVENING"); Word(night(k, r), 18f, Modifier.padding(top = (3 * s).dp)); Box(Modifier.padding(top = (8 * s).dp).fillMaxWidth().height((6 * s).dp)) { Evening(r, Modifier.fillMaxSize(), BInk) }; Gap(14) }
+                    if (k.times > 1) { Small("WATCHED BEFORE"); k.days.dropLast(1).takeLast(2).reversed().forEach { Word(it.format(FULL), 18f, Modifier.padding(top = (3 * s).dp)) }; Gap(14) }
+                    Thought("WHAT I THOUGHT"); Gap(12)
+                    if (k.play != null || k.id.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((10 * s).dp)) { if (k.play != null) Key("PLAY AGAIN", true) { desk.play(k) }; if (k.id.isNotEmpty()) Key("COLLECTION", k.play == null) { save(); desk.film(k.id) } }
+                    Link("BACK TO SEASONS") { save(); desk.mend(k); onUp() }
                 } else {
                     k.run?.let { r ->
                         Row(Modifier.fillMaxWidth().padding(top = (10 * s).dp)) { Word(half(r.start), 38f, Modifier.weight(1f)); Word(half(r.end), 38f) }
@@ -125,13 +131,13 @@ internal fun Back(k: Card, p: Plan, desk: Desk, buzz: (Buzz) -> Unit, deck: Deck
                     if (k.look != Look.WAITING) {
                         Small(if (k.look == Look.LEFT) "YOU GAVE UP ON IT" else "STARTED"); if (k.began != null) Word(k.began.format(DATE), 18f, Modifier.padding(top = (4 * s).dp))
                         Box(Modifier.padding(top = (12 * s).dp).fillMaxWidth().height((8 * s).dp).clip(CircleShape).background(Hair)) { Box(Modifier.fillMaxWidth(k.share.coerceIn(.02f, 1f)).height((8 * s).dp).clip(CircleShape).background(if (k.look == Look.HALF) BRed else BMut)) }
-                        Small("${if (k.left < 100) "${k.left} MIN" else length(k.left)} LEFT", m = Modifier.padding(top = (7 * s).dp)); Line()
+                        Small(k.whole?.words ?: "${if (k.left < 100) "${k.left} MIN" else length(k.left)} LEFT", m = Modifier.padding(top = (7 * s).dp)); Line()
                     }
                     Thought("NOTE")
                     Row(Modifier.fillMaxWidth().padding(top = (8 * s).dp), horizontalArrangement = Arrangement.spacedBy((8 * s).dp)) {
                         if (k.look == Look.LEFT) Key("TAKE IT BACK", true) { desk.giveUp(k, false) } else { Key("ALREADY SEEN", true) { desk.tear(k); onUp() }; if (k.look == Look.HALF) Key("GIVE UP", false) { desk.giveUp(k, true); onUp() } }
                     }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Small(if (k.look == Look.LEFT) "" else "NO. ${k.number}", m = Modifier.weight(1f)); Link("COLLECTION") { save(); desk.film(k.id) } }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Small(if (k.look == Look.LEFT) "" else "NO. ${k.number}", m = Modifier.weight(1f)); if (k.id.isNotEmpty()) Link("COLLECTION") { save(); desk.film(k.id) } }
                 }
                 Look.ADVANCE -> {
                     Label("COMES OUT", "CHANGE") { desk.out(k) }
@@ -141,10 +147,20 @@ internal fun Back(k: Card, p: Plan, desk: Desk, buzz: (Buzz) -> Unit, deck: Deck
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Link("ALREADY SEEN") { desk.tear(k); onUp() }; Box(Modifier.weight(1f)); Link("COLLECTION") { save(); desk.film(k.id) } }
                 }
                 Look.PASS -> {
-                    val q = k.pass!!; @Composable fun Fact(a: String, b: String) { Small(a); Word(b, 18f, Modifier.padding(top = (3 * s).dp, bottom = (16 * s).dp)) }
-                    k.began?.let { Fact("STARTED", it.format(DATE)) }; k.day?.let { Fact(if (q.next == null) "FINISHED" else "LAST EPISODE", it.format(DATE)) }
-                    Fact("SEEN", k.whole?.let { "All ${it.episodes} episodes" } ?: "${q.holes.size} of ${q.size}"); if (q.next != null) length(q.left * q.minutes)?.let { Fact("STILL TO GO", it.lowercase()) }
-                    Box(Modifier.weight(1f)); var sure by remember { mutableStateOf(false) }; LaunchedEffect(sure) { if (sure) { delay(3000); sure = false } }
+                    val q = k.pass!!; val v = Modifier.padding(top = (3 * s).dp)
+                    k.began?.let { Label("STARTED", if (q.holes.isNotEmpty()) "CHANGE FIRST DAY" else null) { desk.day(k, true) }; Word(it.format(DATE), 18f, v); Gap(13) }
+                    k.day?.let { Label(if (q.next == null) "FINISHED" else "LAST WATCHED", if (q.holes.isNotEmpty() && k.left == 0) "CHANGE" else null) { desk.day(k) }; Word(it.format(DATE), 18f, v); k.run?.let { r -> Small(night(k, r).uppercase(), m = Modifier.padding(top = (4 * s).dp)) }; Gap(13) }
+                    Row(Modifier.fillMaxWidth()) {
+                        Column(Modifier.weight(1f)) { Small("SEEN"); Word(k.whole?.let { "All ${it.episodes} episodes" } ?: "${q.holes.size} of ${q.size}", 18f, v) }
+                        if (q.next != null) length(q.left * q.minutes)?.let { Column(Modifier.weight(1f)) { Small("STILL TO GO"); Word(it.lowercase(), 18f, v) } }
+                    }
+                    if (k.left > 0) { Box(Modifier.padding(top = (12 * s).dp).fillMaxWidth().height((8 * s).dp).clip(CircleShape).background(Hair)) { Box(Modifier.fillMaxWidth(k.share.coerceIn(.02f, 1f)).height((8 * s).dp).clip(CircleShape).background(BRed)) }; Small("EPISODE ${q.next} · ${k.left} MIN LEFT", m = Modifier.padding(top = (7 * s).dp)) }
+                    Line(); Thought("NOTE")
+                    var sure by remember { mutableStateOf(false) }; LaunchedEffect(sure) { if (sure) { delay(3000); sure = false } }; var all by remember { mutableStateOf(false) }; LaunchedEffect(all) { if (all) { delay(3000); all = false } }
+                    if (!k.full) Row(Modifier.fillMaxWidth().padding(top = (8 * s).dp), horizontalArrangement = Arrangement.spacedBy((8 * s).dp)) {
+                        Key(if (all) "TAP AGAIN" else "ALL SEEN", true) { if (all) { save(); desk.tear(k); onUp() } else all = true }
+                        if (q.holes.isNotEmpty() || k.left > 0) Key("GIVE UP", false) { save(); desk.giveUp(k, true); onUp() }
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) { Link(if (sure) "TAP AGAIN TO THROW IT AWAY" else "THROW AWAY", if (sure) BRed else BInk, "away") { if (sure) { onUp(); desk.takeAway(q.show) } else sure = true }; Box(Modifier.weight(1f)); if (k.id.isNotEmpty() && !sure) Link("COLLECTION") { desk.film(k.id) } }
                 }
                 Look.STRIP -> {

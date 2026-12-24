@@ -30,7 +30,7 @@ open class NoDesk : Desk {
     override fun tear(k: Card) {}
     override fun mend(k: Card) {}
     override fun note(id: String, text: String) {}
-    override fun day(k: Card) {}
+    override fun day(k: Card, first: Boolean) {}
     override fun out(k: Card) {}
     override fun remind(k: Card, on: Boolean) {}
     override fun giveUp(k: Card, yes: Boolean) {}
@@ -91,6 +91,14 @@ class BoxPreviewTest {
             val half = shot { deck.pick(3); deck.pos[3].value = at; deck.held = Deck.Held("s:imdb:tt9", 3, at.toInt()); deck.deal.value = .5f }
             val seen = shot { deck.deal.value = 1f }; val back = shot { deck.turn.value = 1f }
             save(side(listOf(one, two, half, seen, back)), "box-12-show")
+        }
+        // what a show has in common with a movie: an episode half way, its evening, a note, twice seen, given up
+        val more = k.copy(shows = k.shows.map { s -> when (s.id) {
+            "imdb:tt9" -> s.copy(note = "The quiet one. Again next winter.", have = setOf("1:1"), runs = (1..10).associate { "1:$it" to listOf(Run(listOf(Stretch(MadeUp.now + it * 3_000_000L, MadeUp.now + it * 3_000_000L + 2_880_000L)))) })
+            "imdb:tt7" -> s.copy(gaveUp = MadeUp.now); else -> s } })
+        val m = Life().box(MadeUp.every, more, MadeUp.now); val twice = m.piles[3].indexOfFirst { it.times == 2 && it.whole != null }.toFloat(); val left = m.piles[3].indexOfFirst { it.look == Look.LEFT && it.whole != null }.toFloat()
+        screen(false, NoDesk(), m) { deck, shot ->
+            save(side(listOf(shot { deck.pick(2) }, shot { deck.turn.value = 1f }, shot { deck.pick(3); deck.pos[3].value = twice }, shot { deck.turn.value = 1f }, shot { deck.turn.value = 0f; deck.pos[3].value = left })), "box-13-show-movie")
         }
     }
 

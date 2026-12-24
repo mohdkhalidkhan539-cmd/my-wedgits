@@ -60,6 +60,9 @@ with circles on the right and no dial ("words first").
   state of every ticket (tests in `LifeLogicTest`): an evening ends at 6:00, 25 episodes on a pass, one scene seen again doesn't count as watched again.
   Once every episode of a show is seen, its passes are one ticket (`Life.passes`, `Whole`) that waits for the owner to tear it, however long; torn (`Show.torn`) it is one
   ticket in Seen. Episodes that come out later are a pass in Seasons again, and are torn onto the same ticket.
+  A show has everything a movie has: days that can be changed (`Life.on`; `Show.days` lies over what Tonight says), its evenings and the episode under way from Tonight
+  (`Show.runs`, `Show.now`), a note (`Show.note` without a sticker), seen again, given up, ALL SEEN (`Life.finish`: those episodes have day 1, "nobody knows"), and a place in the widget
+  (`Pile.all`). Only movies have a number and are compared.
   No stars and no stamps: the owner had them taken out (old stars are kept in the data). No real film posters in this public repository; tests paint
   their own (`MadeUp.kt`).
 - A large ticket fills the screen: the poster as it is (no name printed on it, nothing dark over it), and paper with a perforated edge below, which is pulled up to write on (`Back.kt`). The paper is

@@ -7,7 +7,9 @@ import java.time.ZoneId
 import java.util.Locale
 
 /** A film from the moodboard that was marked as watched. [no]: the how-manieth it was. [note]: what is written on its back, there and here. */
-data class Ticket(val id: String, val title: String, val year: String?, val minutes: Int, val by: String?, val seen: Long, val note: String, val no: Int, val kinds: List<String> = emptyList()) {
+data class Ticket(val id: String, val title: String, val year: String?, val minutes: Int, val by: String?, val seen: Long, val note: String, val no: Int, val kinds: List<String> = emptyList(),
+    /** instead of its number: how much of a show it is */
+    val words: String? = null) {
     val number get() = "%03d".format(Locale.US, no)
     val facts get() = listOfNotNull(year, length(minutes)).joinToString(" · ")
 }

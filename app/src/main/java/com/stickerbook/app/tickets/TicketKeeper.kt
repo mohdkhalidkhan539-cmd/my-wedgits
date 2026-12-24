@@ -25,8 +25,9 @@ object TicketKeeper {
     suspend fun add(c: Context, k: Known, seen: Boolean, picture: suspend (String) -> Bitmap? = { thumbs["$it+"] ?: LinkMeta.image(Cinema.poster(it)) ?: thumbs[it] }): String? = withContext(Dispatchers.IO) {
         Library.ensureCollection(c); val all = Library.load(c).stickers; val now = System.currentTimeMillis(); val kept = TicketStore.load(c); val rules = TicketRules()
         fun key(s: Show) = Life().passes(s).let { l -> l.find { it.second == 0 } ?: l.firstOrNull() }?.first?.key ?: Life().whole(s)?.key
+        suspend fun done(id: String): String { TicketStore.update(c) { x -> x.show(id) { Life().finish(it, now) } }; return "s:$id" }
         if (k.show) kept.shows.find { it.id == "imdb:${k.id}" || (TonightRules.plain(it.name) == TonightRules.plain(k.name) && (it.year == null || k.year == null || kotlin.math.abs(it.year - k.year) <= 1)) }?.let { s ->
-            val next = s.copy(seasons = s.seasons + k.seasons); TicketStore.update(c) { x -> x.show(s.id) { next } }; return@withContext key(next)
+            val next = s.copy(seasons = s.seasons + k.seasons, gaveUp = 0); TicketStore.update(c) { x -> x.show(s.id) { next } }; return@withContext if (seen) done(s.id) else key(next)
         }
         val old = all.find { s -> s.ltype == "Movie" && (k.id in s.url || rules.read(s, 0).let { TonightRules.plain(it.title) == TonightRules.plain(k.name) && it.year == k.year?.toString() }) }
         val id = old?.id ?: run {
@@ -37,7 +38,7 @@ object TicketKeeper {
         if (old != null && seen && old.watched <= 0 && !k.show) { Library.edit(c, id) { it.copy(watched = now) }; redraw(c, id) }
         if (k.show) {
             val s = Show("imdb:${k.id}", k.name, k.year, k.anime, k.minutes, k.seasons.ifEmpty { mapOf(1 to 12) }, sticker = id, added = now, looked = now)
-            TicketStore.update(c) { x -> x.copy(shows = x.shows + s, films = x.films - id) }; return@withContext key(s)
+            TicketStore.update(c) { x -> x.copy(shows = x.shows + s, films = x.films - id) }; return@withContext if (seen) done(s.id) else key(s)
         }
         TicketStore.update(c) { x -> x.film(id) { e -> e.copy(out = if (e.ownDay) e.out else k.out?.toString(), looked = now) } }
         Premiere.schedule(c)
@@ -76,7 +77,7 @@ object TicketKeeper {
             Premiere.schedule(c)
         } finally { one.unlock() }
     }
-    private suspend fun keep(c: Context, file: String, url: String) { LinkMeta.image(url)?.let { b -> withContext(Dispatchers.IO) { LinkArt.saveCover(c, file, b) }; Posters.changed(file) } }
+    private suspend fun keep(c: Context, file: String, url: String) { LinkMeta.image(url)?.let { b -> withContext(Dispatchers.IO) { LinkArt.saveCover(c, file, b) }; Posters.changed(file); Pile.refresh(c) } }
 
     private val NONE = Known("", false, "", null, 0, emptyList(), null, null, emptyMap(), false)
     /** null: no internet; [NONE]: nobody knows it. */

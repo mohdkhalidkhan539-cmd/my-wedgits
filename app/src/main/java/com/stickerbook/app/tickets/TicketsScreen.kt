@@ -131,8 +131,8 @@ interface Desk {
     /** as if the stub was never pulled */
     fun mend(k: Card)
     fun note(id: String, text: String)
-    /** another day: of the first time it was seen, or on which it comes out */
-    fun day(k: Card)
+    /** another day: of the first time it was seen (of a show: of its last episode, or its [first]), or on which it comes out */
+    fun day(k: Card, first: Boolean = false)
     fun out(k: Card)
     fun remind(k: Card, on: Boolean)
     fun giveUp(k: Card, yes: Boolean)
@@ -392,7 +392,7 @@ private fun film(k: Card, x: Float, y: Float): Int? { val (w, step) = Face.row(k
 private fun dist(x: Float, y: Float, a: Float, b: Float) = kotlin.math.hypot(x - a, y - b)
 /** The hole under a finger. */
 private fun hit(k: Card, x: Float, y: Float): Int? { val s = k.pass ?: return null; val (at, r) = Face.holes(s.size); val i = at.indices.minByOrNull { dist(x, y, at[it].first, at[it].second) } ?: return null; return (s.from + i).takeIf { dist(x, y, at[i].first, at[i].second) < r * 1.45f } }
-internal fun spoken(k: Card) = k.title + if (k.whole != null) ", all ${k.whole.episodes} episodes seen" + (if (k.full) ", pull the paper to tear it" else "") else when (k.look) {
+internal fun spoken(k: Card) = k.title + if (k.whole != null && k.look != Look.LEFT) ", all ${k.whole.episodes} episodes seen" + (if (k.full) ", pull the paper to tear it" else "") else when (k.look) {
     Look.WAITING -> ", not used yet"; Look.ADVANCE -> ", comes out in ${k.toGo} days"; Look.HALF -> ", ${k.left} minutes left"; Look.DONE -> ", pull the stub to tear it"; Look.SEEN -> ", ticket ${k.no}"
     Look.PASS -> ", season ${k.pass!!.season}, ${k.pass.holes.size} of ${k.pass.size}"; Look.STRIP -> ", " + k.strip.joinToString { it.title }; Look.LEFT -> ", given up"
 }

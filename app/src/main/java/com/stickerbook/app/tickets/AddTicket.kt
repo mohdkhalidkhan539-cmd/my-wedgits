@@ -155,8 +155,7 @@ private fun Search(open: Boolean, p: Plan, desk: Desk, onLight: (Boolean?) -> Un
                 val k = known[f.id]; val soon = k?.out?.let { it > today } == true
                 fun add(seen: Boolean) { if (busy) return; busy = true; buzz(Buzz.Tap); scope.launch { val x = k ?: desk.about(f) ?: Known(f.id, f.show, f.name, f.year, 0, emptyList(), null, null, emptyMap(), false); val key = desk.add(x, seen); busy = false; if (key != null) onAdded(key) } }
                 Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to paper.copy(alpha = 0f), .3f to paper)).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 36.dp, bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (f.show) PillKey(if (busy) "…" else "GET THE PASS", Modifier.weight(1f).testTag("add1")) { add(false) }
-                    else { PillKey(if (busy) "…" else if (soon) "ADVANCE TICKET" else "TO WATCH", Modifier.weight(1f).testTag("add1")) { add(false) }; if (!soon) PillKey("ALREADY SEEN", Modifier.weight(1f).testTag("add2"), ink = false) { add(true) } }
+                    run { PillKey(if (busy) "…" else if (f.show) "GET THE PASS" else if (soon) "ADVANCE TICKET" else "TO WATCH", Modifier.weight(1f).testTag("add1")) { add(false) }; if (!soon) PillKey("ALREADY SEEN", Modifier.weight(1f).testTag("add2"), ink = false) { add(true) } }
                 }
             }
         }

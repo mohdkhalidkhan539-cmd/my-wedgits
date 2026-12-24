@@ -112,6 +112,36 @@ class LifeLogicTest {
     }
 
     @Test
+    fun aShowHasEverythingAMovieHas() {
+        val s = Show("x", "X", 2025, false, 24, mapOf(1 to 4), mapOf("1:1" to at(12, 1, 21, 24), "1:2" to at(12, 1, 21, 50), "1:3" to at(12, 3, 0, 30)), have = setOf("1:4"), tonight = "tvmaze:1",
+            runs = mapOf("1:1" to listOf(run(at(12, 1, 21), at(12, 1, 21, 24))), "1:2" to listOf(run(at(12, 1, 21, 26), at(12, 1, 21, 50))), "1:3" to listOf(run(at(12, 3, 0, 6), at(12, 3, 0, 30)))), now = Place("1:4", 9 * 60_000L, 24 * 60_000L, at(12, 20, 22)))
+        fun k(x: Show) = life.passes(x).single().first
+        // the episode under way
+        k(s).let { assertEquals(4, it.pass!!.next); assertEquals(15, it.left); assertEquals(LocalDate.of(2026, 12, 20), it.day); assertEquals(0, life.passes(s).single().second) }
+        k(s.copy(now = null)).let { assertEquals(0, it.left); assertEquals("half past twelve is still that evening", LocalDate.of(2026, 12, 2), it.day); assertEquals(at(12, 3, 0, 6), it.run!!.start); assertEquals(1, it.many) }
+        val new = Show("y", "Y", seasons = mapOf(1 to 8), now = Place("1:1", 5, 100, now)); assertEquals("begun, though nothing was seen", 0 to 1, life.passes(new).single().let { it.second to it.first.pass!!.next })
+        // seen, torn, and all of it once more
+        val torn = life.tear(s.copy(done = s.done + ("1:4" to at(12, 20, 23)), now = null, runs = s.runs + ("1:4" to listOf(run(at(12, 20, 22, 30), at(12, 20, 23))))), at(12, 21, 9))
+        life.whole(torn)!!.let { assertEquals(1, it.times); assertEquals(3, it.whole!!.nights); assertEquals(at(12, 20, 22, 30), it.run!!.start); assertEquals("tvmaze:1", it.play) }
+        fun more(n: Int) = torn.copy(runs = torn.runs.mapValues { (e, l) -> if (e.last().digitToInt() <= n) l + run(at(12, 22, 20 ), at(12, 22, 20, 20)) else l })
+        assertEquals("three of four isn't again", 1, life.whole(more(3))!!.times); life.whole(more(4))!!.let { assertEquals(2, it.times); assertEquals(LocalDate.of(2026, 12, 22), it.day); assertEquals(4, it.many) }
+        // other days
+        val moved = life.on(torn, life.whole(torn)!!, false, LocalDate.of(2026, 11, 30), now); life.whole(moved)!!.let { assertEquals(LocalDate.of(2026, 11, 30), it.day); assertEquals("not before it began", LocalDate.of(2026, 11, 30), it.began); assertEquals(null, it.run) }
+        val half = s.copy(now = null); val on = life.on(half, k(half), false, LocalDate.of(2026, 11, 5), now); assertEquals(LocalDate.of(2026, 11, 5), k(on).day); assertEquals(3, k(on).pass!!.holes.size)
+        assertEquals(LocalDate.of(2026, 10, 1) to LocalDate.of(2026, 12, 2), life.on(half, k(half), true, LocalDate.of(2026, 10, 1), now).let { k(it).began to k(it).day })
+        // given up, until it goes on
+        val left = half.copy(gaveUp = at(12, 10, 9)); assertEquals("3 OF 4 EPISODES", life.left(left)!!.whole!!.words); assertEquals(null, life.left(left.copy(now = s.now)))
+        box(emptyList(), Kept(shows = listOf(left))).let { assertTrue(it.piles[2].isEmpty()); assertEquals(Look.LEFT, it.piles[3].single().look) }
+        // everything seen, said by hand, and taken back
+        val all = life.finish(half, now); assertEquals(4, life.whole(all)!!.whole!!.episodes); assertEquals(life.evening(now), life.whole(all)!!.day); assertEquals(half.done.keys, life.mend(all, null).seen.keys)
+        val told2 = all.copy(done = all.seen.mapValues { now }, hand = emptyMap()); assertEquals("Tonight heard of it in between", half.done.keys, life.mend(told2, null).seen.keys)
+        val newer = all.copy(seasons = mapOf(1 to 5), done = all.done + ("1:5" to now)); assertEquals("undoing a new episode keeps the old ones", newer.seen.keys, life.mend(life.tear(newer, now), all.torn).seen.keys)
+        val full = left.copy(now = s.now, days = mapOf("1:1" to 7L), note = "So good", torn = torn.torn); assertEquals("kept", full, Kept.parse(Kept(shows = listOf(full)).text()).shows.single())
+        // what Tonight says is added to what is known
+        val told = TonightRules.seasons(Kept(shows = listOf(half)), listOf(Series("tvmaze:1", listOf("X"), 2025, 24, false, null, setOf("1:1", "1:4"), s.done, mapOf("1:1" to listOf(run(at(12, 23, 21), at(12, 23, 21, 24)))), s.now)), now).shows.single(); assertEquals(2, told.runs.getValue("1:1").size); assertEquals(3, told.runs.size); assertEquals(s.now, told.now)
+    }
+
+    @Test
     fun aLongShowGetsANewPassEvery25Episodes() {
         val s = Show("x", "Long One", seasons = mapOf(1 to 60), done = (1..27).associate { "1:$it" to now - it })
         assertEquals(listOf(1 to 25, 26 to 50), life.passes(s).map { it.first.pass!!.let { p -> p.from to p.to } }); assertEquals("EPISODES 26–50 · TV SHOW", life.passes(s)[1].first.facts)

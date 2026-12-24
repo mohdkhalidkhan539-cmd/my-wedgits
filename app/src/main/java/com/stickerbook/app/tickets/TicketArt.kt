@@ -126,7 +126,7 @@ object TicketArt {
         ticket(c, cv, a, g.cut, g.upright, t, t?.let { poster(it, ((if (g.upright) a.width() else g.cut - a.left) * s).toInt()) }, p)
         val big = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = TodoFonts.medium(c); color = p.ink; letterSpacing = -.03f }; val small = Led.print(c, 10.5f, p.mut, .06f)
         fun word(x: String, l: Float, y: Float, q: Paint, size: Float, room: Float) { q.textSize = size; while (q.measureText(x) > room && q.textSize > 6f) q.textSize -= .25f; cv.drawText(x, l, y, q) }
-        val facts = t?.let { listOfNotNull(length(it.minutes), "NO. ${it.number}").joinToString(" · ") } ?: "ADD ONE INSIDE"
+        val facts = t?.let { it.words ?: listOfNotNull(length(it.minutes), "NO. ${it.number}").joinToString(" · ") } ?: "ADD ONE INSIDE"
         when {
             g.narrow -> if (t == null) { val x = (a.left + g.cut) / 2; val q = big.apply { textAlign = Paint.Align.CENTER; textSize = min(17f, (g.cut - a.left) * .17f) }; cv.drawText("No films", x, a.centerY() - 2f, q); cv.drawText("yet", x, a.centerY() + q.textSize * 1.1f, q) } else date(c, cv, (g.cut + a.right) / 2 + 1f, a.top + min(20f, a.height() * .12f), min(30f, (a.right - g.cut) * .5f), t, p)
             g.upright -> { val m = (g.cut + a.bottom) / 2; val room = k.left - a.left - 24f; val q = ((a.bottom - g.cut) * .36f).coerceIn(20f, 32f); word(t?.let { day(it, "d MMM") } ?: "No films yet", a.left + 16f, m + q * .16f, big, q, room); word(facts, a.left + 17f, m + q * .16f + 17f, small, if (q > 26f) 11.5f else 9.5f, room) }

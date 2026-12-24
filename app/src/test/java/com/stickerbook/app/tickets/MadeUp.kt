@@ -40,7 +40,7 @@ object MadeUp {
         "cat" to Extra(runs = listOf(run(at(12, 12, 19, 10), at(12, 12, 20, 48)))), "wall" to Extra(runs = listOf(run(at(12, 12, 21, 5), at(12, 12, 23, 7)))), "chai" to Extra(runs = listOf(run(at(12, 12, 23, 30), at(12, 13, 1, 28)))),
         "dust" to Extra(at = 30 * 60_000L, of = 125 * 60_000L, began = at(10, 3, 22, 0), last = at(10, 3, 23, 0), gaveUp = at(11, 1, 10, 0)),
     ), listOf(
-        Show("imdb:tt8", "Lantern Town", 2025, true, 24, mapOf(1 to 12, 2 to 12), eps(1, 12, 1) + eps(2, 8, 10), have = setOf("2:9", "2:10"), tonight = "anilist:8"),
+        Show("imdb:tt8", "Lantern Town", 2025, true, 24, mapOf(1 to 12, 2 to 12), eps(1, 12, 1) + eps(2, 8, 10), have = setOf("2:9", "2:10"), tonight = "anilist:8", now = Place("2:9", 9 * 60_000L, 24 * 60_000L, at(12, 22, 22, 30)), runs = mapOf("2:7" to listOf(run(at(12, 13, 21, 40), at(12, 13, 22, 3))), "2:8" to listOf(run(at(12, 13, 22, 4), at(12, 13, 22, 28))))),
         Show("imdb:tt9", "Harbour", 2020, false, 48, mapOf(1 to 10), eps(1, 10, 2), tonight = "tvmaze:9"), Show("imdb:tt7", "The Long Voyage", 1999, true, 24, mapOf(1 to 60), eps(1, 30, 1)),
     ), mapOf("Comedy" to listOf("cat", "chai", "wall", "tyre"), "Drama" to listOf("lamp", "moon")))
     val box get() = Life().box(every, kept, now)

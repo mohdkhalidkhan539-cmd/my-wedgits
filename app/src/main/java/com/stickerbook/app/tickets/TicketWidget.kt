@@ -47,11 +47,16 @@ object Pile {
     private fun prefs(c: Context) = c.getSharedPreferences("tickets", Context.MODE_PRIVATE)
     private fun ids(c: Context): IntArray = runCatching { AppWidgetManager.getInstance(c).getAppWidgetIds(ComponentName(c, TicketWidget::class.java)) }.getOrNull() ?: IntArray(0)
 
+    /** Shows that were torn are tickets too, on the day of their last episode. They have no number: only movies are counted. */
+    fun shows(k: Kept): List<Ticket> = Life().let { l -> k.shows.mapNotNull(l::whole).map { Ticket(it.poster, it.title, it.year, it.minutes, null, it.seen - 6 * 3_600_000L, "", 0, words = it.whole!!.words) } }
+    /** Everything seen, the latest first. */
+    suspend fun all(c: Context): List<Ticket> = (TicketRules().of(Library.load(c).stickers) + shows(TicketStore.load(c))).sortedByDescending { it.seen }
+
     /** The film turned up on the widget; a newer film than there was then takes its place. */
     fun top(c: Context, all: List<Ticket>): String? = prefs(c).let { p -> p.getString("top", null).takeIf { p.getString("newest", null) == all.firstOrNull()?.id } }
 
     suspend fun next(c: Context) {
-        val all = TicketRules().of(Library.load(c).stickers)
+        val all = all(c)
         prefs(c).edit().putString("top", TicketRules().next(all, top(c, all))).putString("newest", all.firstOrNull()?.id).commit()
         draw(c)
     }
@@ -60,7 +65,7 @@ object Pile {
 
     suspend fun draw(c: Context) = lock.withLock {
         val ids = ids(c); if (ids.isEmpty()) return@withLock
-        val m = AppWidgetManager.getInstance(c); val all = TicketRules().of(Library.load(c).stickers); val pile = TicketRules().pile(all, top(c, all))
+        val m = AppWidgetManager.getInstance(c); val all = all(c); val pile = TicketRules().pile(all, top(c, all))
         for (id in ids) runCatching {
             val o = m.getAppWidgetOptions(id)
             val w = (o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 340).toFloat().coerceAtLeast(40f)
@@ -89,7 +94,7 @@ object Pile {
         r.setOnClickPendingIntent(R.id.ticket_root, box); r.setOnClickPendingIntent(R.id.ticket_key, box)
         // with one film there is no next one
         r.setOnClickPendingIntent(R.id.ticket_pile, if (count < 2) box else PendingIntent.getBroadcast(c, 0, Intent(c, TicketTap::class.java).addFlags(Intent.FLAG_RECEIVER_FOREGROUND), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-        r.setContentDescription(R.id.ticket_pile, pile.firstOrNull()?.let { "${it.title}${if (count > 1) ", next film" else ""}" } ?: "No films yet")
+        r.setContentDescription(R.id.ticket_pile, pile.firstOrNull()?.let { "${it.title}${if (count > 1) ", next ticket" else ""}" } ?: "No films yet")
         r.setContentDescription(R.id.ticket_key, "All tickets")
         return r
     }

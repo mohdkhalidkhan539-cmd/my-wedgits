@@ -111,8 +111,28 @@ class TicketsScreenTest {
     }
 
     @Test
+    fun aShowIsTreatedLikeAMovie() = screen {
+        fun show(id: String) = TicketStore.state.value!!.shows.first { it.id == id }
+        fun swipe() = pile { down(Offset(300f, 300f)); for (i in 1..8) moveBy(Offset(-26f, 0f), 16); up() }
+        fun choose(d: java.time.LocalDate) { val x = org.robolectric.shadows.ShadowDialog.getLatestDialog() as android.app.DatePickerDialog; x.updateDate(d.year, d.monthValue - 1, d.dayOfMonth); x.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); shadowOf(android.os.Looper.getMainLooper()).idle(); rest() }
+        // a finished one: another day, a note, and off it goes
+        ui.onNodeWithTag("tab2").performClick(); rest(); pile { click(Offset(120f, 300f)) }
+        ui.onNodeWithTag("CHANGE").performClick(); choose(java.time.LocalDate.of(2026, 11, 20)); assertEquals(java.time.LocalDate.of(2026, 11, 20), Life().passes(show("imdb:tt9")).single().first.day)
+        ui.onNodeWithTag("CHANGE FIRST DAY").performClick(); choose(java.time.LocalDate.of(2026, 11, 3)); assertEquals(java.time.LocalDate.of(2026, 11, 3), Life().passes(show("imdb:tt9")).single().first.began)
+        ui.onNodeWithTag("thought").performTextInput("Calm."); rest(1600); assertEquals("Calm.", show("imdb:tt9").note)
+        pile { click(Offset(120f, 60f)) }; pile { down(Offset(150f, 560f)); for (i in 1..12) moveBy(Offset(0f, 14f), 16); up() }; assertEquals(java.time.LocalDate.of(2026, 11, 20), Life().whole(show("imdb:tt9"))!!.day)
+        runBlocking { assertEquals("on the widget too", listOf("10 EPISODES"), Pile.all(ctx).mapNotNull { it.words }) }
+        // giving up on one, and taking it back
+        ui.onNodeWithTag("tab0").performClick(); rest(); swipe(); ui.onNodeWithTag("pile").assert(hasContentDescription("Lantern Town", substring = true)); pile { click(Offset(120f, 300f)) }
+        ui.onNodeWithTag("GIVE UP").performClick(); rest(2000); assertTrue(show("imdb:tt8").gaveUp > 0); val b = Life().box(MadeUp.every, TicketStore.state.value!!, System.currentTimeMillis()); assertTrue(b.piles[2].none { it.title == "Lantern Town" }); assertTrue(b.piles[3].any { it.title == "Lantern Town" && it.look == Look.LEFT })
+        // all of one was seen: only after a second tap
+        ui.onNodeWithTag("tab2").performClick(); rest(); for (i in 1..4) if (runCatching { ui.onNodeWithTag("pile").assert(hasContentDescription("The Long Voyage", substring = true)) }.isFailure) swipe()
+        pile { click(Offset(120f, 300f)) }; ui.onNodeWithTag("ALL SEEN").performClick(); rest(400); assertEquals(null, show("imdb:tt7").torn); ui.onNodeWithTag("TAP AGAIN").performClick(); rest(2000); assertEquals(60, Life().whole(show("imdb:tt7"))!!.whole!!.episodes)
+    }
+
+    @Test
     fun punchingAnEpisodeAndGivingUp() = screen {
-        ui.onNodeWithTag("tab2").performClick(); rest(); pile { down(Offset(300f, 300f)); for (i in 1..8) moveBy(Offset(-26f, 0f), 16); up() }; val (at, _) = Face.holes(25); val p = Plan(390f, 844f, 0f, 0f, 1f); val (x, y) = at[5]
+        ui.onNodeWithTag("tab2").performClick(); rest(); repeat(2) { pile { down(Offset(300f, 300f)); for (i in 1..8) moveBy(Offset(-26f, 0f), 16); up() } }; val (at, _) = Face.holes(25); val p = Plan(390f, 844f, 0f, 0f, 1f); val (x, y) = at[5]
         pile { click(Offset(x * p.u, (p.bar - 364 + y) * p.u)) }; assertTrue(TicketStore.state.value!!.shows.first { it.id == "imdb:tt7" }.hand["1:31"]!! > 0)
         ui.onNodeWithTag("tab0").performClick(); rest(); pile { click(Offset(120f, 300f)) }; ui.onNodeWithTag("GIVE UP").performClick(); rest(2000)
         assertTrue(TicketStore.state.value!!.films["moon"]!!.gaveUp > 0); assertTrue(ui.onAllNodesWithText("Copper Moon").fetchSemanticsNodes().isEmpty())
@@ -128,6 +148,7 @@ class TicketsScreenTest {
         val old = TicketKeeper.add(ctx, k.copy(id = "tt0099002", name = "Mango Summer"), false) { null }; assertEquals("f:mango", old)
         val show = Known("tt0099003", true, "Blue Lamp", 2024, 24, listOf("Animation"), null, null, mapOf(1 to 12, 2 to 12), true)
         assertEquals("p:imdb:tt0099003:1:1", TicketKeeper.add(ctx, show, false) { null }); assertEquals("p:imdb:tt0099003:1:1", TicketKeeper.add(ctx, show, false) { null }); assertEquals(1, TicketStore.state.value!!.shows.size)
+        assertEquals("seen already: straight to the seen ones", "s:imdb:tt0099003", TicketKeeper.add(ctx, show, true) { null }); assertEquals(24, Life().whole(TicketStore.state.value!!.shows.single())!!.whole!!.episodes)
         // the show's sticker is no film's ticket
         assertTrue(Life().box(Library.state.value.stickers, TicketStore.state.value!!, System.currentTimeMillis()).all.none { it.look == Look.WAITING && it.title == "Blue Lamp" })
     }

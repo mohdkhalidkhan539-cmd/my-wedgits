@@ -283,7 +283,11 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
         bare(cv, k, y, a)
         fun number(n: String, sub: String) { figure(cv, n, 23f, y + 102, 64f, a); words(cv, sub, 27f, y + 131, 12f, mut, a, wide = if (playable(k)) W - 150 else W - 54) }
         fun line(t: String, one: String, two: String = "", wide: Float = W - 48) { figure(cv, t, 24f, y + 75, 28f, a, ink, -.02f, wide); words(cv, one, 25f, y + 106, 12f, mut, a, wide = W - 50); words(cv, two, 25f, y + 130, 12f, mut, a, wide = W - 50) }
-        val whole = k.whole; if (whole != null) { line(k.day?.format(EVENING) ?: "", listOfNotNull(whole.words, length(k.minutes)).joinToString(" · "), k.began?.takeIf { it != k.day }?.let { "SINCE ${it.format(LONG).uppercase()}" } ?: ""); return }
+        val whole = k.whole; if (whole != null) {
+            if (k.look == Look.LEFT) { line("You gave up on it", whole.words); return }
+            line(k.day?.format(EVENING) ?: "", listOfNotNull(whole.words, length(k.minutes)).joinToString(" · "), if (k.times > 1) "${nth(k.times)} TIME" else listOfNotNull(k.began?.takeIf { it != k.day }?.let { "SINCE ${it.format(LONG).uppercase()}" }, if (whole.nights > 1) "${whole.nights} EVENINGS" else null).joinToString(" · "))
+            if (k.times > 1) again(cv, k, y, a, pic); return
+        }
         when (k.look) {
             Look.HALF -> {
                 number(long(k.left), listOfNotNull(if (k.left < 60) "MIN LEFT" else "LEFT", ends(k.left).takeIf { k.play != null }).joinToString(" · "))
@@ -302,11 +306,12 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
                 val r = k.run; val again = k.times > 1; val rest = r?.breaks?.size ?: 0
                 line(k.day?.format(EVENING) ?: "", when { r == null -> length(k.minutes) ?: "NO. ${k.number}"; r.sittings.size > 1 -> "OVER ${r.sittings.size} NIGHTS"; else -> listOfNotNull("${time(r.start)} – ${time(r.end)}", if (rest == 1) "ONE BREAK" else if (rest > 1) "$rest BREAKS" else null).joinToString(" · ") }, if (again) "${nth(k.times)} TIME" else "WATCHED ONCE")
                 // watched again: a hole for every time
-                if (again) for (i in 0 until min(k.times, 6)) if (a > .6f) peep(cv, pic, W - 36 - i * 26f, y + 126, 9f * part(a, .6f, 1f), y - 300)
+                if (again) again(cv, k, y, a, pic)
             }
         }
         if (playable(k)) key(k).let { (x, dy, r) -> key(cv, x, y + dy, r, mv.press, a) }
     }
+    private fun again(cv: Canvas, k: Card, y: Float, a: Float, pic: Bitmap?) { for (i in 0 until min(k.times, 6)) if (a > .6f) peep(cv, pic, W - 36 - i * 26f, y + 126, 9f * part(a, .6f, 1f), y - 300) }
     private fun time(t: Long) = Instant.ofEpochMilli(t).atZone(zone).format(HOUR)
 
     /** What a small ticket's paper says. */
@@ -316,7 +321,7 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
             Look.HALF -> if (k.left < 60) "${k.left} MIN" else long(k.left); Look.ADVANCE -> "${k.toGo} ${if (k.toGo == 1) "DAY" else "DAYS"}"
             Look.PASS -> "${k.pass!!.holes.size} / ${k.pass.size}"; else -> if (k.minutes <= 0) "NO. ${k.number}" else if (k.minutes < 60) "${k.minutes} MIN" else long(k.minutes)
         }
-        words(cv, s, W / 2, y + 21.5f * K, 11 * K, if (k.look == Look.HALF) red else ink, a, Paint.Align.CENTER)
+        words(cv, s, W / 2, y + 21.5f * K, 11 * K, if (k.look == Look.HALF || (k.look == Look.PASS && k.left > 0)) red else ink, a, Paint.Align.CENTER)
     }
 
     private fun pass(cv: Canvas, k: Card, y: Float, a: Float, b: Bitmap?, mv: Moves) {
@@ -325,7 +330,12 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
         val dy = if (k.bare) 12f else 0f; if (k.bare) figure(cv, k.title, 25f, y + 29, 15f, a, mut, -.01f, W - 140)
         figure(cv, if (next != null) "Episode $next" else "All seen", 25f, y + 57 + dy, 28f, a, ink, -.02f, W - 130)
         if (k.full) words(cv, "${k.whole!!.words} · PULL TO TEAR OFF", 27f, y + 80 + dy, 12f, mut, a, wide = W - 54)
-        else words(cv, listOfNotNull(if (s.season > 0) "SEASON ${s.season}" else "SPECIALS", "${s.holes.size} OF ${s.size}", if (s.part) "PASS ${(s.from - 1) / Life.EACH + 1}" else null).joinToString(" · "), 27f, y + 80 + dy, 12f, mut, a, wide = W - 140)
+        else if (k.left > 0) {
+            // an episode left half way, as on a movie's ticket
+            words(cv, listOfNotNull(if (s.season > 0) "S${s.season}" else "SPECIALS", "${k.left} MIN LEFT", ends(k.left).takeIf { playable(k) }).joinToString(" · "), 27f, y + 80 + dy, 12f, mut, a, wide = W - 140)
+            box.set(26f, y + 93 + dy * .8f, W - 26, y + 97 + dy * .8f); fill.color = hair; fill.alpha = (a * 255).toInt(); cv.drawRoundRect(box, 2f, 2f, fill)
+            box.right = 26 + (W - 52) * k.share.coerceIn(.02f, 1f); fill.color = red; fill.alpha = (a * 255).toInt(); cv.drawRoundRect(box, 2f, 2f, fill)
+        } else words(cv, listOfNotNull(if (s.season > 0) "SEASON ${s.season}" else "SPECIALS", "${s.holes.size} OF ${s.size}", if (s.part) "PASS ${(s.from - 1) / Life.EACH + 1}" else if (playable(k) && s.minutes > 0) ends(s.minutes) else null).joinToString(" · "), 27f, y + 80 + dy, 12f, mut, a, wide = W - 140)
         if (playable(k)) key(k).let { (x, d, r) -> key(cv, x, y + d, r, mv.press, a) }
         val (at, r) = holes(s.size); val fig = min(15f, r * .7f)
         for (i in at.indices) {

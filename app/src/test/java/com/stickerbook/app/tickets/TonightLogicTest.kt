@@ -168,6 +168,15 @@ class TonightLogicTest {
         tell(now, false); assertEquals("torn off there", Look.SEEN, look())
     }
 
+    /** The very words Tonight uses about an episode. */
+    @Test
+    fun anEpisodeUnderWayAndItsEveningArrive() {
+        val o = JSONObject().put("id", "anilist:5").put("names", JSONArray(listOf("Blue Lamp"))).put("year", 2024).put("anime", true).put("minutes", 24).put("have", JSONArray(listOf("1:1", "1:2"))).put("done", JSONObject().put("1:1", 2_000_000L))
+            .put("runs", JSONObject().put("1:1", JSONArray().put(JSONArray(listOf(1_000_000L, 2_000_000L))))).put("now", JSONObject().put("episode", "1:2").put("at", 600_000L).put("of", 1_440_000L).put("last", 3_000_000L))
+        runBlocking { Together.meet(app, JSONObject().put("v", 2).put("films", JSONArray()).put("shows", JSONArray().put(o)).toString()) { null } }
+        val s = runBlocking { TicketStore.load(app) }.shows.single(); assertEquals(Place("1:2", 600_000, 1_440_000, 3_000_000), s.now); assertEquals(1_000_000L, s.runs.getValue("1:1").single().start); assertEquals(14, Life().passes(s).single().first.left)
+    }
+
     /** Android may stop this app at any moment, also while a poster is still on its way. */
     @Test
     fun aStubSurvivesBeingStoppedHalfWay() {
