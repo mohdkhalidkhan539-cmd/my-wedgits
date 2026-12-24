@@ -131,4 +131,27 @@ class TonightLogicTest {
         val door: ContentProvider = Robolectric.setupContentProvider(TonightDoor::class.java)
         assertThrows(SecurityException::class.java) { door.call("meet", """{"films":[]}""", null) }
     }
+
+    /** A stub is torn off once, in whichever of the two apps. */
+    @Test
+    fun aStubTornOffInOneAppIsOffInBoth() {
+        start(sticker("a", "Heat (1995)"), sticker("b", "Dune (1984)")); val now = System.currentTimeMillis()
+        fun tell(vararg whole: Boolean): List<String> {
+            val films = JSONArray(listOf("Heat" to 1995, "Dune" to 1984).mapIndexed { i, (n, y) -> JSONObject().put("id", "imdb:tt$i").put("names", JSONArray(listOf(n))).put("year", y).put("minutes", 120).put("genres", JSONArray()).put("seen", now).put("whole", whole[i])
+                .put("runs", JSONArray().put(JSONArray(listOf(now - 7_200_000, now)))) })
+            val a = runBlocking { JSONObject(Together.meet(app, JSONObject().put("v", 2).put("films", films).put("shows", JSONArray()).toString()) { null }) }
+            return a.optJSONArray("torn")?.let { t -> (0 until t.length()).map { t.getString(it) } }.orEmpty()
+        }
+        fun whole(id: String) = runBlocking { TicketStore.load(app) }.films[id]?.whole
+        assertEquals(emptyList<String>(), tell(true, true)); assertEquals(true to true, whole("a") to whole("b"))
+        tell(false, true); assertEquals("torn in Tonight", false to true, whole("a") to whole("b"))
+        runBlocking { TicketStore.update(app) { k -> k.copy(films = k.films + ("b" to k.films.getValue("b").copy(whole = false))) } }
+        assertEquals("torn here", listOf("imdb:tt1"), tell(false, true)); assertEquals(false, whole("b"))
+    }
+
+    @Test
+    fun theWayInLeadsToTheTicketOfThatFilm() {
+        start(sticker("a", "Heat (1995)")); meet(mutableListOf(film("imdb:tt1", "Heat", 1995)))
+        assertEquals("a", runBlocking { Together.sticker(app, "imdb:tt1") }); assertNull(runBlocking { Together.sticker(app, "imdb:tt9") })
+    }
 }

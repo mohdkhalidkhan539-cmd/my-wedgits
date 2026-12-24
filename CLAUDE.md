@@ -55,9 +55,16 @@ with circles on the right and no dial ("words first").
   `LinkMeta.kt` and, for shops that refuse that, by `res/raw/read_page.js` in the hidden browser; check that script with `node app/src/test/js/read_page_check.js`.
   Rather no price than a wrong one, and never overwrite a name or price the owner typed. No real product photos in this public repository
   (`src/test/resources/shop` holds rendered ones).
-- Tickets (`tickets/`) keep nothing of their own: a ticket is a film on the moodboard marked as watched, with its stars and note. No real
-  film posters in this public repository; tests paint their own (`MadeUp.kt`).
-- Tonight, the owner's video player (a separate app), puts the movies on the phone on the moodboard, and one seen in either app is seen in both
+- Tickets (`tickets/`, design: `docs/superpowers/specs/2026-12-24-tickets-app-design.md`): a film's ticket is its sticker on the moodboard; what a sticker doesn't know (evenings,
+  the stub, advance tickets, shows and their holes, which film was better) is in `tickets.json`, changed only with `TicketStore.update`. `Life.kt` works out the
+  state of every ticket (tests in `LifeLogicTest`): an evening ends at 6:00, 25 episodes on a pass, one scene seen again doesn't count as watched again.
+  No stars and no stamps: the owner had them taken out (old stars are kept in the data). No real film posters in this public repository; tests paint
+  their own (`MadeUp.kt`).
+- One drawing makes every ticket, large, small and in between (`Face.kt`). Tonight has a copy of it, and of the day's tint (`DayTint`): change both. Everything that moves in the app is in
+  `Deck.kt`; movement has to stay smooth ("non negotiable" for the owner), so nothing is measured or loaded while something moves.
+- Movies and TV shows can be hidden from the moodboard (its settings, `LibraryData.hideFilms`): they stay in the library and in Tickets. Ask `LibraryData.shows`.
+- Tonight, the owner's video player (a separate app), puts the movies on the phone on the moodboard, and one seen in either app is seen in both. It also
+  sends shows, evenings, places and torn stubs, and its ticket key opens Tickets (door method `tickets`); Tickets plays a title there (`TicketsActivity.play`)
   (`tickets/Tonight.kt`, tests in `TonightLogicTest`). Tonight asks through `TonightDoor`, which opens for no other app; we never ask it anything. A film thrown
   away stays away (`tonight.json` remembers it). Not seen in Tonight never takes a ticket away: its date would be lost.
 - Film roll (`film/`): the rules about days are in `Roll.kt` (tests in `FilmLogicTest`). One photo a day; today's can be swapped until midnight

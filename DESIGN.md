@@ -82,6 +82,14 @@ Every widget is one card built the same way:
    big thing (the sticker, the number of tasks, the cover) and nothing else.
 7. **Empty:** a short sentence in the sans and a mono hint ending in an underscore.
 
+## Paper on the grey: tickets
+
+Tickets and Tonight show movies as paper: the poster with its name in Oswald, a white stub with mono print, a torn edge. The paper says the state (whole, half
+torn, torn off, punched), so no label has to. Red only on what is under way. Every ticket comes from one drawing (`tickets/Face.kt`, a copy is in Tonight).
+
+Movement follows the thing: a ticket grows into its large self, a stub follows the finger and springs back or falls, a hole is punched and its piece drops.
+Springs, never a fade in place of a movement; nothing jumps at the start or the end.
+
 ## Before you ship a new widget
 
 Ask:

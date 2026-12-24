@@ -1,10 +1,12 @@
 package com.stickerbook.app.tickets
 
+import android.app.PendingIntent
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
+import com.stickerbook.app.OpenScreen
 import com.stickerbook.app.data.Library
 import com.stickerbook.app.data.SafeFile
 import com.stickerbook.app.data.Sticker
@@ -26,6 +28,8 @@ data class Film(
     val at: Long = 0, val of: Long = 0, val began: Long = 0, val last: Long = 0,
     /** every time it was watched to the end */
     val runs: List<Run> = emptyList(),
+    /** its ticket there still has its stub; null: a Tonight that doesn't know */
+    val whole: Boolean? = null,
 ) {
     /** The first time. */
     val first get() = if (seen <= 0) 0 else runs.firstOrNull()?.end?.let { minOf(it, seen) } ?: seen
@@ -88,8 +92,8 @@ object TonightRules {
             val new = f.runs.filter { r -> e.runs.none { it.start == r.start } }
             all[id] = e.copy(
                 film = f.id, phone = true, at = f.at, of = f.of, began = f.began, last = f.last, runs = if (new.isEmpty()) e.runs else (e.runs + new).sortedBy { it.end },
-                // the stub is torn off by hand after the first time; the times after that only punch a hole
-                whole = e.whole || (id !in seenBefore && new.any { now - it.end in 0..24 * 3_600_000L }),
+                // the stub is torn off by hand after the first time, here or there; the times after that only punch a hole
+                whole = if (f.whole != null) f.whole && (e.whole || id !in seenBefore) else e.whole || (id !in seenBefore && new.any { now - it.end in 0..24 * 3_600_000L }),
             )
         }
         for ((id, e) in all.entries.toList()) if (e.phone && id !in here) all[id] = e.copy(phone = false)
@@ -112,6 +116,9 @@ object TonightRules {
         shows = shows.map { if (it.tonight != null && it.tonight !in there && it.have.isNotEmpty()) it.copy(have = emptySet()) else it }
         return if (shows == k.shows) k else k.copy(shows = shows)
     }
+
+    /** Films whose stub was torn off here, and isn't yet there. */
+    fun torn(k: Kept, films: List<Film>, sticker: (String) -> String?): List<String> = films.filter { f -> f.whole == true && sticker(f.id)?.let { k.films[it]?.whole } == false }.map { it.id }
 
     /** Episodes Tonight has to mark (or not), by show. */
     fun wishes(k: Kept, l: List<Series>): Map<String, Map<String, Boolean>> = l.mapNotNull { s ->
@@ -165,10 +172,14 @@ object Together {
         if (JSONObject(asked).optInt("v") >= 2) {
             val series = series(asked)
             val k = TicketStore.update(c) { k -> TonightRules.seasons(TonightRules.note(k, films, { ties[it]?.sticker }, seenBefore, now), series, now) }
+            answer.put("torn", org.json.JSONArray(TonightRules.torn(k, films) { ties[it]?.sticker }))
             answer.put("episodes", JSONObject().apply { TonightRules.wishes(k, series).forEach { (id, m) -> put(id, JSONObject(m)) } })
         }
         answer.toString()
     }
+
+    /** The sticker of a film Tonight has. */
+    suspend fun sticker(c: Context, film: String): String? = one.withLock { (SafeFile.read(file(c), ::ties) ?: emptyMap())[film]?.sticker?.takeIf { id -> Library.load(c).stickers.any { it.id == id } } }
 
     internal fun sticker(f: Film): Sticker {
         val site = LinkMeta.siteName(f.url, if (f.id.startsWith("anilist:")) "AniList" else null)
@@ -195,7 +206,7 @@ object Together {
         return (0 until a.length()).map { a.getJSONObject(it) }.map { o ->
             Film(o.getString("id"), o.getJSONArray("names").words(), o.optInt("year").takeIf { it > 0 }, o.optInt("minutes"), o.optJSONArray("genres").words(),
                 o.optString("poster").takeIf { it.startsWith("https://") }, o.optLong("seen").coerceIn(0, now),
-                o.optLong("at"), o.optLong("of"), o.optLong("began"), o.optLong("last"), Kept.runs(o.optJSONArray("runs")).sortedBy { it.end })
+                o.optLong("at"), o.optLong("of"), o.optLong("began"), o.optLong("last"), Kept.runs(o.optJSONArray("runs")).sortedBy { it.end }, if (o.has("whole")) o.getBoolean("whole") else null)
         }.filter { it.names.isNotEmpty() }.distinctBy { it.id }
     }
 
@@ -209,6 +220,11 @@ class TonightDoor : ContentProvider() {
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         if (callingPackage != "com.tonight.player") throw SecurityException("Only for Tonight")
         val c = context?.applicationContext ?: return null
+        // the key with the ticket on it: a way into our own screen, at this film or show if it has a ticket
+        if (method == "tickets") return Bundle().apply {
+            val film = arg?.let { runBlocking { Together.sticker(c, it) } }
+            putParcelable("way", PendingIntent.getActivity(c, 17, OpenScreen.intent(c, OpenScreen.TICKETS).apply { film?.let { putExtra(OpenScreen.FILM, it) } }, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        }
         if (method != "meet" || arg == null) return null
         return Bundle().apply { putString("answer", runBlocking { Together.meet(c, arg) }) }
     }
