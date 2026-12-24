@@ -176,7 +176,7 @@ object SmallArt {
     /** The film seen last: its poster and the day. */
     fun ticket(c: Context, w: Float, h: Float, shape: Shape, t: Ticket?, dark: Boolean, hour: Float = TodoArt.hourNow(), poster: (Ticket, Int) -> Bitmap? = { x, px -> TicketArt.poster(c, x.id, px) }) = Small.draw(c, w, h, shape, dark, hour) { cv, p, a, px ->
         val wide = shape == Shape.WIDE; val cut = if (wide) a.right - 54f else a.bottom - 58f
-        TicketArt.ticket(c, cv, a, cut, !wide, t, t?.let { poster(it, ((if (wide) cut - a.left else a.width()) * px).toInt()) }, dark, p)
+        TicketArt.ticket(c, cv, a, cut, !wide, t, t?.let { poster(it, ((if (wide) cut - a.left else a.width()) * px).toInt()) }, p)
         val x = if (wide) (cut + a.right) / 2 + 1f else a.centerX(); val y = if (wide) a.centerY() - 19f else (cut + a.bottom) / 2 - 17f
         if (t != null) TicketArt.date(c, cv, x, y, 28f, t, p)
         else { val f = TodoFonts.semibold(c); if (wide) { text(cv, "No films yet", (a.left + cut) / 2, a.centerY(), 14f, cut - a.left - 14f, f, p.ink) } else { text(cv, "No films", a.centerX(), (a.top + cut) / 2 - 7f, 13f, a.width() - 10f, f, p.ink); text(cv, "yet", a.centerX(), (a.top + cut) / 2 + 8f, 13f, a.width() - 10f, f, p.ink) } }

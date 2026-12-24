@@ -98,7 +98,7 @@ internal fun Compare(id: String, kind: String, films: List<Ticket>, kept: Kept, 
         // its place: the paper opens over both of them
         AnimatedVisibility(place != null, enter = expandVertically(spring(1f, 320f), Alignment.CenterVertically) + fadeIn(tween(120)), exit = fadeOut(tween(160))) {
             val done = place ?: return@AnimatedVisibility
-            Column(Modifier.fillMaxSize().background(Color(Face.paper(!tone))), Arrangement.Center, Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxSize().board(), Arrangement.Center, Alignment.CenterHorizontally) {
                 val n = done.indexOf(id) + 1; val up = remember { Animatable(.7f) }; LaunchedEffect(Unit) { up.animateTo(1f, spring(.5f, 300f)) }
                 Text("$n", style = sans(120f, Ink, FontWeight.Medium, -.05f), modifier = Modifier.graphicsLayer { scaleX = up.value; scaleY = up.value })
                 Text("OF ${done.size} IN ${kind.uppercase()}", style = mono(12f, Mut)); Text(mine?.title ?: "", style = sans(20f, Ink), textAlign = TextAlign.Center, modifier = Modifier.padding(start = 40.dp, end = 40.dp, top = 14.dp))

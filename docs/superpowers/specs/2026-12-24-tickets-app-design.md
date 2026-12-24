@@ -22,7 +22,8 @@ The owner didn't like the first one on their phone: the name twice, dark fog ove
 - A slide brings the next ticket over the one before it. Tearing takes the paper off, and new paper with the evening comes up.
 - A marathon shows one poster at a time, with the small ones of that evening joined by dots; tapping one makes it the large one.
 - A punched hole of a season pass shows the poster through it.
-- The widget is one such ticket. Tonight still has the first look; it needs pictures of its own first.
+- The widget is one such ticket.
+- Build 92: no white paper but the app's own grey with its dots. Tonight went back to the look it had before the tickets (its version 25).
 
 ## Decided against
 

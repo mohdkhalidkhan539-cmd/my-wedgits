@@ -56,8 +56,8 @@ import kotlinx.coroutines.delay
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val BInk get() = Color(if (Tone.light) 0xFF26251F else 0xFFEFEDE6); private val BMut get() = Color(if (Tone.light) 0xFF5F5C52 else 0xFFB0ADA2); private val Hair get() = Color(if (Tone.light) 0xFFDAD5CA else 0xFF4B4942)
-private val Pen get() = Color(if (Tone.light) 0xFF2C3A73 else 0xFFB9C4F2); private val BRed get() = Color(if (Tone.light) 0xFFE8442A else 0xFFFF5A3C); private val Key2 get() = Color(if (Tone.light) 0xFFD5D0C5 else 0xFF22211D)
+private val BInk get() = Color(if (Tone.light) 0xFF26251F else 0xFFEFEDE6); private val BMut get() = Color(if (Tone.light) 0xFF5F5C52 else 0xFFB0ADA2); private val Hair get() = Color(if (Tone.light) 0xFFC6C2B6 else 0xFF4B4942)
+private val Pen get() = Color(if (Tone.light) 0xFF2C3A73 else 0xFFB9C4F2); private val BRed get() = Color(if (Tone.light) 0xFFE8442A else 0xFFFF5A3C); private val Key2 get() = Color(if (Tone.light) 0xFFF4F2EC else 0xFF4A4841)
 private fun half(t: Long) = Face.clock(t).substringBefore(' ')
 private val FULL = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH)
 

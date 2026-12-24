@@ -78,6 +78,7 @@ import androidx.compose.ui.zIndex
 import com.stickerbook.app.links.LinkMeta
 import com.stickerbook.app.spend.Ink
 import com.stickerbook.app.spend.Mut
+import com.stickerbook.app.spend.Paper
 import com.stickerbook.app.spend.PillKey
 import com.stickerbook.app.spend.Red
 import com.stickerbook.app.spend.Rule
@@ -127,13 +128,13 @@ private fun Search(open: Boolean, p: Plan, desk: Desk, onLight: (Boolean?) -> Un
             Row(Modifier.fillMaxWidth().padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 BasicTextField(words, { words = it.take(80) }, Modifier.weight(1f).focusRequester(typing).testTag("name"), textStyle = sans(17f, Ink), singleLine = true, cursorBrush = SolidColor(Red),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-                    decorationBox = { inner -> Box(Modifier.fillMaxWidth().height(52.dp).background(Track, CircleShape).padding(horizontal = 22.dp), contentAlignment = Alignment.CenterStart) { if (words.isEmpty()) Text("Movie, show or anime", style = sans(17f, Mut, FontWeight.Normal), modifier = Modifier.padding(start = 3.dp)); inner() } })
+                    decorationBox = { inner -> Box(Modifier.fillMaxWidth().height(52.dp).background(Paper, CircleShape).padding(horizontal = 22.dp), contentAlignment = Alignment.CenterStart) { if (words.isEmpty()) Text("Movie, show or anime", style = sans(17f, Mut, FontWeight.Normal), modifier = Modifier.padding(start = 3.dp)); inner() } })
                 Text("CLOSE", style = mono(11f, Mut, .06f), modifier = Modifier.clickable(remember { MutableInteractionSource() }, null) { buzz(Buzz.Tap); focus.clearFocus(); onClose() }.padding(18.dp))
             }
             if (words.trim().length >= 2 && asked == words.trim() && l.isNullOrEmpty()) Text(if (l == null) "No internet right now." else "Nothing found with that name.", style = sans(15f, Mut), modifier = Modifier.padding(horizontal = 24.dp, vertical = 22.dp))
             LazyColumn(Modifier.padding(top = 10.dp).fillMaxSize().imePadding(), list, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 0.dp, bottom = with(d) { (520 * p.u).toDp() })) {
                 itemsIndexed(l.orEmpty(), key = { _, f -> f.id }) { i, f ->
-                    val on = f.id == picked?.id; val lift by animateFloatAsState(if (on) 1f else 0f, spring(.75f, 500f), label = "row"); val under by animateColorAsState(if (on) Track else Color.Transparent, tween(160), label = "under")
+                    val on = f.id == picked?.id; val lift by animateFloatAsState(if (on) 1f else 0f, spring(.75f, 500f), label = "row"); val under by animateColorAsState(if (on) Paper else Color.Transparent, tween(160), label = "under")
                     LaunchedEffect(f.id) { delay(i * 60L); if (known[f.id] == null) desk.about(f)?.let { known[f.id] = it } }
                     Row(Modifier.animateItem().fillMaxWidth().graphicsLayer { scaleX = 1 + .012f * lift; scaleY = 1 + .012f * lift }.shadow((3 * lift).dp, RoundedCornerShape(18.dp)).background(under, RoundedCornerShape(18.dp)).clickable(remember { MutableInteractionSource() }, null) { focus.clearFocus(); buzz(Buzz.Tick); picked = if (on) null else f }.padding(10.dp).testTag("found$i"), verticalAlignment = Alignment.CenterVertically) {
                         val b by produceState(thumbs[f.id], f.id) { if (value == null) LinkMeta.image(Cinema.small(f.id), 300)?.let { thumbs.put(f.id, it); value = it } }; val rule = Rule
@@ -155,7 +156,7 @@ private fun Search(open: Boolean, p: Plan, desk: Desk, onLight: (Boolean?) -> Un
                 fun add(seen: Boolean) { if (busy) return; busy = true; buzz(Buzz.Tap); scope.launch { val x = k ?: desk.about(f) ?: Known(f.id, f.show, f.name, f.year, 0, emptyList(), null, null, emptyMap(), false); val key = desk.add(x, seen); busy = false; if (key != null) onAdded(key) } }
                 Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to paper.copy(alpha = 0f), .3f to paper)).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 36.dp, bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (f.show) PillKey(if (busy) "…" else "GET THE PASS", Modifier.weight(1f).testTag("add1")) { add(false) }
-                    else { PillKey(if (busy) "…" else if (soon) "ADVANCE TICKET" else "TO WATCH", Modifier.weight(1f).testTag("add1")) { add(false) }; if (!soon) PillKey("ALREADY SEEN", Modifier.weight(1f).testTag("add2"), ink = false, back = Track) { add(true) } }
+                    else { PillKey(if (busy) "…" else if (soon) "ADVANCE TICKET" else "TO WATCH", Modifier.weight(1f).testTag("add1")) { add(false) }; if (!soon) PillKey("ALREADY SEEN", Modifier.weight(1f).testTag("add2"), ink = false) { add(true) } }
                 }
             }
         }

@@ -16,6 +16,9 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.util.LruCache
 import com.stickerbook.app.links.LinkArt
+import com.stickerbook.app.todo.Pal
+import com.stickerbook.app.todo.TodoArt
+import com.stickerbook.app.todo.at
 import com.stickerbook.app.todo.TodoFonts
 import com.stickerbook.app.work.Led
 import java.time.Instant
@@ -69,7 +72,12 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
         private val DAY = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH); private val LONG = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH); private val EVENING = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)
         fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         private fun part(t: Float, from: Float, to: Float) = ((t - from) / (to - from)).coerceIn(0f, 1f)
-        fun paper(dark: Boolean) = if (dark) 0xFF34332E.toInt() else 0xFFF7F5EF.toInt()
+        /** Tickets are made of the same grey as every other screen and widget, which goes with the time of the day. */
+        fun paper(dark: Boolean): Int { val at = System.currentTimeMillis() / 60_000 * 2 + (if (dark) 1 else 0); told?.let { if (it.first == at) return it.second }; return Pal.of(dark).at(TodoArt.hourNow()).bg.also { told = at to it } }
+        @Volatile private var told: Pair<Long, Int>? = null
+        private const val STEP = 20f; private const val COLS = 21; private const val ROWS = 56
+        /** its dot grid, row by row */
+        private val dots = FloatArray(COLS * ROWS * 2) { (if (it % 2 == 0) it / 2 % COLS else it / 2 / COLS) * STEP + (if (it % 2 == 0) 6f else 18f) }
 
         /** Where the paper of a large ticket begins, on a screen whose slider lies at [bar]. */
         fun cut(k: Card, bar: Float) = when (k.look) { Look.PASS -> bar - 364; Look.STRIP -> bar - 260; else -> bar - 216 }
@@ -130,11 +138,13 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
     private val paper get() = paper(dark)
     private val ink get() = if (dark) 0xFFEFEDE6.toInt() else 0xFF26251F.toInt()
     private val mut get() = if (dark) 0xFFB0ADA2.toInt() else 0xFF5F5C52.toInt()
-    private val hair get() = if (dark) 0xFF57544B.toInt() else 0xFFCDC8BB.toInt()
+    private val hair get() = if (dark) 0xFF57544B.toInt() else 0xFFBFBBAF.toInt()
+    private val key get() = if (dark) 0xFF4A4841.toInt() else 0xFFF4F2EC.toInt()
     private val red get() = if (dark) 0xFFFF5A3C.toInt() else 0xFFE8442A.toInt()
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG); private val pic = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG); private val soft = Paint(Paint.FILTER_BITMAP_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 1.5f; strokeCap = Paint.Cap.ROUND }
     private val gone = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
     private val big = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply { typeface = TodoFonts.medium(c) }
     private val name = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = TicketArt.title(c); letterSpacing = .012f }
@@ -251,6 +261,7 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
             if (!off && t < 1f) { m.setTranslate(0f, cut - 14); lip.setLocalMatrix(m); over.shader = lip; over.alpha = (see * (1 - t) * 255).toInt(); cv.drawRect(0f, cut - 14, W, cut + 5, over); over.shader = null; over.alpha = 255 }
             if (off) shadow(cv, 0f, cut, W, h, 16f)
             sheet(p1, cut, h, round, t, if (off) 9f else 0f, seed); fill.color = paper; fill.alpha = (see * 255).toInt(); cv.drawPath(p1, fill)
+            if (large > 0) { dot.color = if (dark) 0xFFEFEDE6.toInt() else 0xFF26251F.toInt(); dot.alpha = ((if (dark) .07f else .15f) * large * see * 255).toInt(); cv.save(); cv.translate(0f, cut); cv.drawPoints(dots, 0, (((h - cut - 14f) / STEP).toInt().coerceIn(0, ROWS)) * COLS * 2, dot); cv.restore() }
             val a = large * (1 - part(mv.up, 0f, .4f))
             when (k.look) { Look.PASS -> pass(cv, k, cut, a, b, mv); Look.STRIP -> strip(cv, k, cut, a, pics, pick, mv); else -> film(cv, k, cut, a, mv, b) }
             if (small > 0 && !loose) tag(cv, k, cut, small)
@@ -278,7 +289,7 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
             Look.WAITING -> if (k.minutes > 0) number(long(k.minutes), listOfNotNull("MIN".takeIf { k.minutes < 60 }, "NOT USED YET", if (k.play != null) ends(k.minutes) else "NO. ${k.number}").joinToString(" · ")) else line("Not used yet", "NO. ${k.number}", wide = W - 160)
             Look.ADVANCE -> {
                 number("${k.toGo}", listOfNotNull(if (k.toGo == 1) "DAY" else "DAYS", k.out?.format(LONG)?.uppercase()).joinToString(" · "))
-                box.set(REMIND.left, y + REMIND.top, REMIND.right, y + REMIND.bottom); fill.color = if (k.remind) ink else hair; fill.alpha = (a * 255).toInt(); cv.drawRoundRect(box, 24f, 24f, fill)
+                box.set(REMIND.left, y + REMIND.top, REMIND.right, y + REMIND.bottom); fill.color = if (k.remind) ink else key; fill.alpha = (a * 255).toInt(); cv.drawRoundRect(box, 24f, 24f, fill)
                 words(cv, if (k.remind) "REMINDER ON" else "REMIND ME", box.centerX(), box.centerY() + 4.2f, 12f, if (k.remind) paper else ink, a, Paint.Align.CENTER)
             }
             Look.DONE -> { line("That was it.", "PULL TO TEAR OFF"); bars(cv, 26f, y + 128, W - 26, y + 168, k.no, 2.2f, a) }

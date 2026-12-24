@@ -68,6 +68,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -458,11 +459,13 @@ private fun Nothing(tab: Int, p: Plan, deck: Deck) {
 /** Ticket paper with its perforated upper edge, lying on whatever is there. [both]: the lower edge too. */
 @Composable
 internal fun Modifier.sheet(u: Float, both: Boolean = false): Modifier {
-    val c = Color(Face.paper(!Tone.light))
+    val c = Color(Face.paper(!Tone.light)); val dot = Ink.copy(alpha = if (Tone.light) .15f else .07f)
     return drawWithCache {
+        val step = 20 * u; val dots = ArrayList<Offset>(); var y = 18 * u; while (y < size.height - 14 * u) { var x = 6 * u; while (x < size.width) { dots += Offset(x, y); x += step }; y += step }
+
         val path = android.graphics.Path().apply { moveTo(0f, 0f); Face.scallop(this, 0f, size.width, 18 * u, 5 * u); lineTo(size.width, size.height); if (both) { val low = android.graphics.Path().apply { moveTo(0f, 0f); Face.scallop(this, 0f, size.width, 18 * u, 5 * u); lineTo(size.width, 30 * u); lineTo(0f, 30 * u); close(); transform(android.graphics.Matrix().apply { setScale(1f, -1f); postTranslate(0f, size.height) }) }; lineTo(size.width, size.height - 20 * u); lineTo(0f, size.height - 20 * u); close(); op(low, android.graphics.Path.Op.UNION) } else { lineTo(0f, size.height); close() } }.asComposePath()
         val lip = Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = .22f), startY = -14 * u, endY = 0f)
-        onDrawBehind { drawRect(lip, Offset(0f, -14 * u), androidx.compose.ui.geometry.Size(size.width, 14 * u)); drawPath(path, c) }
+        onDrawBehind { drawRect(lip, Offset(0f, -14 * u), androidx.compose.ui.geometry.Size(size.width, 14 * u)); drawPath(path, c); drawPoints(dots, PointMode.Points, dot, 1.5f * u, StrokeCap.Round) }
     }
 }
 
@@ -470,7 +473,7 @@ internal fun Modifier.sheet(u: Float, both: Boolean = false): Modifier {
 internal object Small {
     private val kept = object : LruCache<String, Bitmap>(80 * 1024) { override fun sizeOf(k: String, b: Bitmap) = b.byteCount / 1024 }
     private val face = ThreadLocal<Face>()
-    private fun name(k: Card, px: Int, dark: Boolean) = "${k.hashCode()} $px $dark ${Posters.round.value}"
+    private fun name(k: Card, px: Int, dark: Boolean) = "${k.hashCode()} $px $dark ${TodoArt.hourNow().toInt()} ${Posters.round.value}"
     fun now(k: Card, px: Int, dark: Boolean): Bitmap? = kept[name(k, px, dark)]
     suspend fun make(c: android.content.Context, k: Card, px: Int, dark: Boolean): Bitmap = now(k, px, dark) ?: withContext(Dispatchers.Default) {
         val name = name(k, px, dark)

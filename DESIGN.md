@@ -86,8 +86,8 @@ Every widget is one card built the same way:
 
 A ticket is a clean poster and a sheet of paper with a perforated edge; the poster shows through the holes. Nothing is printed on the poster and nothing dark lies over it. The paper has one
 large figure (what is left, how long, how many days), one mono line and one round key; the rest is written on the same paper, further down, and seen by pulling it up. The state is in the
-paper (whole, torn, punched), so no label has to say it. Red only on what is under way. In the dark look the paper is dark. The widget is the same ticket. Every ticket comes from one
-drawing (`tickets/Face.kt`). Tonight still has the look before this one: the name in Oswald on the poster, a white stub.
+paper (whole, torn, punched), so no label has to say it. Red only on what is under way. The paper is the app's own surface with its dot grid and the tint of the hour, never white. The widget is the same ticket. Every ticket comes from one
+drawing (`tickets/Face.kt`).
 
 Movement follows the thing: a ticket grows into its large self, the next one slides over it, a stub follows the finger and springs back or falls, a hole is punched and its piece drops.
 Springs, never a fade in place of a movement; nothing jumps at the start or the end.
