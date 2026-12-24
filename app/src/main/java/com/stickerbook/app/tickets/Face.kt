@@ -48,6 +48,8 @@ class Moves(
     val rise: Float = 1f,
     /** the film of a marathon that is large, the one before it, and how far the new one is there */
     val pick: Int = -1, val was: Int = -1, val mix: Float = 1f,
+    /** a show that was just torn off: how far its poster has come down to where the paper of a seen one begins; -1: nothing of the kind */
+    val down: Float = -1f,
 ) { companion object { val NONE = Moves() } }
 
 /**
@@ -83,7 +85,7 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
         fun cut(k: Card, bar: Float) = when (k.look) { Look.PASS -> bar - 364; Look.STRIP -> bar - 260; else -> bar - 216 }
         fun loose(k: Card) = k.look == Look.SEEN || k.look == Look.LEFT || k.look == Look.STRIP
         /** Its paper can be pulled off. */
-        fun stub(k: Card) = k.look == Look.DONE || k.look == Look.WAITING || k.look == Look.HALF
+        fun stub(k: Card) = k.look == Look.DONE || k.look == Look.WAITING || k.look == Look.HALF || k.full
         fun playable(k: Card) = k.play != null && (k.look == Look.WAITING || k.look == Look.HALF || k.look == Look.PASS)
         /** The middle of the play key, down from the cut, and its size. */
         fun key(k: Card) = if (k.look == Look.PASS) Triple(W - 55, 55f, 31f) else Triple(W - 62, 84f, 38f)
@@ -241,11 +243,12 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
     fun draw(cv: Canvas, k: Card, w: Float, t: Float, pics: List<Bitmap?>, mv: Moves = Moves.NONE) {
         cv.save(); cv.scale(w / W, w / W)
         val up = mv.up * (1 - t); val seed = k.key.hashCode(); val loose = loose(k); val off = mv.tear > 0 || mv.fall > 0
-        val cut = lerp(lerp(cut(k, bar), UP, up) - mv.lift * up, SCUT, t); val round = lerp(0f, 9f * K, t); val large = (1 - part(t, 0f, .4f)); val small = part(t, .45f, .95f)
+        val down = mv.down.coerceAtMost(1f); val begin = if (down < 0) cut(k, bar) else lerp(bar - 364, bar - 216, down)
+        val cut = lerp(lerp(begin, UP, up) - mv.lift * up, SCUT, t); val round = lerp(0f, 9f * K, t); val large = (1 - part(t, 0f, .4f)); val small = part(t, .45f, .95f)
         val h = lerp(tall + (if (off) 160f else 40f) * (1 - t), if (loose) cut else SH, t)
         val see = if (loose) 1 - part(t, .05f, .6f) else 1f; val rough = if (loose) lerp(0f, 4f * K, part(t, .1f, 1f)) else if (off) 9f else 0f
         val y = cut + (if (off) 0f else if (loose) lerp(5f, 4f * K, t) else lerp(5f, 2.5f * K, t))
-        val at = lerp(if (k.look == Look.PASS) .12f else .3f, .3f, max(t, up))
+        val at = lerp(if (down >= 0) lerp(.12f, .3f, down) else if (k.look == Look.PASS) .12f else .3f, .3f, max(t, up))
         val pick = if (k.look == Look.STRIP) mv.pick.takeIf { it in k.strip.indices } ?: k.strip.lastIndex else 0; val b = pics.getOrNull(pick)
         if (k.look == Look.STRIP && small > 0) fan(cv, k, pics, pick, y, round, small)
         shadow(cv, 0f, 0f, W, if (loose && t > 0) y else if (off) cut else h, max(round, 16f))
@@ -280,6 +283,7 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
         bare(cv, k, y, a)
         fun number(n: String, sub: String) { figure(cv, n, 23f, y + 102, 64f, a); words(cv, sub, 27f, y + 131, 12f, mut, a, wide = if (playable(k)) W - 150 else W - 54) }
         fun line(t: String, one: String, two: String = "", wide: Float = W - 48) { figure(cv, t, 24f, y + 75, 28f, a, ink, -.02f, wide); words(cv, one, 25f, y + 106, 12f, mut, a, wide = W - 50); words(cv, two, 25f, y + 130, 12f, mut, a, wide = W - 50) }
+        val whole = k.whole; if (whole != null) { line(k.day?.format(EVENING) ?: "", listOfNotNull(whole.words, length(k.minutes)).joinToString(" · "), k.began?.takeIf { it != k.day }?.let { "SINCE ${it.format(LONG).uppercase()}" } ?: ""); return }
         when (k.look) {
             Look.HALF -> {
                 number(long(k.left), listOfNotNull(if (k.left < 60) "MIN LEFT" else "LEFT", ends(k.left).takeIf { k.play != null }).joinToString(" · "))
@@ -307,7 +311,7 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
 
     /** What a small ticket's paper says. */
     private fun tag(cv: Canvas, k: Card, y: Float, a: Float) {
-        val s = when (k.look) {
+        val s = if (k.full) { bars(cv, 12 * K, y + 10 * K, 104 * K, y + 24 * K, k.key.hashCode() and 63, K, a); return } else when (k.look) {
             Look.DONE -> { bars(cv, 12 * K, y + 10 * K, 104 * K, y + 24 * K, k.no, K, a); return }
             Look.HALF -> if (k.left < 60) "${k.left} MIN" else long(k.left); Look.ADVANCE -> "${k.toGo} ${if (k.toGo == 1) "DAY" else "DAYS"}"
             Look.PASS -> "${k.pass!!.holes.size} / ${k.pass.size}"; else -> if (k.minutes <= 0) "NO. ${k.number}" else if (k.minutes < 60) "${k.minutes} MIN" else long(k.minutes)
@@ -320,7 +324,8 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
         val s = k.pass!!; val next = s.next?.let { if (it in mv.veil) mv.veil.min() else it }
         val dy = if (k.bare) 12f else 0f; if (k.bare) figure(cv, k.title, 25f, y + 29, 15f, a, mut, -.01f, W - 140)
         figure(cv, if (next != null) "Episode $next" else "All seen", 25f, y + 57 + dy, 28f, a, ink, -.02f, W - 130)
-        words(cv, listOfNotNull(if (s.season > 0) "SEASON ${s.season}" else "SPECIALS", "${s.holes.size} OF ${s.size}", if (s.part) "PASS ${(s.from - 1) / Life.EACH + 1}" else null).joinToString(" · "), 27f, y + 80 + dy, 12f, mut, a, wide = W - 140)
+        if (k.full) words(cv, "${k.whole!!.words} · PULL TO TEAR OFF", 27f, y + 80 + dy, 12f, mut, a, wide = W - 54)
+        else words(cv, listOfNotNull(if (s.season > 0) "SEASON ${s.season}" else "SPECIALS", "${s.holes.size} OF ${s.size}", if (s.part) "PASS ${(s.from - 1) / Life.EACH + 1}" else null).joinToString(" · "), 27f, y + 80 + dy, 12f, mut, a, wide = W - 140)
         if (playable(k)) key(k).let { (x, d, r) -> key(cv, x, y + d, r, mv.press, a) }
         val (at, r) = holes(s.size); val fig = min(15f, r * .7f)
         for (i in at.indices) {
@@ -332,6 +337,8 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
                 words(cv, "$e", x, y + d + fig * .36f, fig, if (now) red else mut, a, Paint.Align.CENTER)
             }
             if (open > 0f) peep(cv, b, x, y + d, r * open * a, y - 215)
+            // once the paper comes off there is no poster behind it any more
+            val off = part(mv.tear, .2f, .8f); if (open > 0f && off > 0f) board?.let { fill.color = it; fill.alpha = (off * 255).toInt(); cv.drawCircle(x, y + d, r * open * a, fill) }
         }
         // what was punched out drops away
         if (mv.hole > 0 && mv.punch < 1f && mv.hole in s.from..s.to) {

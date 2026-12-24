@@ -97,10 +97,15 @@ internal fun Back(k: Card, p: Plan, desk: Desk, buzz: (Buzz) -> Unit, deck: Deck
             val facts = if (k.look == Look.STRIP) "MARATHON · ${k.strip.size} MOVIES" else listOfNotNull(k.year, length(k.minutes).takeIf { k.pass == null }, k.pass?.let { k.facts }, k.kinds.firstOrNull()?.uppercase()).joinToString(" · ")
             val head = k.look == Look.SEEN || k.look == Look.DONE || k.look == Look.STRIP
             // a seen one begins with its evening, the others with their name
-            if (head) { Small(if (k.look == Look.STRIP) facts else listOfNotNull(k.title.uppercase(), k.year).joinToString(" · ")); Gap(4); Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Word(k.day?.format(DATE) ?: "", 26f, Modifier.weight(1f)); if (k.look != Look.STRIP && k.times <= 1) Link("CHANGE") { desk.day(k) } } }
+            if (head) { Small(if (k.look == Look.STRIP) facts else listOfNotNull(k.title.uppercase(), k.year).joinToString(" · ")); Gap(4); Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Word(k.day?.format(DATE) ?: "", 26f, Modifier.weight(1f)); if (k.look != Look.STRIP && k.whole == null && k.times <= 1) Link("CHANGE") { desk.day(k) } } }
             else { Word(k.title, if (k.title.length > 30) 20f else 26f, lines = 2); Gap(5); Small(facts); Line() }
             when (k.look) {
-                Look.SEEN, Look.DONE -> {
+                Look.SEEN, Look.DONE -> if (k.whole != null) {
+                    Small(listOfNotNull(k.whole.words, length(k.minutes)).joinToString(" · "), m = Modifier.padding(top = (6 * s).dp)); Gap(20)
+                    k.began?.let { Small("STARTED"); Word(it.format(FULL), 18f, Modifier.padding(top = (3 * s).dp)); Gap(16) }
+                    if (k.id.isNotEmpty()) { Thought("WHAT I THOUGHT"); Gap(12) } else Box(Modifier.weight(1f))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((10 * s).dp)) { Key("BACK TO SEASONS", k.id.isEmpty()) { save(); desk.mend(k); onUp() }; if (k.id.isNotEmpty()) Key("COLLECTION", true) { save(); desk.film(k.id) } }
+                } else {
                     k.run?.let { r ->
                         Row(Modifier.fillMaxWidth().padding(top = (10 * s).dp)) { Word(half(r.start), 38f, Modifier.weight(1f)); Word(half(r.end), 38f) }
                         Box(Modifier.padding(top = (8 * s).dp).fillMaxWidth().height((6 * s).dp)) { Evening(r, Modifier.fillMaxSize(), BInk) }
@@ -138,7 +143,7 @@ internal fun Back(k: Card, p: Plan, desk: Desk, buzz: (Buzz) -> Unit, deck: Deck
                 Look.PASS -> {
                     val q = k.pass!!; @Composable fun Fact(a: String, b: String) { Small(a); Word(b, 18f, Modifier.padding(top = (3 * s).dp, bottom = (16 * s).dp)) }
                     k.began?.let { Fact("STARTED", it.format(DATE)) }; k.day?.let { Fact(if (q.next == null) "FINISHED" else "LAST EPISODE", it.format(DATE)) }
-                    Fact("SEEN", "${q.holes.size} of ${q.size}"); if (q.next != null) length(q.left * q.minutes)?.let { Fact("STILL TO GO", it.lowercase()) }
+                    Fact("SEEN", k.whole?.let { "All ${it.episodes} episodes" } ?: "${q.holes.size} of ${q.size}"); if (q.next != null) length(q.left * q.minutes)?.let { Fact("STILL TO GO", it.lowercase()) }
                     Box(Modifier.weight(1f)); var sure by remember { mutableStateOf(false) }; LaunchedEffect(sure) { if (sure) { delay(3000); sure = false } }
                     Row(verticalAlignment = Alignment.CenterVertically) { Link(if (sure) "TAP AGAIN TO THROW IT AWAY" else "THROW AWAY", if (sure) BRed else BInk, "away") { if (sure) { onUp(); desk.takeAway(q.show) } else sure = true }; Box(Modifier.weight(1f)); if (k.id.isNotEmpty() && !sure) Link("COLLECTION") { desk.film(k.id) } }
                 }

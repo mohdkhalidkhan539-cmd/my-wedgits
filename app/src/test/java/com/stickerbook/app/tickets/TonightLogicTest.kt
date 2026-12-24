@@ -42,6 +42,9 @@ class TonightLogicTest {
     private val app: Application get() = RuntimeEnvironment.getApplication()
     private val stickers get() = Library.state.value.stickers
 
+    /** Whatever an earlier test in the same process kept is gone. */
+    @org.junit.Before fun empty() = runBlocking<Unit> { TicketStore.update(app) { Kept() }; Library.update(app) { it.copy(stickers = emptyList()) } }
+
     private fun film(id: String, name: String, year: Int? = null, seen: Long = 0) = Film(id, listOf(name), year, 120, listOf("Drama"), null, seen)
     private fun sticker(id: String, title: String, url: String = "https://www.themoviedb.org/movie/$id", info: String = "", watched: Long = 0, type: String = "Movie") =
         Sticker(id, ALL, 1.45f, 0f, 1L, kind = "link", cols = listOf(ALL), url = url, title = title, ltype = type, info = info, watched = watched)

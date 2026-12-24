@@ -96,8 +96,23 @@ class TicketsScreenTest {
     }
 
     @Test
+    fun aShowSeenToTheEndIsTornAndCanComeBack() = screen {
+        fun torn() = TicketStore.state.value!!.shows.first { it.id == "imdb:tt9" }.torn
+        fun pull() = pile { down(Offset(150f, 560f)); for (i in 1..12) moveBy(Offset(0f, 14f), 16); up() }
+        fun showing(s: String) = ui.onNodeWithTag("pile").assert(hasContentDescription(s, substring = true))
+        ui.onNodeWithTag("tab2").performClick(); rest(); showing("Harbour, all 10 episodes seen, pull")
+        pull(); assertTrue(torn() != null); showing("Harbour, all 10 episodes seen")
+        ui.onNodeWithText("ALL SEEN · UNDO").performClick(); rest(); assertEquals(null, torn()); showing("Harbour, all 10 episodes seen, pull")
+        pull(); assertTrue(torn() != null); rest(6000)
+        // the next one, and it is gone from here
+        pile { down(Offset(300f, 300f)); for (i in 1..8) moveBy(Offset(-26f, 0f), 16); up() }; count("1 / 4")
+        ui.onNodeWithTag("tab3").performClick(); rest(); for (i in 1..8) { if (runCatching { showing("Harbour") }.isSuccess) break; pile { down(Offset(300f, 300f)); for (n in 1..8) moveBy(Offset(-26f, 0f), 16); up() } }
+        showing("Harbour, all 10 episodes seen"); pile { click(Offset(120f, 300f)) }; ui.onNodeWithTag("BACK TO SEASONS").performClick(); rest(2000); assertEquals(null, torn())
+    }
+
+    @Test
     fun punchingAnEpisodeAndGivingUp() = screen {
-        ui.onNodeWithTag("tab2").performClick(); rest(); val (at, _) = Face.holes(25); val p = Plan(390f, 844f, 0f, 0f, 1f); val (x, y) = at[5]
+        ui.onNodeWithTag("tab2").performClick(); rest(); pile { down(Offset(300f, 300f)); for (i in 1..8) moveBy(Offset(-26f, 0f), 16); up() }; val (at, _) = Face.holes(25); val p = Plan(390f, 844f, 0f, 0f, 1f); val (x, y) = at[5]
         pile { click(Offset(x * p.u, (p.bar - 364 + y) * p.u)) }; assertTrue(TicketStore.state.value!!.shows.first { it.id == "imdb:tt7" }.hand["1:31"]!! > 0)
         ui.onNodeWithTag("tab0").performClick(); rest(); pile { click(Offset(120f, 300f)) }; ui.onNodeWithTag("GIVE UP").performClick(); rest(2000)
         assertTrue(TicketStore.state.value!!.films["moon"]!!.gaveUp > 0); assertTrue(ui.onAllNodesWithText("Copper Moon").fetchSemanticsNodes().isEmpty())

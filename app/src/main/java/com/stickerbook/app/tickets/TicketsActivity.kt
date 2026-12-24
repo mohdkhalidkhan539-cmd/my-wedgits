@@ -83,10 +83,11 @@ class TicketsActivity : ComponentActivity(), Desk {
     }
 
     override fun tear(k: Card) = later { c ->
+        k.whole?.let { w -> TicketStore.update(c) { x -> x.show(w.show) { Life().tear(it, System.currentTimeMillis()) } }; return@later }
         TicketStore.update(c) { it.film(k.id) { e -> e.copy(whole = false, gaveUp = 0) } }
         if (k.seen <= 0) { Library.edit(c, k.id) { if (it.watched > 0) it else it.copy(watched = System.currentTimeMillis()) }; TicketKeeper.redraw(c, k.id) }
     }
-    override fun mend(k: Card) = later { c -> Library.edit(c, k.id) { it.copy(watched = k.seen) }; TicketStore.update(c) { it.film(k.id) { e -> e.copy(whole = k.look == Look.DONE) } }; TicketKeeper.redraw(c, k.id) }
+    override fun mend(k: Card) = later { c -> k.whole?.let { w -> TicketStore.update(c) { x -> x.show(w.show) { it.copy(torn = if (k.full) w.was else null) } }; return@later }; Library.edit(c, k.id) { it.copy(watched = k.seen) }; TicketStore.update(c) { it.film(k.id) { e -> e.copy(whole = k.look == Look.DONE) } }; TicketKeeper.redraw(c, k.id) }
     override fun note(id: String, text: String) { if (id.isNotEmpty()) later { c -> Library.edit(c, id) { it.copy(note = text) } } }
 
     override fun day(k: Card) {

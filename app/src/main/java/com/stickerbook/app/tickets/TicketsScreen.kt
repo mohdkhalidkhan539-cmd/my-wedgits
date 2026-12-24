@@ -169,6 +169,7 @@ fun TicketsScreen(box: com.stickerbook.app.tickets.Box, ready: Boolean, kept: Ke
     var comparing by remember { mutableStateOf<String?>(null) }
     var undo by remember { mutableStateOf<Card?>(null) }
     var fresh by remember { mutableStateOf<String?>(null) }
+    var mended by remember { mutableStateOf<String?>(null) }
     BoxWithConstraints(Modifier.fillMaxSize().board()) {
         val d = LocalDensity.current; val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(); val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val p = remember(constraints, top, bottom, d.density) { with(d) { Plan(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), top.toPx(), bottom.toPx(), density) } }
@@ -184,6 +185,8 @@ fun TicketsScreen(box: com.stickerbook.app.tickets.Box, ready: Boolean, kept: Ke
         LaunchedEffect(asked, box) { if (asked != null && ready) box.all.find { k -> k.id == asked || k.strip.any { it.id == asked } }?.let { deck.turn.value = 0f; deck.focus(it); deck.zoom.value = 0f; onAsked() } }
         // a new ticket is dealt onto its pile as soon as it's there
         LaunchedEffect(fresh, box) { fresh?.let { k -> box.film(k) }?.let { k -> fresh = null; deck.turn.value = 0f; deck.focus(k); deck.zoom.value = 0f; deck.deal.value = 0f; buzz(Buzz.Thud); deck.deal.to(scope, 1f, Deck.RISE) } }
+        // a stub that was put back: its ticket is on top again, as soon as it's there
+        LaunchedEffect(mended, box) { val k = mended ?: return@LaunchedEffect; val i = box.piles.getOrNull(deck.tab)?.indexOfFirst { it.key == k } ?: -1; if (i >= 0) { mended = null; deck.held = null; deck.pos[deck.tab].value = i.toFloat() } }
         // while nothing moves, the overview gets into place behind the large ticket and its small tickets are drawn
         LaunchedEffect(deck, p) { snapshotFlow { Triple(deck.card?.key, deck.zoom.value == 0f && !deck.pos[deck.tab.coerceAtLeast(0)].moving, deck.ready) }.collect { (_, still, on) -> if (still && on) deck.card?.let { deck.line(it, p) } } }
         val round by Posters.round.collectAsState()
@@ -205,7 +208,7 @@ fun TicketsScreen(box: com.stickerbook.app.tickets.Box, ready: Boolean, kept: Ke
         LaunchedEffect(undo) { if (undo != null) { delay(5000); undo = null } }
         var last by remember { mutableStateOf(undo) }; if (undo != null) last = undo
         AnimatedVisibility(undo != null, Modifier.align(Alignment.TopCenter).offset { IntOffset(0, (p.top + 10 * p.d).toInt()) }.zIndex(5f), enter = fadeIn(tween(200)) + slideInVertically(spring(.7f, 400f)) { -it }, exit = fadeOut(tween(160)) + slideOutVertically(tween(200)) { -it }) {
-            PillKey("SEEN TODAY · UNDO", Modifier.width(210.dp), high = 42.dp) { buzz(Buzz.Tap); last?.let(desk::mend); deck.held = null; undo = null }
+            PillKey(if (last?.whole != null) "ALL SEEN · UNDO" else "SEEN TODAY · UNDO", Modifier.width(210.dp), high = 42.dp) { buzz(Buzz.Tap); last?.let { desk.mend(it); mended = it.key }; undo = null }
         }
         // is it better than the ones like it?
         val compare = remember(comparing) { comparing?.takeIf { it !in kept.asked }?.let { id -> Better.kind(id, films)?.let { kind -> id to kind } } }
@@ -299,9 +302,10 @@ private fun Stack(cards: List<Card>, tab: Int, deck: Deck, p: Plan, desk: Desk, 
         for (i in listOf(rest, rest + 1, rest - 1)) for (id in cards.getOrNull(i)?.let(Posters::of).orEmpty()) if (desk.sharpen(id)) { while (pos.moving || deck.turn.moving || deck.zoom.moving || deck.deal.moving) delay(60); withContext(Dispatchers.IO) { Posters.sharpen(c, id, p.tw.toInt()) } }
     }
     // a stub that hangs on its last corner after the film ended gives a little tug now and then
-    LaunchedEffect(cards.getOrNull(first)?.key, cards.getOrNull(first)?.look) {
-        deck.hole = 0; deck.punch.value = 1f
-        while (cards.getOrNull(first)?.look == Look.DONE) { delay(1700); if (deck.turn.value == 0f && !deck.pos[tab].moving && deck.tear.value == 0f && deck.fall.value == 0f && deck.zoom.value == 0f) deck.tear.to(scope, .16f, tween(190)) { deck.tear.to(scope, 0f, Deck.BACK) }; delay(1500) }
+    fun hangs(k: Card?) = k != null && (k.look == Look.DONE || k.full)
+    LaunchedEffect(cards.getOrNull(first)?.key, hangs(cards.getOrNull(first))) {
+        if (cards.getOrNull(first)?.look != Look.PASS) { deck.hole = 0; deck.punch.value = 1f }
+        while (hangs(cards.getOrNull(first))) { delay(1700); if (deck.hole == 0 && deck.turn.value == 0f && !deck.pos[tab].moving && deck.tear.value == 0f && deck.fall.value == 0f && deck.zoom.value == 0f) deck.tear.to(scope, .16f, tween(190)) { deck.tear.to(scope, 0f, Deck.BACK) }; delay(1500) }
     }
     // episodes seen in Tonight since the last look are punched before your eyes
     var veil by remember { mutableStateOf<Set<Int>>(emptySet()) }; val top = cards.getOrNull(first)?.pass; val fresh = top?.fresh.orEmpty()
@@ -316,14 +320,14 @@ private fun Stack(cards: List<Card>, tab: Int, deck: Deck, p: Plan, desk: Desk, 
     fun tear(k: Card) {
         buzz(Buzz.Thud); deck.tear.to(scope, 1f, tween(70))
         deck.fall.to(scope, 1f, tween(430, easing = Drop)) {
-            deck.held = Deck.Held(k.key, tab, cards.indexOfFirst { it.key == k.key }.coerceAtLeast(0)); desk.tear(k); deck.tear.value = 0f; if (k.look != Look.DONE) onUndo(k)
+            deck.held = Deck.Held(if (k.full) k.whole!!.key else k.key, tab, cards.indexOfFirst { it.key == k.key }.coerceAtLeast(0)); desk.tear(k); deck.tear.value = 0f; if (k.look != Look.DONE) onUndo(k)
             deck.deal.value = 0f; deck.fall.value = 0f; deck.deal.to(scope, 1f, Deck.RISE)
         }
     }
     // once a film's stub is off, and its evening has been read: is it better than the ones like it?
     val held = deck.held?.takeIf { it.tab == tab }?.let { h -> cards.find { it.key == h.key } }
-    LaunchedEffect(held?.key, held?.look) { if (held != null) { if (held.look == Look.SEEN) { delay(2600); if (held.id.isNotEmpty() && deck.held?.key == held.key && !deck.turned && deck.zoom.value == 0f) onCompare(held.id) } } }
-    LaunchedEffect(pos) { snapshotFlow { pos.moving to deck.index }.collect { (moving, i) -> if (!moving) deck.held?.let { h -> if (h.tab == tab && cards.indexOfFirst { it.key == h.key }.let { it >= 0 && it != i }) deck.held = null } } }
+    LaunchedEffect(held?.key, held?.look) { if (held != null) { if (held.look == Look.SEEN) { delay(2600); if (held.id.isNotEmpty() && held.whole == null && deck.held?.key == held.key && !deck.turned && deck.zoom.value == 0f) onCompare(held.id) } } }
+    LaunchedEffect(pos) { snapshotFlow { pos.moving to deck.index }.collect { (moving, i) -> if (!moving) deck.held?.let { h -> if (h.tab == tab && list.indexOfFirst { it.key == h.key }.let { it >= 0 && it != i }) deck.held = null } } }
 
     val finger = Modifier.pointerInput(p, tab) {
         val press = spring<Float>(.75f, 1100f)
@@ -388,7 +392,7 @@ private fun film(k: Card, x: Float, y: Float): Int? { val (w, step) = Face.row(k
 private fun dist(x: Float, y: Float, a: Float, b: Float) = kotlin.math.hypot(x - a, y - b)
 /** The hole under a finger. */
 private fun hit(k: Card, x: Float, y: Float): Int? { val s = k.pass ?: return null; val (at, r) = Face.holes(s.size); val i = at.indices.minByOrNull { dist(x, y, at[it].first, at[it].second) } ?: return null; return (s.from + i).takeIf { dist(x, y, at[i].first, at[i].second) < r * 1.45f } }
-internal fun spoken(k: Card) = k.title + when (k.look) {
+internal fun spoken(k: Card) = k.title + if (k.whole != null) ", all ${k.whole.episodes} episodes seen" + (if (k.full) ", pull the paper to tear it" else "") else when (k.look) {
     Look.WAITING -> ", not used yet"; Look.ADVANCE -> ", comes out in ${k.toGo} days"; Look.HALF -> ", ${k.left} minutes left"; Look.DONE -> ", pull the stub to tear it"; Look.SEEN -> ", ticket ${k.no}"
     Look.PASS -> ", season ${k.pass!!.season}, ${k.pass.holes.size} of ${k.pass.size}"; Look.STRIP -> ", " + k.strip.joinToString { it.title }; Look.LEFT -> ", given up"
 }
@@ -423,7 +427,7 @@ private fun One(k: Card, i: Int, pos: Glide, deck: Deck, p: Plan, veil: Set<Int>
     }.drawBehind {
         face.board = bg; face.dark = dark; face.tall = p.tall; face.bar = p.bar; face.now = time; val m = p.mix(deck.zoom.value)
         val pick = if (k.look == Look.STRIP) deck.film(k) else -1
-        val mv = if (front()) deck.turn.value.let { up -> Moves(deck.tear.value, deck.fall.value, deck.press.value, deck.hole, deck.punch.value, veil, up, if (up > 0f) lift(p, keys.getBottom(this).toFloat()) else 0f, deck.deal.value, pick, deck.pickWas, deck.pick.value) } else Moves(veil = veil, pick = pick)
+        val mv = if (front()) deck.turn.value.let { up -> Moves(deck.tear.value, deck.fall.value, deck.press.value, deck.hole, deck.punch.value, veil, up, if (up > 0f) lift(p, keys.getBottom(this).toFloat()) else 0f, deck.deal.value, pick, deck.pickWas, deck.pick.value, if (k.whole != null && deck.held?.key == k.whole.key && deck.deal.value < 1f) smooth(part(deck.deal.value, 0f, 1f)) else -1f) } else Moves(veil = veil, pick = pick)
         drawIntoCanvas { cv ->
             val n = cv.nativeCanvas; n.save(); n.translate(p.pad, p.pad); val o = old
             if (o != null && melt.value < 1f) { face.draw(n, o, p.tw, m, pics, Moves(up = mv.up, pick = pick)); val l = n.saveLayerAlpha(-p.pad, -p.pad, p.tw + p.pad, p.high + p.pad, (melt.value * 255).toInt()); face.draw(n, k, p.tw, m, pics, mv); n.restoreToCount(l) }

@@ -24,7 +24,7 @@ object TicketKeeper {
     /** A new ticket, with its sticker on the moodboard; one that is there already is only found again. Answers its key. */
     suspend fun add(c: Context, k: Known, seen: Boolean, picture: suspend (String) -> Bitmap? = { thumbs["$it+"] ?: LinkMeta.image(Cinema.poster(it)) ?: thumbs[it] }): String? = withContext(Dispatchers.IO) {
         Library.ensureCollection(c); val all = Library.load(c).stickers; val now = System.currentTimeMillis(); val kept = TicketStore.load(c); val rules = TicketRules()
-        fun key(s: Show) = Life().passes(s).let { l -> l.find { it.second == 0 } ?: l.firstOrNull() }?.first?.key
+        fun key(s: Show) = Life().passes(s).let { l -> l.find { it.second == 0 } ?: l.firstOrNull() }?.first?.key ?: Life().whole(s)?.key
         if (k.show) kept.shows.find { it.id == "imdb:${k.id}" || (TonightRules.plain(it.name) == TonightRules.plain(k.name) && (it.year == null || k.year == null || kotlin.math.abs(it.year - k.year) <= 1)) }?.let { s ->
             val next = s.copy(seasons = s.seasons + k.seasons); TicketStore.update(c) { x -> x.show(s.id) { next } }; return@withContext key(next)
         }

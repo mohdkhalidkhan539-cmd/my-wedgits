@@ -58,6 +58,8 @@ with circles on the right and no dial ("words first").
 - Tickets (`tickets/`, design: `docs/superpowers/specs/2026-12-24-tickets-app-design.md`): a film's ticket is its sticker on the moodboard; what a sticker doesn't know (evenings,
   the stub, advance tickets, shows and their holes, which film was better) is in `tickets.json`, changed only with `TicketStore.update`. `Life.kt` works out the
   state of every ticket (tests in `LifeLogicTest`): an evening ends at 6:00, 25 episodes on a pass, one scene seen again doesn't count as watched again.
+  Once every episode of a show is seen, its passes are one ticket (`Life.passes`, `Whole`) that waits for the owner to tear it, however long; torn (`Show.torn`) it is one
+  ticket in Seen. Episodes that come out later are a pass in Seasons again, and are torn onto the same ticket.
   No stars and no stamps: the owner had them taken out (old stars are kept in the data). No real film posters in this public repository; tests paint
   their own (`MadeUp.kt`).
 - A large ticket fills the screen: the poster as it is (no name printed on it, nothing dark over it), and paper with a perforated edge below, which is pulled up to write on (`Back.kt`). The paper is

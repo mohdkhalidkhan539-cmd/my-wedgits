@@ -88,6 +88,30 @@ class LifeLogicTest {
     }
 
     @Test
+    fun aShowSeenToTheEndIsTornAsOne() {
+        fun eps(s: Int, n: Int, m: Int) = (1..n).associate { "$s:$it" to at(m, it, 20) }
+        val s = Show("imdb:tt9", "Lantern Town", 2025, true, 24, mapOf(1 to 12, 2 to 12), eps(1, 12, 11) + eps(2, 11, 12), sticker = "s")
+        assertTrue("one episode is missing", life.passes(s).none { it.first.full })
+        val all = s.copy(done = eps(1, 12, 11) + eps(2, 12, 12)); val b = box(listOf(film("s").copy(note = "Wow")), Kept(shows = listOf(all)))
+        val k = b.piles[2].single(); assertTrue(k.full); assertTrue(Face.stub(k)); assertEquals("2 SEASONS · 24 EPISODES", k.whole!!.words); assertEquals("the pass with the last episode", 2, k.pass!!.season); assertTrue("it waits for your hand", b.piles[3].isEmpty())
+        val torn = life.tear(all, now); val t = box(listOf(film("s").copy(note = "Wow")), Kept(shows = listOf(torn)))
+        assertTrue(t.piles[2].isEmpty() && t.piles[0].isEmpty()); val seen = t.piles[3].single(); assertEquals(k.whole!!.key, seen.key); assertEquals(Look.SEEN, seen.look); assertEquals("Wow", seen.note); assertEquals(24 * 24, seen.minutes)
+        assertEquals(LocalDate.of(2026, 12, 12) to LocalDate.of(2026, 11, 1), seen.day to seen.began); assertEquals("1 SHOW · 9H 36M", t.parts.single().words)
+        assertEquals("kept", torn, Kept.parse(Kept(shows = listOf(torn)).text()).shows.single())
+        // an episode seen again changes nothing
+        assertTrue(life.passes(torn.copy(done = torn.done + ("1:3" to now))).isEmpty()); assertEquals(seen.day, life.whole(torn.copy(done = torn.done + ("1:3" to now)))!!.day)
+        // a new season comes back by itself, and is torn onto the same ticket
+        val more = torn.copy(seasons = torn.seasons + (3 to 2)); assertEquals(listOf(3 to 1), life.passes(more).map { it.first.pass!!.season to it.second }); assertEquals(24, life.whole(more)!!.whole!!.episodes)
+        val end = more.copy(hand = mapOf("3:1" to now, "3:2" to now)); life.passes(end).single().first.let { assertTrue(it.full); assertEquals(26, it.whole!!.episodes); assertEquals("undone, it is as it was", torn.torn, it.whole!!.was) }
+        assertEquals("3 SEASONS · 26 EPISODES", life.whole(life.tear(end, now))!!.whole!!.words)
+        // a pass that grows
+        val long = life.tear(Show("x", "X", seasons = mapOf(1 to 30), done = eps(1, 30, 10)), now); assertTrue(life.passes(long).isEmpty())
+        life.passes(long.copy(seasons = mapOf(1 to 31))).single().first.pass!!.let { assertEquals(31, it.next) }; assertTrue(life.passes(long.copy(seasons = mapOf(1 to 31), hand = mapOf("1:31" to now))).single().first.full)
+        // as long as nobody has looked up how many there are, three on the phone aren't all of them
+        val some = Show("y", "Y", done = eps(1, 3, 10), have = setOf("1:1")); assertTrue(life.passes(some).none { it.first.full }); assertTrue(life.passes(some.copy(looked = 5)).single().first.full)
+    }
+
+    @Test
     fun aLongShowGetsANewPassEvery25Episodes() {
         val s = Show("x", "Long One", seasons = mapOf(1 to 60), done = (1..27).associate { "1:$it" to now - it })
         assertEquals(listOf(1 to 25, 26 to 50), life.passes(s).map { it.first.pass!!.let { p -> p.from to p.to } }); assertEquals("EPISODES 26–50 · TV SHOW", life.passes(s)[1].first.facts)

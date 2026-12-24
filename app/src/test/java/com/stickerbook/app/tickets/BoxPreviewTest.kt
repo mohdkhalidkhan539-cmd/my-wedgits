@@ -83,6 +83,18 @@ class BoxPreviewTest {
     }
 
     @Test
+    fun wholeShow() {
+        val k = MadeUp.kept.let { x -> x.copy(shows = x.shows.map { if (it.id == "imdb:tt9") Life().tear(it, MadeUp.now) else it }) }; val b = Life().box(MadeUp.every, k, MadeUp.now); val at = b.piles[3].indexOfFirst { it.whole != null }.toFloat()
+        lateinit var one: Bitmap; lateinit var two: Bitmap
+        screen(false) { deck, shot -> one = shot { deck.pick(2) }; two = shot { deck.tear.value = 1f; deck.fall.value = .45f }; deck.tear.value = 0f; deck.fall.value = 0f }
+        screen(false, NoDesk(), b) { deck, shot ->
+            val half = shot { deck.pick(3); deck.pos[3].value = at; deck.held = Deck.Held("s:imdb:tt9", 3, at.toInt()); deck.deal.value = .5f }
+            val seen = shot { deck.deal.value = 1f }; val back = shot { deck.turn.value = 1f }
+            save(side(listOf(one, two, half, seen, back)), "box-12-show")
+        }
+    }
+
+    @Test
     fun backs() = screen(false) { deck, shot ->
         save(side(listOf(shot { deck.turn.value = 1f }, shot { deck.pick(1); deck.pos[1].value = 4f; deck.turn.value = 1f }, shot { deck.pick(2); deck.turn.value = 1f })), "box-7-backs")
         save(side(listOf(shot { deck.pick(3); deck.turn.value = 1f }, shot { deck.pos[3].value = 1f }, shot { deck.pos[3].value = deck.piles[3].size - 1f })), "box-8-backs")

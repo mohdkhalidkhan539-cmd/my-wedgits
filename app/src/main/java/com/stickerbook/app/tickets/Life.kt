@@ -62,6 +62,9 @@ data class Extra(
     val was: Long = 0,
 )
 
+/** A whole show whose stub was torn off: the passes that went with it ("season:from" and the episode each ended with), and from when until when it was watched (0: nobody knows). */
+data class Torn(val passes: Map<String, Long>, val from: Long, val to: Long, /** when it was torn */ val at: Long)
+
 /** A show or an anime. Its passes live only here. Episodes are "season:number". */
 data class Show(
     val id: String, val name: String, val year: Int? = null, val anime: Boolean = false, val minutes: Int = 0,
@@ -80,6 +83,8 @@ data class Show(
     val added: Long = 0, val looked: Long = 0,
     /** what Tonight calls it, and where its picture is */
     val tonight: String? = null, val poster: String? = null,
+    /** seen as a whole, and torn */
+    val torn: Torn? = null,
 ) {
     /** What was seen, with the day (1: nobody knows when). */
     val seen: Map<String, Long> get() = (done + hand).filterValues { it > 0 }
@@ -104,6 +109,7 @@ data class Kept(val films: Map<String, Extra> = emptyMap(), val shows: List<Show
         fun times(m: Map<String, Long>) = JSONObject().apply { m.forEach { (k, v) -> put(k, v) } }
         put("shows", JSONArray(shows.map { s -> JSONObject().put("id", s.id).put("name", s.name).put("anime", s.anime).put("minutes", s.minutes).put("added", s.added).put("looked", s.looked).apply {
             s.year?.let { put("year", it) }; s.sticker?.let { put("sticker", it) }; s.tonight?.let { put("tonight", it) }; s.poster?.let { put("poster", it) }
+            s.torn?.let { put("torn", JSONObject().put("passes", times(it.passes)).put("from", it.from).put("to", it.to).put("at", it.at)) }
             put("seasons", JSONObject().apply { s.seasons.forEach { (k, v) -> put("$k", v) } }); put("done", times(s.done)); put("hand", times(s.hand)); put("have", JSONArray(s.have.toList())); put("fresh", JSONArray(s.fresh.toList()))
         } }))
         put("best", JSONObject().apply { best.forEach { (k, l) -> put(k, JSONArray(l)) } }); put("asked", JSONArray(asked.toList())); put("gone", JSONArray(gone.toList()))
@@ -123,7 +129,8 @@ data class Kept(val films: Map<String, Extra> = emptyMap(), val shows: List<Show
                 } },
                 (0 until shows.length()).map { shows.getJSONObject(it) }.map { s ->
                     Show(s.getString("id"), s.getString("name"), s.optInt("year").takeIf { it > 0 }, s.optBoolean("anime"), s.optInt("minutes"), s.optJSONObject("seasons").times().map { (k, v) -> k.toInt() to v.toInt() }.toMap(),
-                        s.optJSONObject("done").times(), s.optJSONObject("hand").times(), s.optJSONArray("have").words().toSet(), s.optJSONArray("fresh").words().toSet(), s.word("sticker"), s.optLong("added"), s.optLong("looked"), s.word("tonight"), s.word("poster"))
+                        s.optJSONObject("done").times(), s.optJSONObject("hand").times(), s.optJSONArray("have").words().toSet(), s.optJSONArray("fresh").words().toSet(), s.word("sticker"), s.optLong("added"), s.optLong("looked"), s.word("tonight"), s.word("poster"),
+                        s.optJSONObject("torn")?.let { Torn(it.optJSONObject("passes").times(), it.optLong("from"), it.optLong("to"), it.optLong("at")) })
                 },
                 best.keys().asSequence().associateWith { best.getJSONArray(it).words() }, o.optJSONArray("asked").words().toSet(), o.optJSONArray("gone").words().toSet(),
             )
@@ -148,6 +155,13 @@ data class Pass(val show: String, val anime: Boolean, val season: Int, val from:
     val left get() = size - holes.size
 }
 
+/** All of a show: on its last pass once every episode is seen, and on its one ticket among the seen ones. [was]: how it was torn before. */
+data class Whole(val show: String, val seasons: Int, val episodes: Int, val was: Torn? = null) {
+    val words get() = listOfNotNull(if (seasons > 1) "$seasons SEASONS" else null, "$episodes EPISODE${if (episodes == 1) "" else "S"}").joinToString(" · ")
+    /** its ticket once it is torn */
+    val key get() = "s:$show"
+}
+
 /** One ticket as it is shown. */
 data class Card(
     /** stays the same whatever happens to it */
@@ -164,7 +178,11 @@ data class Card(
     val play: String? = null, val note: String = "", val seen: Long = 0, val sort: Long = 0,
     /** its poster may not say what it is called: covers from AniList are often only a picture */
     val bare: Boolean = false,
+    /** a show of which every episode was seen */
+    val whole: Whole? = null,
 ) {
+    /** a show seen to the end, whose stub waits to be torn off */
+    val full get() = pass != null && whole != null
     val number get() = "%03d".format(Locale.US, no)
     /** the small line under the title */
     val facts get() = when {
@@ -234,21 +252,23 @@ class Life(private val zone: ZoneId = ZoneId.systemDefault()) {
             )
         }
         fun those(vararg l: Look) = films.filter { it.look in l }.sortedWith(compareByDescending<Card> { it.sort }.thenByDescending { it.seen }.thenBy { it.key })
-        val done = those(Look.DONE); val half = those(Look.HALF); val seen = strips(those(Look.SEEN)); val left = those(Look.LEFT); val count = tickets.size
+        val done = those(Look.DONE); val half = those(Look.HALF); val notes = stickers.associate { it.id to it.note }
+        val shows = kept.shows.mapNotNull(::whole).map { it.copy(note = notes[it.id].orEmpty()) }
+        val seen = (strips(those(Look.SEEN)) + shows).sortedByDescending { it.sort }; val left = those(Look.LEFT); val count = tickets.size
         // a ticket that isn't used yet has the number it would get
         val next = (those(Look.WAITING) + those(Look.ADVANCE)).mapIndexed { i, c -> c.copy(no = count + 1 + i) }
         val halves = half.map { c -> c.copy(no = count + 1) }
         val passes = kept.shows.flatMap { passes(it) }.sortedWith(compareBy<Pair<Card, Int>> { it.second }.thenByDescending { it.first.sort }.thenBy { it.first.key })
         // a season left alone for weeks is no longer what you're watching now
-        val current = passes.filter { it.second == 0 && now - it.first.sort < 45 * 24 * HOUR }.map { it.first }
+        val current = passes.filter { (k, how) -> now - k.sort < (if (how == 0) 45 else if (how < 0) 1 else 0) * 24 * HOUR }.map { it.first }
         val nowPile = done + (halves + current).sortedByDescending { it.sort }
         val waiting = next.filter { it.look == Look.WAITING }; val coming = next.filter { it.look == Look.ADVANCE }; val rest = passes.map { it.first }.filter { it !in current }
         val parts = ArrayList<Part>()
         fun part(name: String, l: List<Card>, tab: Int, one: String = "TICKET", many: String = "TICKETS") { if (l.isNotEmpty()) parts += Part(name, "${l.size} ${if (l.size == 1) one else many}", l, tab) }
         part("Now", nowPile, 0); part("Next", waiting, 1); part("Coming", coming, 1); part("Seasons", rest, 2, "PASS", "PASSES")
         parts += seen.groupBy { YearMonth.from(it.day) }.toSortedMap(reverseOrder()).map { (m, l) ->
-            val n = l.sumOf { max(1, it.strip.size) }; val time = l.sumOf { c -> if (c.strip.isEmpty()) c.minutes else c.strip.sumOf { it.minutes } }
-            Part(m.format(DateTimeFormatter.ofPattern(if (m.year == today.year) "MMMM" else "MMMM yyyy", Locale.ENGLISH)), listOfNotNull("$n ${if (n == 1) "FILM" else "FILMS"}", length(time)).joinToString(" · "), l, 3)
+            val n = l.sumOf { if (it.whole != null) 0 else max(1, it.strip.size) }; val s = l.count { it.whole != null }; val time = l.sumOf { c -> if (c.strip.isEmpty()) c.minutes else c.strip.sumOf { it.minutes } }
+            Part(m.format(DateTimeFormatter.ofPattern(if (m.year == today.year) "MMMM" else "MMMM yyyy", Locale.ENGLISH)), listOfNotNull(if (n > 0) "$n ${if (n == 1) "FILM" else "FILMS"}" else null, if (s > 0) "$s ${if (s == 1) "SHOW" else "SHOWS"}" else null, length(time)).joinToString(" · "), l, 3)
         }
         part("Gave up", left, 3)
         val byId = films.associateBy { it.id }
@@ -275,8 +295,41 @@ class Life(private val zone: ZoneId = ZoneId.systemDefault()) {
         return out
     }
 
-    /** The passes of a show that are begun, and the one to go on with: under way (0), not begun (1) or full (2). */
+    private fun key(p: Pass) = "${p.season}:${p.from}"
+    private fun sum(l: Collection<Card>, s: Show) = Whole(s.id, l.map { it.pass!!.season }.filter { it > 0 }.distinct().size, l.sumOf { it.pass!!.holes.size }, s.torn)
+
+    /**
+     * The passes of a show that are begun, and the one to go on with: under way (0), not begun (1) or full (2). Once every episode of every season
+     * is seen, the full ones are one ticket (-1), the pass with the last episode, whose stub can be torn off. What was torn off isn't here any more,
+     * only what is new since then.
+     */
     fun passes(s: Show): List<Pair<Card, Int>> {
+        val all = every(s); val torn = s.torn?.passes.orEmpty()
+        val rest = all.filter { (k, how) -> how != 2 || (torn[key(k.pass!!)] ?: 0) < k.pass.to }
+        val known = s.seasons.isNotEmpty() || s.looked > 0; val main = all.filter { it.first.pass!!.season > 0 }
+        if (!known || main.isEmpty() || main.any { it.second != 2 } || rest.none { it.second == 2 }) return rest
+        val full = all.filter { it.second == 2 }.map { it.first }
+        val last = rest.filter { it.second == 2 }.map { it.first }.maxWith(compareBy<Card> { it.sort }.thenBy { it.pass!!.season }.thenBy { it.pass!!.from })
+        return listOf(last.copy(whole = sum(full, s)) to -1) + rest.filter { it.second != 2 }
+    }
+
+    /** Tears the stub off a show that was seen to the end. */
+    fun tear(s: Show, now: Long): Show {
+        val full = every(s).filter { it.second == 2 }.map { it.first.pass!! }; if (full.isEmpty()) return s
+        val times = full.flatMap { it.holes.values }.filter { it > 1 }
+        return s.copy(torn = Torn(full.associate { key(it) to it.to.toLong() }, times.minOrNull() ?: 0, times.maxOrNull() ?: 0, now), fresh = emptySet())
+    }
+
+    /** The one ticket of a show that was torn, among the seen ones. */
+    fun whole(s: Show): Card? {
+        val t = s.torn ?: return null
+        val l = every(s).map { it.first }.mapNotNull { k -> val p = k.pass!!; val to = t.passes[key(p)] ?: return@mapNotNull null; k.copy(pass = p.copy(holes = p.holes.filterKeys { it <= to })) }
+        val w = sum(l, s); if (w.episodes == 0) return null
+        val at = if (t.to > 0) t.to else t.at
+        return Card(w.key, Look.SEEN, s.name, s.year?.toString(), emptyList(), w.episodes * s.minutes, s.sticker.orEmpty(), s.sticker ?: file(s.id), day = evening(at), began = t.from.takeIf { it > 0 }?.let(::evening), seen = at, sort = at, bare = s.anime, whole = w)
+    }
+
+    private fun every(s: Show): List<Pair<Card, Int>> {
         val seen = s.seen; val out = ArrayList<Pair<Card, Int>>(); var open = false
         for (season in (s.seasons.keys + (s.have + seen.keys).map { it.substringBefore(':').toInt() }).distinct().sortedBy { if (it == 0) 999 else it }) {
             val total = s.total(season)

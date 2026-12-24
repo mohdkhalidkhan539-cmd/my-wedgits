@@ -75,7 +75,8 @@ object Cinema {
         if (!id.startsWith("tt") || name.isEmpty()) return null
         val kinds = (m.optJSONArray("genres") ?: m.optJSONArray("genre")).words().map { if (it == "Science Fiction" || it == "Science-Fiction") "Sci-Fi" else it }
         val seasons = if (!show) emptyMap() else m.optJSONArray("videos").objects().filter { it.optInt("season") > 0 && !it.isNull("released") && it.optString("released").isNotEmpty() }
-            .groupBy { it.optInt("season") }.mapValues { (_, l) -> l.maxOf { it.optInt("episode", it.optInt("number")) } }.filterValues { it > 0 }.toSortedMap()
+            .groupBy { it.optInt("season") }.filterValues { l -> l.any { v -> runCatching { Instant.parse(v.getString("released")) <= Instant.now() }.getOrDefault(true) } } // a season of which nothing is out yet isn't there
+            .ifEmpty { m.optJSONArray("videos").objects().filter { it.optInt("season") == 1 }.groupBy { 1 } }.mapValues { (_, l) -> l.maxOf { it.optInt("episode", it.optInt("number")) } }.filterValues { it > 0 }.toSortedMap()
         return Known(
             id, show, name, (m.optString("year").ifEmpty { m.optString("releaseInfo") }).take(4).toIntOrNull(), Regex("\\d+").find(m.optString("runtime"))?.value?.toIntOrNull() ?: 0, kinds,
             m.optJSONArray("director").words().take(2).joinToString(", ").ifEmpty { null }, if (show) null else runCatching { Instant.parse(m.getString("released")).atZone(ZoneId.of("UTC")).toLocalDate() }.getOrNull(),
