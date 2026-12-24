@@ -149,6 +149,33 @@ class TonightLogicTest {
         assertEquals("torn here", listOf("imdb:tt1"), tell(false, true)); assertEquals(false, whole("b"))
     }
 
+    /** Known for days, then watched: first only its place arrives, then that it is seen. */
+    @Test
+    fun aFilmJustWatchedInTonightStillHasItsStub() {
+        val now = System.currentTimeMillis()
+        fun tell(seen: Long, whole: Boolean, at: Long = 0, vararg run: Long) {
+            val f = JSONObject().put("id", "imdb:tt1").put("names", JSONArray(listOf("Heat"))).put("year", 1995).put("minutes", 120).put("genres", JSONArray()).put("seen", seen).put("whole", whole).put("at", at).put("of", 7_200_000L).put("began", now).put("last", now)
+                .put("runs", if (run.isEmpty()) JSONArray() else JSONArray().put(JSONArray(run.toList())))
+            runBlocking { Together.meet(app, JSONObject().put("v", 2).put("films", JSONArray().put(f)).put("shows", JSONArray()).toString()) { null } }
+        }
+        fun look() = runBlocking { Life().box(Library.load(app).stickers, TicketStore.load(app), System.currentTimeMillis()).all.single().look }
+        tell(0, false); assertEquals(Look.WAITING, look()); tell(0, false, 3_000_000); assertEquals(Look.HALF, look())
+        tell(now, true); assertEquals("jumped to the end: no evening, but a stub", Look.DONE, look())
+        tell(now, true); tell(now, true, 0, now - 7_000_000, now); assertEquals(Look.DONE, look())
+        tell(now, false); assertEquals("torn off there", Look.SEEN, look())
+    }
+
+    /** Android may stop this app at any moment, also while a poster is still on its way. */
+    @Test
+    fun aStubSurvivesBeingStoppedHalfWay() {
+        start(sticker("a", "Heat (1995)")); val now = System.currentTimeMillis()
+        fun f(id: String, name: String, year: Int, seen: Long) = JSONObject().put("id", id).put("names", JSONArray(listOf(name))).put("year", year).put("minutes", 120).put("genres", JSONArray()).put("seen", seen).put("whole", seen > 0).put("poster", "https://x.test/p.jpg").put("runs", JSONArray())
+        fun ask(vararg l: JSONObject, stop: Boolean = false) = runBlocking { runCatching { Together.meet(app, JSONObject().put("v", 2).put("films", JSONArray(l.toList())).put("shows", JSONArray()).toString()) { if (stop) throw InterruptedException("stopped") else null } } }
+        ask(f("imdb:tt1", "Heat", 1995, 0)); assertTrue(ask(f("imdb:tt1", "Heat", 1995, now), f("imdb:tt2", "Dune", 1984, 0), stop = true).isFailure)
+        ask(f("imdb:tt1", "Heat", 1995, now), f("imdb:tt2", "Dune", 1984, 0))
+        assertEquals(Look.DONE, runBlocking { Life().box(Library.load(app).stickers, TicketStore.load(app), now) }.all.single { it.id == "a" }.look)
+    }
+
     @Test
     fun theWayInLeadsToTheTicketOfThatFilm() {
         start(sticker("a", "Heat (1995)")); meet(mutableListOf(film("imdb:tt1", "Heat", 1995)))

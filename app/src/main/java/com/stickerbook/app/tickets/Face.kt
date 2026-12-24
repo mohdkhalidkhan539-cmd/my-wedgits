@@ -105,7 +105,7 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
     private val big = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply { typeface = TodoFonts.semibold(c); letterSpacing = -.03f }
     private val name = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = TicketArt.title(c); letterSpacing = .012f }
     private val print = Led.print(c, 11f, INK, .06f).apply { isSubpixelText = true; isLinearText = true }
-    private val fade = LinearGradient(0f, 0f, 0f, 1f, intArrayOf(0, 0, 0xD4000000.toInt()), floatArrayOf(0f, .33f, 1f), Shader.TileMode.CLAMP)
+    private val fade = LinearGradient(0f, 0f, 0f, 1f, intArrayOf(0, 0, 0x96000000.toInt(), 0xEE000000.toInt(), 0xF8000000.toInt()), floatArrayOf(0f, .33f, .74f, .9f, 1f), Shader.TileMode.CLAMP) // dark at the foot, where most posters print their own title
     private val shine = LinearGradient(0f, 0f, 1f, 1f, intArrayOf(0x33FFFFFF, 0x08FFFFFF, 0, 0), floatArrayOf(0f, .42f, .425f, 1f), Shader.TileMode.CLAMP)
     private val fold = LinearGradient(0f, 0f, 0f, 16f, 0x21000000, 0, Shader.TileMode.CLAMP) // the stub bends back a little at the perforation
     private val none = LinearGradient(0f, 0f, 0f, 1f, 0xFF5A4A40.toInt(), 0xFF1D1714.toInt(), Shader.TileMode.CLAMP)

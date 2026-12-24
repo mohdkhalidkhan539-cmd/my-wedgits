@@ -151,10 +151,8 @@ object Together {
             if (d.mark) marks[s.id] = f.first
             d.tell?.let { tell.put(f.id, it) }
         }
-        if (marks.isNotEmpty()) {
-            Library.update(c) { d -> d.copy(stickers = d.stickers.map { s -> marks[s.id]?.takeIf { s.watched == 0L }?.let { s.copy(watched = it) } ?: s }) }
-            Library.state.value.stickers.filter { it.id in marks }.forEach { LinkArt.save(c, it); redrawn.emit(it.id) }
-        }
+        // Android may stop this app at any moment, so: what takes long first, then what the tickets have to know, and only then that a film was seen.
+        // The other way round a film would be seen already the next time, and its stub gone without anybody tearing it off.
         val made = ArrayList<Sticker>()
         for (f in new.take(FEW)) {
             if (TonightRules.find(f, made) != null) continue // the same film under another number: the next round finds it
@@ -165,8 +163,6 @@ object Together {
             made += s
         }
         if (made.isNotEmpty()) Library.update(c) { d -> d.copy(stickers = d.stickers + made) }
-        if (ties != before) SafeFile.write(file(c), text(ties))
-        if (made.isNotEmpty() || marks.isNotEmpty()) Shuffler.libraryChanged(c)
         val answer = JSONObject().put("tell", tell).put("more", new.size > made.size)
         // Tonight also notes evenings and episodes since its version 24
         if (JSONObject(asked).optInt("v") >= 2) {
@@ -175,6 +171,12 @@ object Together {
             answer.put("torn", org.json.JSONArray(TonightRules.torn(k, films) { ties[it]?.sticker }))
             answer.put("episodes", JSONObject().apply { TonightRules.wishes(k, series).forEach { (id, m) -> put(id, JSONObject(m)) } })
         }
+        if (marks.isNotEmpty()) {
+            Library.update(c) { d -> d.copy(stickers = d.stickers.map { s -> marks[s.id]?.takeIf { s.watched == 0L }?.let { s.copy(watched = it) } ?: s }) }
+            Library.state.value.stickers.filter { it.id in marks }.forEach { LinkArt.save(c, it); redrawn.emit(it.id) }
+        }
+        if (ties != before) SafeFile.write(file(c), text(ties))
+        if (made.isNotEmpty() || marks.isNotEmpty()) Shuffler.libraryChanged(c)
         answer.toString()
     }
 
