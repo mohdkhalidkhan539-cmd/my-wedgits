@@ -20,6 +20,7 @@ import com.stickerbook.app.todo.TodoArt
 import com.stickerbook.app.todo.TodoFonts
 import com.stickerbook.app.todo.at
 import com.stickerbook.app.widget.Crisp
+import com.stickerbook.app.widget.Small
 import com.stickerbook.app.work.Led
 import com.stickerbook.app.work.WorkArt
 import kotlin.math.ceil
@@ -33,13 +34,17 @@ import kotlin.random.Random
 
 /** The little wooden television, set into the Dial card. Sizes are in dp. */
 object TvArt {
-    class Geo(val card: RectF, val tube: RectF, /** the side with the knob; not on the small one */ val side: RectF?) {
-        val px = max(tube.height() / 34f, (tube.width() + 4f) / Room.W)
+    class Geo(val card: RectF, val tube: RectF, /** the side with the knob; not on the narrow one */ val side: RectF?, /** the small design, which has no words */ val small: Small.Fit? = null, val upright: Boolean = false) {
+        val px = max(tube.height() / if (small != null) 25f else 34f, (tube.width() + 4f) / Room.W)
         val cols = min(Room.W, ceil((tube.width() + 4f) / px).toInt())
         val top = tube.bottom - 34f * px - 1f
     }
 
     fun geo(w: Float, h: Float): Geo {
+        Small.of(w, h, strip = true)?.let { s ->
+            val f = Small.fit(s, w, h); val up = s == Small.Shape.TALL
+            return Geo(f.card, f.out(if (up) RectF(14f, 58f, 66f, 114f) else RectF(15f, 14f, 121f, 66f)), f.out(if (up) RectF(11f, 122f, 69f, 161f) else RectF(129f, 11f, 161f, 69f)), f, up)
+        }
         val c = RectF(4f, 2f, w - 4f, h - 6f)
         val wide = c.width() >= 230f
         return Geo(c, RectF(c.left + 18f, c.top + 17f, c.right - if (wide) 82f else 18f, c.bottom - 17f), if (wide) RectF(c.right - 70f, c.top + 15f, c.right - 16f, c.bottom - 15f) else null)
@@ -71,7 +76,7 @@ object TvArt {
     fun whole(c: Context, w: Float, h: Float, o: Show, dark: Boolean, hour: Float = TodoArt.hourNow()): Bitmap {
         val (b, cv) = bitmap(c, w, h); val g = geo(w, h)
         WorkArt.card(cv, g.card, Pal.of(dark).at(hour))
-        case(c, cv, g, o, dark)
+        if (g.small != null) smallCase(cv, g, g.small, o, dark) else case(c, cv, g, o, dark)
         screen(c, cv, g, o, 0)
         return b
     }
@@ -107,8 +112,8 @@ object TvArt {
             q.style = Paint.Style.STROKE; q.strokeWidth = 3.2f; q.strokeJoin = Paint.Join.ROUND; q.color = edge; cv.drawText(s, x, by, q)
             q.style = Paint.Style.FILL; q.color = ink; cv.drawText(s, x, by, q)
         }
-        if (t.width() >= 90f) words(if (wide) o.osd else o.osd2, t.left + 13f, t.top + 21f, if (wide) 12f else 9.5f, pixelFont(c), 0xFF8CFF98.toInt(), 0xCC06140A.toInt(), t.width() - 26f, false)
-        words(if (wide) o.say else o.short, t.centerX(), t.bottom - if (wide) 7.5f else 9f, if (wide) 13.5f else 11.5f, TodoFonts.semibold(c), -1, 0xBF000000.toInt(), t.width() - 14f, true)
+        if (g.small == null) { if (t.width() >= 90f) words(if (wide) o.osd else o.osd2, t.left + 13f, t.top + 21f, if (wide) 12f else 9.5f, pixelFont(c), 0xFF8CFF98.toInt(), 0xCC06140A.toInt(), t.width() - 26f, false)
+        words(if (wide) o.say else o.short, t.centerX(), t.bottom - if (wide) 7.5f else 9f, if (wide) 13.5f else 11.5f, TodoFonts.semibold(c), -1, 0xBF000000.toInt(), t.width() - 14f, true) }
         val b = t.by(3f)
         cv.save(); cv.translate(b.centerX(), b.centerY()); cv.scale(b.width() / 2, b.height() / 2)
         cv.drawRect(-1f, -1f, 1f, 1f, Paint().apply { shader = RadialGradient(0f, 0f, 1.44f, intArrayOf(0, 0, 0x9E000000.toInt()), floatArrayOf(0f, .62f, 1f), Shader.TileMode.CLAMP) }); cv.restore()
@@ -116,8 +121,7 @@ object TvArt {
         cv.restore()
     }
 
-    private fun case(c: Context, cv: Canvas, g: Geo, o: Show, dark: Boolean) {
-        val k = g.card; val box = RectF(k.left + 8, k.top + 8, k.right - 8, k.bottom - 8); val r = min(20f, box.height() / 3)
+    private fun wood(cv: Canvas, box: RectF, r: Float, dark: Boolean) {
         cv.drawRoundRect(RectF(box.left - 1, box.top - 1, box.right + 1, box.bottom + 2), r + 1, r + 1, fill(if (dark) 0xFF151412.toInt() else 0xFFB4AFA2.toInt()))
         cv.drawRoundRect(box, r, r, fill(-1).apply { shader = LinearGradient(0f, box.top, 0f, box.bottom, intArrayOf(0xFF8A5836.toInt(), 0xFF744628.toInt(), 0xFF57331C.toInt()), null, Shader.TileMode.CLAMP) })
         // the grain of the wood, the same every time
@@ -129,6 +133,36 @@ object TvArt {
         }
         cv.restore()
         cv.drawRoundRect(box.by(-.7f), r - .7f, r - .7f, line(0x29FFFFFF, 1f))
+    }
+
+    /** The small set: the tube, the knob and a few slits; the upright one stands on the card with an aerial. */
+    private fun smallCase(cv: Canvas, g: Geo, f: Small.Fit, o: Show, dark: Boolean) {
+        cv.save(); cv.translate(f.x, f.y); cv.scale(f.k, f.k)
+        val up = g.upright; val each = 240f / (Channel.entries.size - 1)
+        if (up) {
+            val rod = line(0xFFBDBAB2.toInt(), 2f); val edge = line(0x59000000, 3f)
+            for (p in listOf(edge, rod)) { cv.drawLine(40f, 52f, 16f, 12f, p); cv.drawLine(40f, 52f, 62f, 9f, p) }
+            for ((x, y) in listOf(16f to 12f, 62f to 9f)) { cv.drawCircle(x, y, 3.4f, fill(0x59000000)); cv.drawCircle(x, y, 3f, fill(0xFFD9D7D0.toInt())) }
+            cv.drawOval(RectF(27f, 44f, 53f, 58f), fill(0xFF23211E.toInt()))
+            cv.drawRoundRect(RectF(7f, 55f, 73f, 171f), 15f, 15f, soft(0x66000000, 4f))
+        }
+        wood(cv, if (up) RectF(6f, 50f, 74f, 167f) else RectF(4f, 4f, 168f, 76f), if (up) 15f else 20f, dark)
+        cv.drawRoundRect(if (up) RectF(10f, 54f, 70f, 118f) else RectF(11f, 10f, 125f, 70f), 12f, 12f, fill(0xFF100F0D.toInt())); cv.drawRoundRect(if (up) RectF(10.5f, 54.5f, 69.5f, 117.5f) else RectF(11.5f, 10.5f, 124.5f, 69.5f), 11.5f, 11.5f, line(0x21FFFFFF, .8f))
+        val s = if (up) RectF(11f, 122f, 69f, 161f) else RectF(129f, 11f, 161f, 69f)
+        cv.drawRoundRect(s, 8f, 8f, fill(-1).apply { shader = LinearGradient(0f, s.top, 0f, s.bottom, 0xFF3A3732.toInt(), 0xFF24221E.toInt(), Shader.TileMode.CLAMP) }); cv.drawRoundRect(s.by(-.4f), 7.6f, 7.6f, line(0x1FFFFFFF, .8f))
+        val x = if (up) 28.5f else 145f; val y = if (up) 141.5f else 28f; val r = 11.3f
+        cv.drawCircle(x, y + 1.8f, r, soft(0x80000000.toInt(), 1.8f))
+        cv.drawCircle(x, y, r, fill(-1).apply { shader = RadialGradient(x - 3.4f, y - 4.8f, 19f, intArrayOf(0xFFFDFCF8.toInt(), 0xFFBDB9AE.toInt(), 0xFF6B685F.toInt()), floatArrayOf(0f, .5f, 1f), Shader.TileMode.CLAMP) })
+        cv.save(); cv.rotate(-120f + o.channel.ordinal * each, x, y); cv.drawRoundRect(RectF(x - 1f, y - 9.6f, x + 1f, y - 3.6f), 1f, 1f, fill(0xFF26251F.toInt())); cv.restore()
+        val slit = fill(0xFF0C0B0A.toInt())
+        if (up) for (i in 0..3) cv.drawRoundRect(RectF(47f, 133f + i * 5f, 63f, 135f + i * 5f), 1f, 1f, slit)
+        else { for (i in 0..2) cv.drawRoundRect(RectF(136f, 46f + i * 4f, 154f, 47.8f + i * 4f), .9f, .9f, slit); cv.drawCircle(145f, 62.5f, 3.8f, soft(0x99E8442A.toInt(), 2.4f)); cv.drawCircle(145f, 62.5f, 2f, fill(0xFFFF5A3C.toInt())) }
+        cv.restore()
+    }
+
+    private fun case(c: Context, cv: Canvas, g: Geo, o: Show, dark: Boolean) {
+        val k = g.card; val box = RectF(k.left + 8, k.top + 8, k.right - 8, k.bottom - 8); val r = min(20f, box.height() / 3)
+        wood(cv, box, r, dark)
         val t = g.tube; cv.drawRoundRect(t.by(5f), min(18f, r), min(18f, r), fill(0xFF1A1815.toInt())); cv.drawRoundRect(t.by(4.4f), min(17.5f, r), min(17.5f, r), line(0x21FFFFFF, 1f))
         val s = g.side ?: return
         cv.drawRoundRect(s, 12f, 12f, fill(-1).apply { shader = LinearGradient(0f, s.top, 0f, s.bottom, 0xFF3A3732.toInt(), 0xFF24221E.toInt(), Shader.TileMode.CLAMP) }); cv.drawRoundRect(s.by(-.5f), 11.5f, 11.5f, line(0x1FFFFFFF, 1f))

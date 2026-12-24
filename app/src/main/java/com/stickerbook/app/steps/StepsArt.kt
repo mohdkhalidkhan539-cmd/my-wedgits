@@ -38,6 +38,7 @@ object StepsArt {
         ctx: Context, w: Float, h: Float, steps: Int, goal: Int, week: List<Pair<String, Int>>,
         status: StepStatus, dark: Boolean, hour: Float? = null,
     ): Bitmap {
+        com.stickerbook.app.widget.Small.of(w, h)?.let { return com.stickerbook.app.widget.SmallArt.steps(ctx, w, h, it, steps, goal, status, dark, hour ?: TodoArt.hourNow()) }
         val p = Pal.of(dark).at(hour ?: TodoArt.hourNow())
         val s = com.stickerbook.app.widget.Crisp.scale(ctx, w, h)
         val bw = (w * s).toInt().coerceAtLeast(1); val bh = (h * s).toInt().coerceAtLeast(1)

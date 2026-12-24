@@ -79,11 +79,15 @@ object MusicArt {
         return Geo(card, min(26f, ch / 2.4f), dial, null, key, dial.right + 11f, (key?.left ?: card.right) - 10f, card.centerY(), if (small) 13f else 15f)
     }
 
+    /** Where the key is drawn, in dp. */
+    fun key(w: Float, h: Float): RectF? = com.stickerbook.app.widget.Small.of(w, h).let { if (it != null) com.stickerbook.app.widget.SmallArt.musicKey(w, h, it) else geo(w, h).key }
+
     private fun tp(size: Float, color: Int, tf: android.graphics.Typeface) = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply {
         textSize = size; this.color = color; typeface = tf
     }
 
     fun render(ctx: Context, w: Float, h: Float, v: MusicView, dark: Boolean, hour: Float? = null): Bitmap {
+        com.stickerbook.app.widget.Small.of(w, h)?.let { return com.stickerbook.app.widget.SmallArt.music(ctx, w, h, it, v, dark, hour ?: TodoArt.hourNow()) }
         val p = Pal.of(dark).at(hour ?: TodoArt.hourNow())
         val g = geo(w, h)
         val s = com.stickerbook.app.widget.Crisp.scale(ctx, w, h)

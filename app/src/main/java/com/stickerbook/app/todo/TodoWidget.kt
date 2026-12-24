@@ -39,6 +39,8 @@ import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import com.stickerbook.app.OpenScreen
 import com.stickerbook.app.steps.StepTime
+import com.stickerbook.app.widget.Small
+import com.stickerbook.app.widget.SmallArt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -70,6 +72,15 @@ class TodoWidget : GlanceAppWidget() {
         val list = state[VIEW] ?: Lists.TODAY
         @Suppress("UNUSED_VARIABLE") val rev = state[REV] // read so a bump redraws
         val size = LocalSize.current
+        val sw = size.width.value.coerceAtLeast(40f); val sh = size.height.value.coerceAtLeast(40f)
+        Small.of(sw, sh)?.let { small ->
+            // too small for the switch between the lists: it always shows today
+            val today = TodoStore.shown(TodoStore.load(ctx), Lists.TODAY)
+            Box(GlanceModifier.fillMaxSize().clickable(actionStartActivity<OpenScreen>(actionParametersOf(OpenScreen.SCREEN to OpenScreen.TASKS, LIST to Lists.TODAY)))) {
+                Image(ImageProvider(SmallArt.tasks(ctx, sw, sh, small, today, isDark(ctx))), "${today.count { !it.done }} tasks left today", GlanceModifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+            }
+            return
+        }
         val w = size.width.value.coerceAtLeast(80f)
         val h = size.height.value.coerceAtLeast(80f)
         val tasks = TodoStore.shown(TodoStore.load(ctx), list)

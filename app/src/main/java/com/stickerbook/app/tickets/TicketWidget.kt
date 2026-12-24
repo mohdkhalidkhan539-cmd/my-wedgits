@@ -15,6 +15,8 @@ import com.stickerbook.app.R
 import com.stickerbook.app.data.Library
 import com.stickerbook.app.todo.isDark
 import com.stickerbook.app.todo.widgetBuzz
+import com.stickerbook.app.widget.Small
+import com.stickerbook.app.widget.SmallArt
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -61,13 +63,22 @@ object Pile {
         val m = AppWidgetManager.getInstance(c); val all = TicketRules().of(Library.load(c).stickers); val pile = TicketRules().pile(all, top(c, all))
         for (id in ids) runCatching {
             val o = m.getAppWidgetOptions(id)
-            val w = (o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 340).toFloat().coerceAtLeast(110f)
-            val h = (o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 178).toFloat().coerceAtLeast(80f)
+            val w = (o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 340).toFloat().coerceAtLeast(40f)
+            val h = (o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 178).toFloat().coerceAtLeast(40f)
             m.updateAppWidget(id, views(c, w, h, pile, all.size, isDark(c)))
         }.onFailure { Log.w("Tickets", "Widget update failed", it) }
     }
 
     fun views(c: Context, w: Float, h: Float, pile: List<Ticket>, count: Int, dark: Boolean): RemoteViews {
+        Small.of(w, h, strip = true)?.let { s ->
+            val r = RemoteViews(c.packageName, R.layout.ticket_widget); val t = pile.firstOrNull()
+            r.setImageViewBitmap(R.id.ticket_picture, SmallArt.ticket(c, w, h, s, t, dark))
+            val box = PendingIntent.getActivity(c, 14, OpenScreen.intent(c, OpenScreen.TICKETS), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            // a larger one had tap areas of its own
+            for (id in listOf(R.id.ticket_root, R.id.ticket_pile, R.id.ticket_key)) r.setOnClickPendingIntent(id, box)
+            r.setContentDescription(R.id.ticket_root, t?.let { "${it.title}, ${it.stars} stars" } ?: "No films yet")
+            return r
+        }
         val r = RemoteViews(c.packageName, R.layout.ticket_widget); val g = TicketArt.geo(w, h); val d = c.resources.displayMetrics.density
         fun place(id: Int, l: Float, t: Float, rr: Float, b: Float) = r.setViewPadding(id, (l * d).roundToInt().coerceAtLeast(0), (t * d).roundToInt().coerceAtLeast(0), ((w - rr) * d).roundToInt().coerceAtLeast(0), ((h - b) * d).roundToInt().coerceAtLeast(0))
         r.setImageViewBitmap(R.id.ticket_picture, TicketArt.widget(c, w, h, pile, count, dark))

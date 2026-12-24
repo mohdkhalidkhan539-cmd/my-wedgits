@@ -78,6 +78,8 @@ Every widget is one card built the same way:
 5. **Control:** at most one slider and one key (`+ ADD / EDIT`). If there is no room for the key, the whole widget is
    the key. (Spend is all keys, because adding an amount with one tap is what it is for: four amounts and one ink key.)
 6. **Sizes:** design the *smallest* size first; bigger sizes add rows and the dial, they never add decoration.
+   One cell high or wide is its own design, chosen for its looks: one object (price tag, ticket, little TV) or one
+   big thing (the sticker, the number of tasks, the cover) and nothing else.
 7. **Empty:** a short sentence in the sans and a mono hint ending in an underscore.
 
 ## Before you ship a new widget

@@ -131,8 +131,8 @@ object Tv {
         if (!all && key == drawn) return@withLock
         for (id in ids) runCatching {
             val o = m.getAppWidgetOptions(id)
-            val w = (o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 340).toFloat().coerceAtLeast(110f)
-            val h = (o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 178).toFloat().coerceAtLeast(90f)
+            val w = (o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 340).toFloat().coerceAtLeast(40f)
+            val h = (o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 178).toFloat().coerceAtLeast(40f)
             m.updateAppWidget(id, views(c, w, h, s, dark)); drawn = key
         }.onFailure { Log.w("Tv", "Widget update failed", it) }
     }

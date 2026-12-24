@@ -44,7 +44,7 @@ object TicketArt {
     const val EDGE = 8f
 
     @Volatile private var face: Typeface? = null
-    private fun title(c: Context): Typeface = face ?: (runCatching { ResourcesCompat.getFont(c, R.font.oswald_semibold) }.getOrNull() ?: Typeface.DEFAULT_BOLD).also { face = it }
+    internal fun title(c: Context): Typeface = face ?: (runCatching { ResourcesCompat.getFont(c, R.font.oswald_semibold) }.getOrNull() ?: Typeface.DEFAULT_BOLD).also { face = it }
     private fun fill(c: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c }
 
     /** The film's poster, about [wide] pixels wide; null when none was found. */
@@ -56,8 +56,8 @@ object TicketArt {
     }.getOrNull()
 
     /** Round corners, and a bite on both sides at [cut]. */
-    fun shape(w: Float, h: Float, cut: Float, upright: Boolean): Path {
-        val p = Path().apply { addRoundRect(RectF(0f, 0f, w, h), 9f, 9f, Path.Direction.CW) }
+    fun shape(w: Float, h: Float, cut: Float, upright: Boolean, round: Float = 9f): Path {
+        val p = Path().apply { addRoundRect(RectF(0f, 0f, w, h), round, round, Path.Direction.CW) }
         val bites = Path().apply { if (upright) { addCircle(0f, cut, 5f, Path.Direction.CW); addCircle(w, cut, 5f, Path.Direction.CW) } else { addCircle(cut, 0f, 5f, Path.Direction.CW); addCircle(cut, h, 5f, Path.Direction.CW) } }
         return p.apply { op(bites, Path.Op.DIFFERENCE) }
     }
@@ -66,10 +66,10 @@ object TicketArt {
         for (k in 0..9) { val a = -Math.PI / 2 + k * Math.PI / 5; val q = if (k % 2 == 1) r * .42f else r; val x = cx + q * cos(a).toFloat(); val y = cy + q * sin(a).toFloat(); if (k == 0) moveTo(x, y) else lineTo(x, y) }
         close()
     }
-    private fun stars(cv: Canvas, x: Float, y: Float, n: Int, r: Float) { for (i in 0..4) cv.drawPath(star(x + r + i * r * 2.35f, y, r), fill(if (i < n) -1 else 0x55FFFFFF)) }
+    internal fun stars(cv: Canvas, x: Float, y: Float, n: Int, r: Float) { for (i in 0..4) cv.drawPath(star(x + r + i * r * 2.35f, y, r), fill(if (i < n) -1 else 0x55FFFFFF)) }
 
     /** It only looks like one. */
-    private fun bars(cv: Canvas, b: RectF, down: Boolean, no: Int) {
+    internal fun bars(cv: Canvas, b: RectF, down: Boolean, no: Int) {
         val p = fill(INK); var a = 0f; var q = 5 + no * 7; val long = if (down) b.height() else b.width()
         while (true) {
             q = (q * 131 + 17) % 97; val t = .8f + q % 3 * .75f
@@ -92,7 +92,7 @@ object TicketArt {
         return wrap()
     }
 
-    private fun picture(cv: Canvas, b: RectF, pic: Bitmap?) {
+    internal fun picture(cv: Canvas, b: RectF, pic: Bitmap?) {
         if (pic == null) cv.drawRect(b, Paint().apply { shader = LinearGradient(0f, b.top, 0f, b.bottom, 0xFF5A4A40.toInt(), 0xFF1D1714.toInt(), Shader.TileMode.CLAMP) })
         else {
             val z = max(b.width() / pic.width, b.height() / pic.height); val w = b.width() / z; val h = b.height() / z
@@ -103,11 +103,11 @@ object TicketArt {
         cv.drawRect(b, Paint().apply { shader = LinearGradient(b.left, b.top, b.right, b.bottom, intArrayOf(0x38FFFFFF, 0x0AFFFFFF, 0, 0), floatArrayOf(0f, .45f, .46f, 1f), Shader.TileMode.CLAMP) })
     }
 
-    private fun paper(cv: Canvas, s: Path, inside: () -> Unit) {
+    internal fun paper(cv: Canvas, s: Path, inside: () -> Unit) {
         cv.drawPath(Path(s).apply { offset(0f, 2.2f) }, fill(0x57000000).apply { maskFilter = BlurMaskFilter(4f, BlurMaskFilter.Blur.NORMAL) })
         cv.drawPath(s, fill(WHITE)); cv.save(); cv.clipPath(s); inside(); cv.restore()
     }
-    private val tear get() = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x8826251F.toInt(); style = Paint.Style.STROKE; strokeWidth = 1f; pathEffect = DashPathEffect(floatArrayOf(2.5f, 3f), 0f) }
+    internal val tear get() = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x8826251F.toInt(); style = Paint.Style.STROKE; strokeWidth = 1f; pathEffect = DashPathEffect(floatArrayOf(2.5f, 3f), 0f) }
     private fun date(t: Ticket, how: String) = TicketRules().day(t.seen).format(DateTimeFormatter.ofPattern(how, Locale.ENGLISH)).uppercase()
 
     fun lying(c: Context, cv: Canvas, t: Ticket, pic: Bitmap?) = paper(cv, shape(LW, LH, LCUT, false)) {

@@ -107,7 +107,7 @@ class StickerWidget : GlanceAppWidget() {
         if (bmp != null) {
             val ctx = LocalContext.current
             val sz = LocalSize.current
-            val art = if (style == "none") floating(bmp) else onDial(ctx, bmp, sz.width.value.coerceAtLeast(60f), sz.height.value.coerceAtLeast(60f))
+            val art = if (style == "none") floating(bmp) else onDial(ctx, bmp, sz.width.value.coerceAtLeast(40f), sz.height.value.coerceAtLeast(40f))
             Box(
                 GlanceModifier.fillMaxSize().clickable(actionStartActivity<OpenScreen>(actionParametersOf(OpenScreen.SCREEN to OpenScreen.BOARD))),
                 contentAlignment = Alignment.Center,
@@ -144,6 +144,7 @@ private fun shadow(c: Canvas, shape: Bitmap, x: Float, y: Float, blur: Float, al
  * side by side on the home screen). [w] and [h] are the widget's size in dp. Light or dark follows the moodboard's setting.
  */
 internal fun onDial(ctx: Context, sticker: Bitmap, w: Float, h: Float): Bitmap {
+    Small.of(w, h)?.let { return SmallArt.sticker(ctx, w, h, it, sticker, com.stickerbook.app.todo.isDark(ctx)) }
     val pal = com.stickerbook.app.todo.Pal.of(com.stickerbook.app.todo.isDark(ctx)).at(com.stickerbook.app.todo.TodoArt.hourNow())
     val s = Crisp.scale(ctx, w, h)
     val out = Bitmap.createBitmap((w * s).toInt().coerceAtLeast(1), (h * s).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)

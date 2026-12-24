@@ -37,6 +37,8 @@ import com.stickerbook.app.steps.StepTime
 import com.stickerbook.app.todo.Hit
 import com.stickerbook.app.todo.isDark
 import com.stickerbook.app.todo.widgetBuzz
+import com.stickerbook.app.widget.Small
+import com.stickerbook.app.widget.SmallArt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -60,9 +62,17 @@ class SpendWidget : GlanceAppWidget() {
     private fun Content() {
         val ctx = LocalContext.current
         @Suppress("UNUSED_VARIABLE") val rev = currentState<Preferences>()[REV] // read so a bump redraws
+        val sw = LocalSize.current.width.value.coerceAtLeast(40f); val sh = LocalSize.current.height.value.coerceAtLeast(40f)
         val w = LocalSize.current.width.value.coerceAtLeast(110f)
         val h = LocalSize.current.height.value.coerceAtLeast(56f)
         val v = SpendView.of(SpendStore.load(ctx), System.currentTimeMillis(), LocalDate.now())
+        val small = Small.of(sw, sh)
+        if (small != null) {
+            Box(GlanceModifier.fillMaxSize().clickable(actionStartActivity<OpenScreen>(actionParametersOf(OpenScreen.SCREEN to OpenScreen.SPEND)))) {
+                Image(ImageProvider(SmallArt.spend(ctx, sw, sh, small, v.today, isDark(ctx))), "Spent today ${rupees(v.today)}", GlanceModifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+            }
+            return
+        }
         val g = SpendArt.geo(w, h)
         Box(GlanceModifier.fillMaxSize().clickable(actionStartActivity<OpenScreen>(actionParametersOf(OpenScreen.SCREEN to OpenScreen.SPEND)))) {
             Image(ImageProvider(SpendArt.render(ctx, w, h, v, isDark(ctx))), "Spent today ${rupees(v.today)}, this month ${rupees(v.month)}",

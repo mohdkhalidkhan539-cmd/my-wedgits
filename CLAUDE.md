@@ -75,6 +75,9 @@ with circles on the right and no dial ("words first").
   whatever an update adds starts over: the turning light is therefore a fixed ProgressBar in the layout, and a finished
   arm is replaced by a still one. The arm's
   turning point is written in both `VinylArt` and `res/anim/vinyl_arm_*`: change them together.
+- Every widget has a small design for one cell high (2x1) and one cell wide (1x2): looks first, hardly any information. When it is used is decided
+  in `widget/Small.kt`; the drawings are in `SmallArt.kt` (TV: `TvArt.kt`, Vinyl: `VinylArt.kt` and `layout/vinyl_small.xml`), the pictures and taps
+  in `SmallPreviewTest`. A tap opens the widget's screen, except Work (starts and stops), the keys of Music and Vinyl, and TV.
 - Widget pictures are drawn at the size `widget/Crisp.kt` gives: finer than the screen, but under Android's limit.
 - Glance widgets only redraw soon after another update if their `REV` changes: use their `refreshAll`.
 - Notification numbers: 7 is the moodboard's unlock service, 8 is the Steps nudge, 9 is Work. Alarm numbers: 11 Spend, 12 and 13 Work, 14 and 15 TV, 16 Film roll.

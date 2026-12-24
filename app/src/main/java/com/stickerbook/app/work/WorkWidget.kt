@@ -25,6 +25,8 @@ import com.stickerbook.app.music.MusicStore
 import com.stickerbook.app.steps.StepTime
 import com.stickerbook.app.todo.isDark
 import com.stickerbook.app.todo.widgetBuzz
+import com.stickerbook.app.widget.Small
+import com.stickerbook.app.widget.SmallArt
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -142,6 +144,7 @@ object Meter {
         val m = AppWidgetManager.getInstance(c)
         for (id in ids(c)) runCatching {
             val (w, h) = size(m, id)
+            if (Small.of(w, h) != null) return@runCatching // no seconds there
             m.partiallyUpdateAppWidget(id, RemoteViews(c.packageName, R.layout.work_widget).apply { setImageViewBitmap(R.id.work_signs, WorkArt.digits(c, w, h, t, true)) })
         }
     }
@@ -155,11 +158,12 @@ object Meter {
         val o = m.getAppWidgetOptions(id)
         val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 340
         val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 178
-        return w.toFloat().coerceAtLeast(110f) to h.toFloat().coerceAtLeast(56f)
+        return if (Small.of(w.toFloat(), h.toFloat()) != null) w.toFloat().coerceAtLeast(40f) to h.toFloat().coerceAtLeast(40f) else w.toFloat().coerceAtLeast(110f) to h.toFloat().coerceAtLeast(56f)
     }
 
     /** The whole widget. [live]: the signs come from us; otherwise Android's own clock runs in their place. */
     fun views(c: Context, w: Float, h: Float, v: WorkView, dark: Boolean, live: Boolean): RemoteViews {
+        Small.of(w, h)?.let { return small(c, w, h, it, v, dark, live) }
         val r = RemoteViews(c.packageName, R.layout.work_widget); val g = WorkArt.geo(w, h); val d = c.resources.displayMetrics.density
         fun place(id: Int, l: Float, t: Float, rr: Float, b: Float) = r.setViewPadding(id, (l * d).roundToInt().coerceAtLeast(0), (t * d).roundToInt().coerceAtLeast(0), ((w - rr) * d).roundToInt().coerceAtLeast(0), ((h - b) * d).roundToInt().coerceAtLeast(0))
         val s = g.signs; val k = g.key; val gl = WorkArt.GLOW
@@ -176,6 +180,24 @@ object Meter {
         r.setOnClickPendingIntent(R.id.work_key, tap(c, !v.on))
         r.setContentDescription(R.id.work_root, "${v.words.lowercase()}, ${spoken(if (v.on) v.side else v.main)} today")
         r.setContentDescription(R.id.work_key, if (v.on) "Stop" else "Start")
+        return r
+    }
+
+    /** The small ones are a key as a whole. Without [live] nobody moves the minutes, so there Android's own clock lies on the glass. */
+    private fun small(c: Context, w: Float, h: Float, shape: Small.Shape, v: WorkView, dark: Boolean, live: Boolean): RemoteViews {
+        val r = RemoteViews(c.packageName, R.layout.work_widget); val d = c.resources.displayMetrics.density; val own = v.on && !live && shape == Small.Shape.WIDE
+        r.setImageViewBitmap(R.id.work_base, SmallArt.work(c, w, h, shape, v, dark, signs = !own))
+        r.setViewPadding(R.id.work_key_place, 0, 0, 0, 0)
+        r.setViewVisibility(R.id.work_signs, View.GONE); r.setViewVisibility(R.id.work_clock, if (own) View.VISIBLE else View.GONE)
+        r.setChronometer(R.id.work_clock, SystemClock.elapsedRealtime() - if (own) v.main else 0L, null, own)
+        if (own) {
+            val g = Small.fit(shape, w, h).out(SmallArt.GLASS)
+            r.setViewPadding(R.id.work_signs_place, (g.left * d).roundToInt(), (g.top * d).roundToInt(), ((w - g.right) * d).roundToInt(), ((h - g.bottom) * d).roundToInt())
+            r.setTextViewTextSize(R.id.work_clock, TypedValue.COMPLEX_UNIT_DIP, g.width() / 5.4f)
+        }
+        val key = tap(c, !v.on)
+        r.setOnClickPendingIntent(R.id.work_root, key); r.setOnClickPendingIntent(R.id.work_key, key)
+        r.setContentDescription(R.id.work_key, "${if (v.on) "Stop" else "Start"} work, ${spoken(if (v.on) v.side else v.main)} today")
         return r
     }
 

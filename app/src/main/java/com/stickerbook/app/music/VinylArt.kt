@@ -3,6 +3,7 @@ package com.stickerbook.app.music
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -20,6 +21,7 @@ import com.stickerbook.app.todo.TodoArt
 import com.stickerbook.app.todo.TodoFonts
 import com.stickerbook.app.todo.at
 import com.stickerbook.app.widget.Crisp
+import com.stickerbook.app.widget.Small
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.acos
@@ -193,10 +195,13 @@ object VinylArt {
     }
 
     /** The arm lying at [deg], on a sheet as large as the whole player so it can turn about its bearing. */
-    fun arm(ctx: Context, s: Float, deg: Float): Bitmap {
-        val (out, c) = sheet(s, W, H)
+    fun arm(ctx: Context, s: Float, deg: Float): Bitmap = arm(ctx, s, W, H, PX, PY, deg)
+
+    /** The arm on a sheet of [w] x [h], turning about [x], [y]. */
+    private fun arm(ctx: Context, s: Float, w: Float, h: Float, x: Float, y: Float, deg: Float): Bitmap {
+        val (out, c) = sheet(s, w, h)
         val pic = sprite(ctx, R.drawable.vinyl_arm, ceil(188f * s).toInt())
-        val m = Matrix().apply { setScale(188f / pic.width, 188f / pic.height); postTranslate(-94f, -94f); postRotate(deg - ARM_DRAWN); postTranslate(PX, PY) }
+        val m = Matrix().apply { setScale(188f / pic.width, 188f / pic.height); postTranslate(-94f, -94f); postRotate(deg - ARM_DRAWN); postTranslate(x, y) }
         val off = IntArray(2)
         val soft = pic.extractAlpha(paint { maskFilter = blur(1.7f * s) }, off)
         val sm = Matrix().apply { setTranslate(off[0].toFloat(), off[1].toFloat()); postConcat(m); postTranslate(1.8f, 2.6f) }
@@ -223,6 +228,58 @@ object VinylArt {
     fun pressed(ctx: Context, s: Float, q: Float, cover: Bitmap?, blank: Blank = Blank.NOTE): Bitmap = record(ctx, s, q).also {
         val c = Canvas(it); c.scale(it.width / (2 * HALF), it.height / (2 * HALF))
         c.drawBitmap(label(ctx, s, cover, blank), null, box(HALF, HALF, L), paint())
+    }
+
+    // ---- the small ones (see Small): wide, a record sliding out of its sleeve; tall, a corner of the player ----
+    /** Where the record lies on the small sheet, and how large it is. */
+    class Lying(val x: Float, val y: Float, val r: Float) { /** a unit of the big record */ val k = r / RAD }
+    fun lying(s: Small.Shape) = if (s == Small.Shape.WIDE) Lying(110f, 40f, 33f) else Lying(10f, 112f, 62f)
+    private const val SX = 62f; private const val SY = 30f
+
+    /** Pixels for one dp. */
+    private fun sharp(ctx: Context) = ctx.resources.displayMetrics.density * 1.5f
+
+    fun smallCard(ctx: Context, w: Float, h: Float, s: Small.Shape, style: Style, hour: Float): Bitmap {
+        val inside = { c: Canvas -> if (s == Small.Shape.TALL) {
+            c.drawCircle(SX, SY + 1.2f, 11.2f, paint { color = 0x73000000; maskFilter = blur(1.6f) }); c.drawBitmap(sprite(ctx, R.drawable.vinyl_base, ceil(26f * sharp(ctx)).toInt()), null, box(SX, SY, 13f), paint())
+        } }
+        if (style != Style.NONE) return Small.draw(ctx, w, h, s, style == Style.DARK, hour) { c, _, _, _ -> inside(c) }
+        val (out, c) = sheet(sharp(ctx), w, h); val f = Small.fit(s, w, h); c.translate(f.x, f.y); c.scale(f.k, f.k); inside(c)
+        return out
+    }
+
+    /** The record; while nothing plays, the light lies still on it. */
+    fun smallRecord(ctx: Context, w: Float, h: Float, s: Small.Shape, cover: Bitmap?, playing: Boolean): Bitmap = pressed(ctx, sharp(ctx) * Small.fit(s, w, h).k * lying(s).k, 0f, cover).also {
+        val c = Canvas(it); c.scale(it.width / (2 * HALF), it.height / (2 * HALF))
+        if (!playing) {
+            c.save(); c.rotate(200f, HALF, HALF)
+            c.drawBitmap(sprite(ctx, R.drawable.vinyl_shine, ceil(2 * RAD * it.width / (2 * HALF)).toInt()), null, box(HALF, HALF, RAD), paint()); c.restore()
+        }
+        // cut off at the card's round edge (the layout does that too, for the turning light)
+        val f = Small.fit(s, w, h); val o = lying(s); val r = Small.round(f.card)
+        val m = Matrix().apply { setTranslate(-f.x, -f.y); postScale(1 / f.k, 1 / f.k); postTranslate(-o.x, -o.y); postScale(1 / o.k, 1 / o.k); postTranslate(HALF, HALF) }
+        c.drawPath(Path().apply { fillType = Path.FillType.INVERSE_EVEN_ODD; addRoundRect(f.card, r, r, Path.Direction.CW); transform(m) }, paint { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
+    }
+
+    /** What lies over the record, the size of the card: the sleeve, or the arm. */
+    fun smallOver(ctx: Context, w: Float, h: Float, s: Small.Shape, cover: Bitmap?, blank: Blank, playing: Boolean): Bitmap {
+        val f = Small.fit(s, w, h); val card = f.card; val px = sharp(ctx); val x = f.x - card.left; val y = f.y - card.top
+        if (s == Small.Shape.TALL) return arm(ctx, px * f.k, card.width() / f.k, card.height() / f.k, SX + x / f.k, SY + y / f.k, if (playing) 96f else 81f)
+        val (out, c) = sheet(px, card.width(), card.height()); c.translate(x, y); c.scale(f.k, f.k)
+        val b = RectF(27f, 9f, 89f, 71f)
+        c.drawRoundRect(RectF(b.left, b.top + 3f, b.right + 1f, b.bottom + 3f), 3f, 3f, paint { color = 0x73000000; maskFilter = blur(3.4f) })
+        if (cover != null && blank == Blank.NOTE) c.drawRoundRect(b, 3f, 3f, paint { shader = BitmapShader(cover, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(Matrix().apply { setScale(b.width() / cover.width, b.height() / cover.height); postTranslate(b.left, b.top) }) } })
+        else {
+            c.drawRoundRect(b, 3f, 3f, paint { color = Pal.LIGHT.bg })
+            if (blank == Blank.NOTE) MusicArt.note(c, b.centerX(), b.centerY(), 26f, Pal.LIGHT.ink)
+            else {
+                val t = paint { textAlign = Paint.Align.CENTER; textSize = 9.5f; letterSpacing = .06f; typeface = TodoFonts.monoMedium(ctx); color = Pal.LIGHT.ink }
+                val (one, two) = if (blank == Blank.ALLOW) "TAP TO" to "ALLOW_" else "PLAY" to "A SONG_"
+                c.drawText(one, b.centerX(), 37f, t); c.drawText(two, b.centerX(), 50f, t)
+            }
+        }
+        c.drawRoundRect(RectF(b.left + .3f, b.top + .3f, b.right - .3f, b.bottom - .3f), 2.8f, 2.8f, paint { style = Paint.Style.STROKE; strokeWidth = .6f; color = 0x33FFFFFF })
+        return out
     }
 
     /** The arm's animations come in these sizes (degrees); the closest is close enough not to be seen. */

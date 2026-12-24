@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.RectF
 import android.os.Bundle
 import android.os.PowerManager
 import android.os.SystemClock
@@ -17,6 +18,7 @@ import android.widget.RemoteViews
 import com.stickerbook.app.R
 import com.stickerbook.app.todo.isDark
 import com.stickerbook.app.todo.widgetBuzz
+import com.stickerbook.app.widget.Small
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -106,6 +108,11 @@ object Vinyl {
             var changing = false
             for (id in ids) runCatching {
                 val s = scene(c, m, id); val old = shown[id]; val now = SystemClock.elapsedRealtime()
+                if (Small.of(s.w, s.h, strip = true) != null) { // no arm that swings, no line that grows: only drawn when something changed
+                    if (old == null || old.look != s.look || !same(old.cover, s.cover) || old.playing != s.playing || s.song != null && (old.song == null || !s.song.sameSong(old.song))) m.updateAppWidget(id, views(c, id, s, Move.NONE))
+                    shown[id] = Shown(s.look, s.song, s.cover, s.playing, s.q, 0L)
+                    return@runCatching
+                }
                 val move = move(old?.song, old?.playing ?: false, s, old != null && awake)
                 if (move == Move.CHANGE) changing = true
                 if (old != null && move == Move.NONE && now < old.until) return@runCatching // let the arm finish; the draw after it catches up
@@ -142,7 +149,7 @@ object Vinyl {
         val allowed = MusicStore.allowed(c)
         val t = if (allowed) MusicStore.load(c) else null
         return Scene(
-            w.toFloat().coerceAtLeast(60f), h.toFloat().coerceAtLeast(60f), style(c, background(c, id)), VinylArt.hourStep(), t,
+            w.toFloat().coerceAtLeast(40f), h.toFloat().coerceAtLeast(40f), style(c, background(c, id)), VinylArt.hourStep(), t,
             if (t != null) MusicStore.cover(c) else null,
             if (!allowed) VinylArt.Blank.ALLOW else if (t == null) VinylArt.Blank.EMPTY else VinylArt.Blank.NOTE,
             t?.playing == true, t?.frac(SystemClock.elapsedRealtime()) ?: 0f,
@@ -161,6 +168,7 @@ object Vinyl {
     /** The whole widget. The old record is only needed for a change. */
     fun views(c: Context, id: Int, s: Scene, move: Move, oldCover: Bitmap? = null, oldQ: Float = 0f): RemoteViews {
         val pkg = c.packageName
+        Small.of(s.w, s.h, strip = true)?.let { return small(c, s, it) }
         val v = RemoteViews(pkg, R.layout.vinyl_widget)
         val (k, ox, oy) = VinylArt.place(s.w, s.h)
         val d = c.resources.displayMetrics.density
@@ -200,6 +208,27 @@ object Vinyl {
         }
         put(R.id.vinyl_arm, arm, R.id.vinyl_arm_img, VinylArt.arm(c, px, if (down) VinylArt.playing(s.q) else VinylArt.parked))
 
+        taps(c, v, s)
+        return v
+    }
+
+    private fun small(c: Context, s: Scene, shape: Small.Shape): RemoteViews {
+        val v = RemoteViews(c.packageName, R.layout.vinyl_small); val f = Small.fit(shape, s.w, s.h); val o = VinylArt.lying(shape); val d = c.resources.displayMetrics.density
+        v.setImageViewBitmap(R.id.vinyl_card, VinylArt.smallCard(c, s.w, s.h, shape, s.style, s.hour))
+        v.setImageViewBitmap(R.id.vinyl_record_img, VinylArt.smallRecord(c, s.w, s.h, shape, s.cover, s.playing))
+        v.setImageViewBitmap(R.id.vinyl_arm_img, VinylArt.smallOver(c, s.w, s.h, shape, s.cover, s.blank, s.playing))
+        // its place on the card, with room for its shadow; negative where it runs off
+        val half = VinylArt.HALF * o.k; val r = f.out(RectF(o.x - half, o.y - half, o.x + half, o.y + half)); val k = f.card
+        fun p(x: Float) = (x * d).roundToInt()
+        v.setViewPadding(R.id.vinyl_record_place, p(r.left - k.left), p(r.top - k.top), p(k.right - r.right), p(k.bottom - r.bottom))
+        val rim = p((VinylArt.HALF - VinylArt.RAD) * o.k * f.k); v.setViewPadding(R.id.vinyl_spin, rim, rim, rim, rim)
+        v.setViewVisibility(R.id.vinyl_spin, if (s.playing) View.VISIBLE else View.INVISIBLE)
+        taps(c, v, s)
+        return v
+    }
+
+    /** The record plays and pauses, anywhere else opens the music app. */
+    private fun taps(c: Context, v: RemoteViews, s: Scene) {
         val open = PendingIntent.getActivity(c, 0, Intent(c, OpenMusic::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         v.setOnClickPendingIntent(R.id.vinyl_root, open)
         v.setOnClickPendingIntent(R.id.vinyl_record, when {
@@ -210,7 +239,6 @@ object Vinyl {
         })
         v.setContentDescription(R.id.vinyl_root, s.song?.let { "${it.title}, ${it.artist}" } ?: "Music")
         v.setContentDescription(R.id.vinyl_record, if (s.playing) "Pause" else "Play")
-        return v
     }
 
     private fun on(deg: Int) = when (deg) { 8 -> R.layout.vinyl_arm_on_8; 13 -> R.layout.vinyl_arm_on_13; 18 -> R.layout.vinyl_arm_on_18; else -> R.layout.vinyl_arm_on_23 }

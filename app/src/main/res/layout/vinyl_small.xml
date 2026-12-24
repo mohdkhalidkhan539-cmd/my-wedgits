@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The small Vinyl: the card, and cut off at its edge the record with the light turning on it, under the sleeve (wide) or the arm (tall).
+     The margins are the card's own (Small.card). VinylWidget sets the record's padding, which may be negative: it runs off the card. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/vinyl_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <ImageView
+        android:id="@+id/vinyl_card"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY" />
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginLeft="4dp"
+        android:layout_marginTop="2dp"
+        android:layout_marginRight="4dp"
+        android:layout_marginBottom="6dp"
+        android:background="@drawable/card_edge"
+        android:clipToOutline="true"
+        tools:targetApi="31">
+        <!-- not a FrameLayout: that one takes a negative padding for none -->
+        <LinearLayout
+            android:id="@+id/vinyl_record_place"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false">
+            <FrameLayout
+                android:id="@+id/vinyl_record"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent">
+                <ImageView
+                    android:id="@+id/vinyl_record_img"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:importantForAccessibility="no"
+                    android:scaleType="fitXY" />
+                <!-- turns by itself while it is visible, whatever else is updated -->
+                <ProgressBar
+                    android:id="@+id/vinyl_spin"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:importantForAccessibility="no"
+                    android:indeterminateBehavior="repeat"
+                    android:indeterminateDrawable="@drawable/vinyl_spin"
+                    android:indeterminateDuration="12000"
+                    android:indeterminateOnly="true"
+                    android:visibility="invisible" />
+            </FrameLayout>
+        </LinearLayout>
+        <ImageView
+            android:id="@+id/vinyl_arm_img"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY" />
+    </FrameLayout>
+</FrameLayout>

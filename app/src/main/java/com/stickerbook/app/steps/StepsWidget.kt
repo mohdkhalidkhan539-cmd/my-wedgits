@@ -59,7 +59,7 @@ class StepsWidget : GlanceAppWidget() {
         val state = currentState<Preferences>()
         @Suppress("UNUSED_VARIABLE") val rev = state[REV] // read so a bump redraws
         val size = LocalSize.current
-        val w = size.width.value.coerceAtLeast(60f)
+        val w = size.width.value.coerceAtLeast(40f)
         val h = size.height.value.coerceAtLeast(36f)
         val art = StepsArt.render(
             ctx, w, h, StepStore.steps(ctx), StepStore.goal(ctx), StepStore.lastDays(ctx, 7), StepStore.status(ctx), isDark(ctx),

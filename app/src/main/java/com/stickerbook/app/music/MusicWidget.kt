@@ -53,7 +53,7 @@ class MusicWidget : GlanceAppWidget() {
         val ctx = LocalContext.current
         val state = currentState<Preferences>()
         @Suppress("UNUSED_VARIABLE") val rev = state[REV] // read so a bump redraws
-        val w = LocalSize.current.width.value.coerceAtLeast(80f)
+        val w = LocalSize.current.width.value.coerceAtLeast(40f)
         val h = LocalSize.current.height.value.coerceAtLeast(40f)
         val allowed = MusicStore.allowed(ctx)
         val t = if (allowed) MusicStore.load(ctx) else null
@@ -66,7 +66,7 @@ class MusicWidget : GlanceAppWidget() {
         Box(root) {
             Image(ImageProvider(MusicArt.render(ctx, w, h, v, isDark(ctx))), if (t != null) "${t.title}, ${t.artist}" else v.title, GlanceModifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
             // the key, exactly over the one in the picture (a little bigger, so it's easy to hit)
-            if (t != null) MusicArt.geo(w, h).key?.let { k ->
+            if (t != null) MusicArt.key(w, h)?.let { k ->
                 Box(GlanceModifier.fillMaxSize().padding(start = (k.left - 4f).dp, top = (k.top - 4f).dp)) {
                     Box(GlanceModifier.width((k.width() + 8f).dp).height((k.height() + 8f).dp).clickable(
                         // the music app was closed: only opening it is sure to work, so do that and ask it to play
