@@ -112,6 +112,15 @@ class BoxPreviewTest {
     fun dark() = screen(true) { deck, shot -> save(side(listOf(shot { }, shot { deck.pick(2) }, shot { deck.pick(3); deck.zoom.value = 1f })), "box-9-dark") }
 
     @Test
+    fun ownLettering() {
+        val colors = listOf(0xFFFFFFFF.toInt(), 0xFFD8472B.toInt(), 0xFF2F8F5B.toInt())
+        class Own : NoDesk() { override suspend fun letters(k: Card) = k.strip.isEmpty() && Lettering.keep(ctx, k, MadeUp.letters(k.title, colors[k.title.length % 3])) }
+        val b = MadeUp.box.let { x -> x.copy(piles = x.piles.map { p -> p.map { if (it.look == Look.HALF || it.pass != null) it.copy(bare = true) else it } }) }
+        val l = listOf(false, true).flatMap { dark -> lateinit var l: List<Bitmap>; screen(dark, Own(), b) { deck, shot -> l = listOf(shot { }, shot { deck.turn.value = 1f }, shot { deck.turn.value = 0f; deck.pick(2) }, shot { deck.pick(3); deck.turn.value = 1f }) }; l }
+        save(side(l), "box-14-lettering")
+    }
+
+    @Test
     fun adding() {
         listOf("tt21", "tt22", "tt23", "tt24").forEachIndexed { i, id -> thumbs.put(id, MadeUp.poster(i)); thumbs.put("$id+", MadeUp.poster(i)) }
         val l = ArrayList<String>()

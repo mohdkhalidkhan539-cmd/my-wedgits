@@ -89,7 +89,7 @@ object TicketArt {
         cv.save(); cv.clipRect(r); cv.drawPath(s, fill(0x55000000).apply { maskFilter = BlurMaskFilter(4f, BlurMaskFilter.Blur.NORMAL) }); cv.drawPath(s, fill(p.bg)); cv.clipPath(s)
         // the dot grid of every widget, in the same places
         val dots = ArrayList<Float>(); var y = r.top + 8f; while (y < r.bottom) { var x = r.left + 8f; while (x < r.right) { if ((if (upright) y else x) > cut + 5f) { dots.add(x); dots.add(y) }; x += 14f }; y += 14f }
-        cv.drawPoints(dots.toFloatArray(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (p.dark) 0x0DFFFFFF else 0x1F26251F; strokeWidth = 1.2f; strokeCap = Paint.Cap.ROUND }); cv.restore()
+        cv.drawPoints(dots.toFloatArray(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (p.dark) 0x1CFFFFFF else 0x1F26251F; strokeWidth = 1.2f; strokeCap = Paint.Cap.ROUND }); cv.restore()
     }
 
     private fun picture(cv: Canvas, b: RectF, pic: Bitmap) {

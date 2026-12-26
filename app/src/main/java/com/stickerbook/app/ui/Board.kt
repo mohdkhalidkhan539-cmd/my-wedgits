@@ -1517,7 +1517,7 @@ private fun AllPicker(vm: BoardViewModel, onClose: () -> Unit) {
     val chosen = remember { mutableStateListOf<String>() }
     val buzz = rememberBuzz()
     Box(
-        Modifier.fillMaxSize().background(Color(0xF2161618).ui).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
+        Modifier.fillMaxSize().background(if (Tone.light) Color(0xF2161618).ui else Color(0xF2000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         Column(Modifier.fillMaxSize()) {

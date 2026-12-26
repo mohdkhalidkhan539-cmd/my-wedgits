@@ -79,7 +79,7 @@ object Led {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         fun edge(l: Float, t: Float, rr: Float, bt: Float, more: Float, color: Int) = cv.drawRoundRect(RectF(b.left - l, b.top - t, b.right + rr, b.bottom + bt), r + more, r + more, p.apply { this.color = color })
         edge(2f, 2.5f, 2f, 1.5f, 2f, if (dark) 0xFF121110.toInt() else 0xFFB9B5A9.toInt())
-        edge(2f, .5f, 2f, 3.5f, 2f, if (dark) 0xFF4A4841.toInt() else Color.WHITE)
+        edge(2f, .5f, 2f, 3.5f, 2f, if (dark) 0xFF35332E.toInt() else Color.WHITE)
         edge(1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 0xFF0B0A09.toInt())
         cv.save()
         cv.clipPath(Path().apply { addRoundRect(b, r, r, Path.Direction.CW) })

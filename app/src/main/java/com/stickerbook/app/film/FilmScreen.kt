@@ -414,7 +414,7 @@ private enum class Icon { PLAY, CLOSE, SAVE }
 
 @Composable
 private fun RoundKey(label: String, icon: Icon, onClick: () -> Unit) {
-    val src = remember { MutableInteractionSource() }; val ink = Ink; val face = if (com.stickerbook.app.ui.Tone.light) Color(0xFFF4F2EC) else Color(0xFF4A4841)
+    val src = remember { MutableInteractionSource() }; val ink = Ink; val face = if (com.stickerbook.app.ui.Tone.light) Color(0xFFF4F2EC) else Color(com.stickerbook.app.todo.Pal.DARK.knob)
     Box(Modifier.then(rememberPressScale(src)).size(42.dp).shadow(3.dp, CircleShape).background(face, CircleShape).clip(CircleShape).clickable(src, null, onClick = onClick).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(42.dp)) {
             val u = size.width / 42f; val m = 21f * u

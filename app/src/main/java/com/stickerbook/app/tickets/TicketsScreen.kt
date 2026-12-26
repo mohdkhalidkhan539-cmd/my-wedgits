@@ -148,6 +148,8 @@ interface Desk {
     suspend fun add(k: Known, seen: Boolean): String?
     /** Fetches a sharper copy of a poster; true when there is a new one. */
     suspend fun sharpen(file: String): Boolean
+    /** Fetches a film's own lettering; true when there is a new one. */
+    suspend fun letters(k: Card): Boolean = false
 }
 
 private val TABS = listOf("NOW", "NEXT", "SEASONS", "SEEN")
@@ -290,6 +292,14 @@ internal fun posters(k: Card, px: Int): List<Bitmap?> {
     return if (l.size == ids.size) l else ids.map(Posters::now)
 }
 
+/** The film's own lettering for this paper, or null for its plain name. */
+@Composable
+internal fun letters(k: Card): Bitmap? {
+    val c = LocalContext.current; val dark = !Tone.light; val sharper by Posters.sharper.collectAsState()
+    val b by produceState(Lettering.now(k, dark), k.poster, k.title, dark, sharper) { value = Lettering.now(k, dark) ?: withContext(Dispatchers.IO) { Lettering.load(c, k, dark) } }
+    return b
+}
+
 @Composable
 private fun Stack(cards: List<Card>, tab: Int, deck: Deck, p: Plan, desk: Desk, buzz: (Buzz) -> Unit, onUndo: (Card) -> Unit, onCompare: (String) -> Unit) {
     val pos = deck.pos[tab]; val d = LocalDensity.current; val scope = deck.scope
@@ -300,6 +310,7 @@ private fun Stack(cards: List<Card>, tab: Int, deck: Deck, p: Plan, desk: Desk, 
     LaunchedEffect(tab, cards.getOrNull(rest)?.key, cards.size) {
         delay(700)
         for (i in listOf(rest, rest + 1, rest - 1)) for (id in cards.getOrNull(i)?.let(Posters::of).orEmpty()) if (desk.sharpen(id)) { while (pos.moving || deck.turn.moving || deck.zoom.moving || deck.deal.moving) delay(60); withContext(Dispatchers.IO) { Posters.sharpen(c, id, p.tw.toInt()) } }
+        for (i in listOf(rest, rest + 1, rest - 1)) cards.getOrNull(i)?.let { if (desk.letters(it)) { while (pos.moving || deck.turn.moving || deck.zoom.moving || deck.deal.moving) delay(60); Posters.sharper.value++ } }
     }
     // a stub that hangs on its last corner after the film ended gives a little tug now and then
     fun hangs(k: Card?) = k != null && (k.look == Look.DONE || k.full)
@@ -400,6 +411,7 @@ internal fun spoken(k: Card) = k.title + if (k.whole != null && k.look != Look.L
 /** One ticket of the pile, wherever it is: filling the screen, next to it, or shrinking into its place in the overview. */
 @Composable
 private fun One(k: Card, i: Int, pos: Glide, deck: Deck, p: Plan, veil: Set<Int>) {
+    val letters = letters(k)
     val c = LocalContext.current; val pics = posters(k, p.tw.toInt()); val face = remember { Face(c) }; val d = LocalDensity.current; val bg = Bg.toArgb(); val dark = !Tone.light; val keys = WindowInsets.ime
     // whatever changes on a ticket melts into its new look; new paper comes up by itself
     var old by remember { mutableStateOf<Card?>(null) }; var now by remember { mutableStateOf(k) }; val melt = remember { Animatable(1f) }
@@ -425,7 +437,7 @@ private fun One(k: Card, i: Int, pos: Glide, deck: Deck, p: Plan, veil: Set<Int>
         scaleX = s; scaleY = s; alpha = a.coerceIn(0f, 1f)
         translationX = tx - p.pad; translationY = tc - p.pad + (s - 1) * Face.PIVOT * p.u
     }.drawBehind {
-        face.board = bg; face.dark = dark; face.tall = p.tall; face.bar = p.bar; face.now = time; val m = p.mix(deck.zoom.value)
+        face.board = bg; face.dark = dark; face.tall = p.tall; face.bar = p.bar; face.now = time; face.letters = letters; val m = p.mix(deck.zoom.value)
         val pick = if (k.look == Look.STRIP) deck.film(k) else -1
         val mv = if (front()) deck.turn.value.let { up -> Moves(deck.tear.value, deck.fall.value, deck.press.value, deck.hole, deck.punch.value, veil, up, if (up > 0f) lift(p, keys.getBottom(this).toFloat()) else 0f, deck.deal.value, pick, deck.pickWas, deck.pick.value, if (k.whole != null && deck.held?.key == k.whole.key && deck.deal.value < 1f) smooth(part(deck.deal.value, 0f, 1f)) else -1f) } else Moves(veil = veil, pick = pick)
         drawIntoCanvas { cv ->

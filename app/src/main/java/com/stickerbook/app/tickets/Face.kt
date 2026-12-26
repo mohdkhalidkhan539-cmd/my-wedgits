@@ -74,8 +74,9 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
         private val DAY = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH); private val LONG = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH); private val EVENING = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)
         fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         private fun part(t: Float, from: Float, to: Float) = ((t - from) / (to - from)).coerceIn(0f, 1f)
-        /** Tickets are made of the same grey as every other screen and widget, which goes with the time of the day. */
-        fun paper(dark: Boolean): Int { val at = System.currentTimeMillis() / 60_000 * 2 + (if (dark) 1 else 0); told?.let { if (it.first == at) return it.second }; return Pal.of(dark).at(TodoArt.hourNow()).bg.also { told = at to it } }
+        /** Tickets are made of the same grey as every other screen and widget, which goes with the time of the day. In the dark the screen is black, and a ticket just light enough to lie on it. */
+        fun paper(dark: Boolean): Int { val at = System.currentTimeMillis() / 60_000 * 2 + (if (dark) 1 else 0); told?.let { if (it.first == at) return it.second }; return (if (dark) Pal.DARK.paper else Pal.LIGHT.at(TodoArt.hourNow()).bg).also { told = at to it } }
+        fun ink(dark: Boolean) = if (dark) 0xFFEFEDE6.toInt() else 0xFF26251F.toInt()
         @Volatile private var told: Pair<Long, Int>? = null
         private const val STEP = 20f; private const val COLS = 21; private const val ROWS = 56
         /** its dot grid, row by row */
@@ -136,12 +137,15 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
     var board: Int? = null
     /** the time the end of a film is counted from */
     var now = 0L
+    /** the film's own lettering, ready for this paper; null: its name in plain letters */
+    var letters: Bitmap? = null
 
     private val paper get() = paper(dark)
-    private val ink get() = if (dark) 0xFFEFEDE6.toInt() else 0xFF26251F.toInt()
-    private val mut get() = if (dark) 0xFFB0ADA2.toInt() else 0xFF5F5C52.toInt()
-    private val hair get() = if (dark) 0xFF57544B.toInt() else 0xFFBFBBAF.toInt()
-    private val key get() = if (dark) 0xFF4A4841.toInt() else 0xFFF4F2EC.toInt()
+    private val ink get() = ink(dark)
+    private val mut get() = if (dark) Pal.DARK.mut else 0xFF5F5C52.toInt()
+    private val hair get() = if (dark) 0xFF45433C.toInt() else 0xFFBFBBAF.toInt()
+    private val key get() = if (dark) Pal.DARK.knob else 0xFFF4F2EC.toInt()
+    private val rest get() = if (dark) Pal.DARK.knob else 0xFFCBC7BB.toInt()
     private val red get() = if (dark) 0xFFFF5A3C.toInt() else 0xFFE8442A.toInt()
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG); private val pic = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG); private val soft = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -231,12 +235,17 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
         fill.color = ink; fill.alpha = (alpha * 255).toInt(); var a = 0f; var q = 5 + no * 7
         while (true) { q = (q * 131 + 17) % 97; val w = (.8f + q % 3 * .75f) * unit; if (l + a + w > r) break; cv.drawRect(l + a, t, l + a + w, b, fill); a += w + (1 + q % 2 * .8f) * unit }
     }
-    private fun key(cv: Canvas, x: Float, y: Float, r: Float, press: Float, alpha: Float) {
+    /** Half way through, the key is filled as far as it was watched. */
+    private fun key(cv: Canvas, x: Float, y: Float, r: Float, press: Float, alpha: Float, share: Float = 1f) {
         if (alpha <= .01f) return
         val k = r * (1 - press * .08f); val a = (alpha * 255).toInt()
-        fill.color = ink; fill.alpha = a; cv.drawCircle(x, y, k, fill)
         val s = k * .5f; p2.rewind(); p2.moveTo(x - s * .4f, y - s * .6f); p2.lineTo(x + s * .65f, y); p2.lineTo(x - s * .4f, y + s * .6f); p2.close()
-        fill.color = paper; fill.alpha = a; fill.style = Paint.Style.FILL_AND_STROKE; fill.strokeWidth = 2.4f; fill.strokeJoin = Paint.Join.ROUND; cv.drawPath(p2, fill); fill.style = Paint.Style.FILL
+        fun side(ground: Int, sign: Int) {
+            fill.color = ground; fill.alpha = a; cv.drawCircle(x, y, k, fill)
+            fill.color = sign; fill.alpha = a; fill.style = Paint.Style.FILL_AND_STROKE; fill.strokeWidth = 2.4f; fill.strokeJoin = Paint.Join.ROUND; cv.drawPath(p2, fill); fill.style = Paint.Style.FILL
+        }
+        if (share >= 1f) { side(ink, paper); return }
+        side(rest, ink); cv.save(); cv.clipRect(x - k, y - k, x - k + 2 * k * share.coerceIn(.06f, .94f), y + k); side(ink, paper); cv.restore()
     }
 
     /** The ticket [w] pixels wide, its upper left corner at 0, 0. [pics]: its poster; for a marathon those of all its films. */
@@ -274,7 +283,11 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
     }
 
     /** The name, where the poster may not have one. */
-    private fun bare(cv: Canvas, k: Card, y: Float, a: Float) { if (k.bare) figure(cv, k.title, 25f, y + 32, 16f, a, ink, -.01f, W - 50) }
+    private fun bare(cv: Canvas, k: Card, y: Float, a: Float) { if (k.bare && !lettered(cv, y + 13, 25f, 230f, a)) figure(cv, k.title, 25f, y + 32, 16f, a, ink, -.01f, W - 50) }
+    private fun lettered(cv: Canvas, y: Float, high: Float, wide: Float, a: Float): Boolean {
+        val b = letters ?: return false; if (a <= .01f) return true
+        val s = min(high / b.height, wide / b.width); box.set(26f, y + (high - b.height * s) / 2, 26f + b.width * s, y + (high + b.height * s) / 2); pic.shader = null; pic.alpha = (a * 255).toInt(); cv.drawBitmap(b, null, box, pic); pic.alpha = 255; return true
+    }
     private fun ends(minutes: Int) = "ENDS " + Instant.ofEpochMilli((if (now > 0) now else System.currentTimeMillis()) + minutes * 60_000L).atZone(zone).format(HOUR)
 
     /** What the paper of a film says. */
@@ -309,7 +322,7 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
                 if (again) again(cv, k, y, a, pic)
             }
         }
-        if (playable(k)) key(k).let { (x, dy, r) -> key(cv, x, y + dy, r, mv.press, a) }
+        if (playable(k)) key(k).let { (x, dy, r) -> key(cv, x, y + dy, r, mv.press, a, if (k.left > 0) k.share else 1f) }
     }
     private fun again(cv: Canvas, k: Card, y: Float, a: Float, pic: Bitmap?) { for (i in 0 until min(k.times, 6)) if (a > .6f) peep(cv, pic, W - 36 - i * 26f, y + 126, 9f * part(a, .6f, 1f), y - 300) }
     private fun time(t: Long) = Instant.ofEpochMilli(t).atZone(zone).format(HOUR)
@@ -327,7 +340,7 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
     private fun pass(cv: Canvas, k: Card, y: Float, a: Float, b: Bitmap?, mv: Moves) {
         if (a <= .01f) return
         val s = k.pass!!; val next = s.next?.let { if (it in mv.veil) mv.veil.min() else it }
-        val dy = if (k.bare) 12f else 0f; if (k.bare) figure(cv, k.title, 25f, y + 29, 15f, a, mut, -.01f, W - 140)
+        val dy = if (k.bare) 12f else 0f; if (k.bare && !lettered(cv, y + 12, 23f, 210f, a)) figure(cv, k.title, 25f, y + 29, 15f, a, mut, -.01f, W - 140)
         figure(cv, if (next != null) "Episode $next" else "All seen", 25f, y + 57 + dy, 28f, a, ink, -.02f, W - 130)
         if (k.full) words(cv, "${k.whole!!.words} · PULL TO TEAR OFF", 27f, y + 80 + dy, 12f, mut, a, wide = W - 54)
         else if (k.left > 0) {
@@ -336,7 +349,7 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
             box.set(26f, y + 93 + dy * .8f, W - 26, y + 97 + dy * .8f); fill.color = hair; fill.alpha = (a * 255).toInt(); cv.drawRoundRect(box, 2f, 2f, fill)
             box.right = 26 + (W - 52) * k.share.coerceIn(.02f, 1f); fill.color = red; fill.alpha = (a * 255).toInt(); cv.drawRoundRect(box, 2f, 2f, fill)
         } else words(cv, listOfNotNull(if (s.season > 0) "SEASON ${s.season}" else "SPECIALS", "${s.holes.size} OF ${s.size}", if (s.part) "PASS ${(s.from - 1) / Life.EACH + 1}" else if (playable(k) && s.minutes > 0) ends(s.minutes) else null).joinToString(" · "), 27f, y + 80 + dy, 12f, mut, a, wide = W - 140)
-        if (playable(k)) key(k).let { (x, d, r) -> key(cv, x, y + d, r, mv.press, a) }
+        if (playable(k)) key(k).let { (x, d, r) -> key(cv, x, y + d, r, mv.press, a, if (k.left > 0) k.share else 1f) }
         val (at, r) = holes(s.size); val fig = min(15f, r * .7f)
         for (i in at.indices) {
             val e = s.from + i; val (x, d) = at[i]; val moving = mv.hole == e
@@ -353,7 +366,7 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
         // what was punched out drops away
         if (mv.hole > 0 && mv.punch < 1f && mv.hole in s.from..s.to) {
             val (x, d) = at[mv.hole - s.from]; val f = part(mv.punch, .2f, 1f)
-            if (f > 0f) { cv.save(); cv.translate(x + f * 16, y + d - 26 * f + 250 * f * f); cv.rotate(150 * f); cv.scale(1f, 1 - .55f * abs(kotlin.math.sin(f * 7))); fill.color = if (dark) 0xFF4A4841.toInt() else 0xFFE9E5DA.toInt(); fill.alpha = ((1 - part(f, .6f, 1f)) * 255).toInt(); cv.drawCircle(0f, 0f, r * .96f, fill); cv.restore() }
+            if (f > 0f) { cv.save(); cv.translate(x + f * 16, y + d - 26 * f + 250 * f * f); cv.rotate(150 * f); cv.scale(1f, 1 - .55f * abs(kotlin.math.sin(f * 7))); fill.color = if (dark) Pal.DARK.knob else 0xFFE9E5DA.toInt(); fill.alpha = ((1 - part(f, .6f, 1f)) * 255).toInt(); cv.drawCircle(0f, 0f, r * .96f, fill); cv.restore() }
         }
     }
 

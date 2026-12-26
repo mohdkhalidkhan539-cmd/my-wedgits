@@ -120,7 +120,7 @@ object VinylArt {
             val dots = ArrayList<Float>()
             var y = card.top + 8f
             while (y < card.bottom) { var x = card.left + 8f; while (x < card.right) { dots.add(x); dots.add(y); x += 14f }; y += 14f }
-            c.drawPoints(dots.toFloatArray(), paint { color = if (dark) 0x0DFFFFFF else 0x1F26251F; strokeWidth = 1.2f; strokeCap = Paint.Cap.ROUND })
+            c.drawPoints(dots.toFloatArray(), paint { color = if (dark) 0x1CFFFFFF else 0x1F26251F; strokeWidth = 1.2f; strokeCap = Paint.Cap.ROUND })
             // the light on the record comes from the top left: a little of it falls on the card too
             c.drawRoundRect(card, r, r, paint { shader = LinearGradient(card.left, card.top, card.right, card.bottom, if (dark) 0x0CFFFFFF else 0x4DFFFFFF, if (dark) 0x1F000000 else 0x0D000000, Shader.TileMode.CLAMP) })
             c.save(); c.translate(ox, oy); c.scale(k, k)

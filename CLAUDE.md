@@ -57,6 +57,7 @@ with circles on the right and no dial ("words first").
   `LinkMeta.kt` and, for shops that refuse that, by `res/raw/read_page.js` in the hidden browser; check that script with `node app/src/test/js/read_page_check.js`.
   Rather no price than a wrong one, and never overwrite a name or price the owner typed. No real product photos in this public repository
   (`src/test/resources/shop` holds rendered ones).
+- Dark is real black (`Pal.DARK`; the owner's wish of 26 December 2026), the same colours as in Tonight: change them in both apps together.
 - Tickets (`tickets/`, design: `docs/superpowers/specs/2026-12-24-tickets-app-design.md`): a film's ticket is its sticker on the moodboard; what a sticker doesn't know (evenings,
   the stub, advance tickets, shows and their holes, which film was better) is in `tickets.json`, changed only with `TicketStore.update`. `Life.kt` works out the
   state of every ticket (tests in `LifeLogicTest`): an evening ends at 6:00, 25 episodes on a pass, one scene seen again doesn't count as watched again.
@@ -73,6 +74,8 @@ with circles on the right and no dial ("words first").
   has none. `Sharp.kt` fetches a sharp copy of a poster for the full screen, only if it's the same picture (the
   sizes at metahub are sometimes different posters). The widget is one ticket too (`TicketArt.kt`). Everything that moves in the app is in
   `Deck.kt`; movement has to stay smooth ("non negotiable" for the owner), so nothing is measured or loaded while something moves.
+- A movie's own lettering (`tickets/Lettering.kt`; title logos of metahub by IMDb number) stands in place of its name on a ticket's paper, never on the poster. In its own
+  colours if they can be read there, else in ink, else the plain name. It is fetched only while nothing moves. Tonight has a copy of the same rule: change both.
 - Movies and TV shows can be hidden from the moodboard (its settings, `LibraryData.hideFilms`): they stay in the library and in Tickets. Ask `LibraryData.shows`.
 - Tonight, the owner's video player (a separate app), puts the movies on the phone on the moodboard, and one seen in either app is seen in both. It also
   sends shows, evenings, places and torn stubs; Tickets plays a title there (`TicketsActivity.play`)
@@ -103,12 +106,3 @@ with circles on the right and no dial ("words first").
 - Glance widgets only redraw soon after another update if their `REV` changes: use their `refreshAll`.
 - Notification numbers: 7 is the moodboard's unlock service, 8 is the Steps nudge, 9 is Work (the live card and its question). Alarm numbers: 11 Spend, 12 and 13 Work, 14 and 15 TV, 16 Film roll.
 - The pictures in the phone's widget panel (`picker_*.webp`) are drawn by `PickerPreviewTest`; redo them when a widget's look changes.
-
-## Agreed for later, only when they ask
-
-Picked by the owner on 26 December 2026, for this app and Tonight alike. Pictures first for all of them.
-
-1. True dark mode: black (#000) instead of the dark grey-brown, in the app and all ten widgets. Cards and keys stay just light enough to tell apart; the light mode stays as
-   it is. This changes the dark colours in `DESIGN.md`. Both apps change together, so they keep feeling as one. On the home screen, look at black widgets on a dark wallpaper too.
-2. The movie's own lettering (its title logo, metahub by IMDb number) instead of plain letters, where the name is written; never printed on a ticket's poster. No logo: the plain name.
-3. The play key fills up as far as it has been watched.

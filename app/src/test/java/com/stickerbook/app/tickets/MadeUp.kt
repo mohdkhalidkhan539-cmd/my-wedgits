@@ -48,6 +48,13 @@ object MadeUp {
 
     val tickets get() = TicketRules().of(films).map { it.copy(no = it.no + 17) }
 
+    /** A film's own lettering, as those come: 800 x 310, with empty space around. */
+    fun letters(t: String, color: Int, plate: Int = 0): Bitmap = Bitmap.createBitmap(800, 310, Bitmap.Config.ARGB_8888).also { b ->
+        val c = Canvas(b); val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; textSize = 130f; textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.create(android.graphics.Typeface.SERIF, android.graphics.Typeface.BOLD_ITALIC) }
+        while (p.measureText(t) > 700) p.textSize -= 2f
+        if (plate != 0) c.drawRoundRect(20f, 60f, 780f, 250f, 20f, 20f, Paint().apply { this.color = plate }); c.drawText(t, 400f, 195f, p)
+    }
+
     fun poster(n: Int): Bitmap {
         val w = 400f; val h = 600f; val b = Bitmap.createBitmap(400, 600, Bitmap.Config.ARGB_8888); val c = Canvas(b)
         val sky = listOf(0xFF2B4A6F to 0xFFF2B07A, 0xFF1D7FD0 to 0xFFBFE6F5, 0xFFD9A25C to 0xFF7A4A2A, 0xFF23214A to 0xFFB05A8A, 0xFFF0A03C to 0xFF8A3A1A)[n % 5]

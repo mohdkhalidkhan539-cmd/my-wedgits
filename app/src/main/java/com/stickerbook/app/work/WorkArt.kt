@@ -149,7 +149,7 @@ object WorkArt {
         cv.save(); cv.clipPath(Path().apply { addRoundRect(card, r, r, Path.Direction.CW) })
         val dots = ArrayList<Float>(); var y = card.top + 8f
         while (y < card.bottom) { var x = card.left + 8f; while (x < card.right) { dots.add(x); dots.add(y); x += 14f }; y += 14f }
-        cv.drawPoints(dots.toFloatArray(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (p.dark) 0x0DFFFFFF else 0x1F26251F; strokeWidth = 1.2f; strokeCap = Paint.Cap.ROUND })
+        cv.drawPoints(dots.toFloatArray(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (p.dark) 0x1CFFFFFF else 0x1F26251F; strokeWidth = 1.2f; strokeCap = Paint.Cap.ROUND })
         cv.restore()
         cv.drawRoundRect(RectF(card.left + .5f, card.top + .5f, card.right - .5f, card.bottom - .5f), r - .5f, r - .5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = .9f; color = if (p.dark) 0x40FFFFFF else 0x14000000 })
     }

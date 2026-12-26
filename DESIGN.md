@@ -29,7 +29,8 @@ impress. Your own things (stickers, posters, tasks) are the colour; the app arou
 7. **Ordered and numbered.** Lists are hairline rows with a small index (`01  02  03`). Things have a place.
 8. **Straight to the point.** One gesture per job, no explanatory text on screen, short empty states
    (`All clear`, `TAP TO ADD_`). A widget shows what it's for in the first half-second.
-9. **Same object, light and dark.** Dark is the same hardware in a dark finish, not a different design.
+9. **Same object, light and dark.** Dark is the same hardware in a black finish, not a different design: the board is real black (`#000000`), what
+   lies on it only just lighter and warm, and a thin edge keeps a black widget visible on a dark wallpaper. No tint of the hour in the dark.
 
 ## The tokens
 
@@ -37,13 +38,13 @@ Colours (code: `Pal` in `todo/TodoArt.kt`; the moodboard reads it through `dialP
 
 | Role | Light | Dark |
 |---|---|---|
-| Surface (`bg`) | `#E4E1D8` | `#2B2A26` |
-| Panel / paper | `#EFEDE6` | `#34332E` |
+| Surface (`bg`) | `#E4E1D8` | `#000000` |
+| Panel / paper | `#EFEDE6` | `#141311` |
 | Ink | `#26251F` | `#EFEDE6` |
-| Muted | `#5F5C52` | `#B0ADA2` |
-| Hairline | `#D3D0C6` | `#403E38` |
-| Slider track | `#D3D0C6` | `#1C1B18` |
-| Slider knob | `#F4F2EC` | `#4A4841` |
+| Muted | `#5F5C52` | `#A8A59A` |
+| Hairline | `#D3D0C6` | `#2B2A26` |
+| Slider track | `#D3D0C6` | `#211F1C` |
+| Slider knob | `#F4F2EC` | `#403E38` |
 | Accent (red) | `#E8442A` | `#FF5A3C` |
 
 The dial is a flat face with one progress arc. Code: `TodoArt.drawDial`.
@@ -87,7 +88,7 @@ Every widget is one card built the same way:
 A ticket is a clean poster and a sheet of paper with a perforated edge; the poster shows through the holes. Nothing is printed on the poster and nothing dark lies over it. The paper has one
 large figure (what is left, how long, how many days), one mono line and one round key; the rest is written on the same paper, further down, and seen by pulling it up. The state is in the
 paper (whole, torn, punched), so no label has to say it. Red only on what is under way. The paper is the app's own surface with its dot grid and the tint of the hour, never white. The widget is the same ticket. Every ticket comes from one
-drawing (`tickets/Face.kt`).
+drawing (`tickets/Face.kt`). Where a name is written on the paper, it is the movie's own lettering if that can be read there. The play key is ink from the left as far as it has been watched.
 
 Movement follows the thing: a ticket grows into its large self, the next one slides over it, a stub follows the finger and springs back or falls, a hole is punched and its piece drops.
 Springs, never a fade in place of a movement; nothing jumps at the start or the end.

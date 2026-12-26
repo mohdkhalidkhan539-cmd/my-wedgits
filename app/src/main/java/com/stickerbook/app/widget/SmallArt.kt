@@ -132,7 +132,7 @@ object SmallArt {
             cv.restore()
             cv.drawPath(Path().apply { moveTo(29.5f, 42f); cubicTo(10f, 38f, a.left + 4f, 22f, a.left - 8f, 6f) }, line(0xFFB9925F.toInt(), 1.8f))
         } else {
-            cv.drawRoundRect(RectF(9f, 26f, 71f, 35f), 4.5f, 4.5f, fill(if (dark) 0xFF4A4841.toInt() else -1)); cv.drawRoundRect(RectF(9f, 25f, 71f, 34f), 4.5f, 4.5f, fill(0xFF12110F.toInt()))
+            cv.drawRoundRect(RectF(9f, 26f, 71f, 35f), 4.5f, 4.5f, fill(if (dark) 0xFF35332E.toInt() else -1)); cv.drawRoundRect(RectF(9f, 25f, 71f, 34f), 4.5f, 4.5f, fill(0xFF12110F.toInt()))
             cv.save(); cv.translate(14f, 30f)
             val slip = Path().apply { moveTo(0f, 0f); lineTo(52f, 0f); lineTo(52f, 120f); for (i in 0 until 8) { lineTo(52f - (i + .5f) * 6.5f, 126f); lineTo(52f - (i + 1) * 6.5f, 120f) }; close() }
             cv.save(); cv.clipRect(-20f, 1f, 80f, 150f); cv.translate(0f, 4f); cv.drawPath(slip, soft(0x59000000, 4f)); cv.restore()
@@ -154,7 +154,7 @@ object SmallArt {
             Led.glass(cv, g, 15f, dark, v.on) { if (signs) Led.signs(cv, g.centerX() + Led.width(t, high) / 2, g.centerY() - high / 2, high, t, v.on) }
             return@draw
         }
-        cv.drawRoundRect(RectF(12f, 13f, 68f, 167f), 16f, 16f, fill(if (dark) 0xFF4A4841.toInt() else -1)); cv.drawRoundRect(RectF(13f, 13f, 67f, 165f), 15f, 15f, fill(0xFF0F0E0D.toInt()))
+        cv.drawRoundRect(RectF(12f, 13f, 68f, 167f), 16f, 16f, fill(if (dark) 0xFF35332E.toInt() else -1)); cv.drawRoundRect(RectF(13f, 13f, 67f, 165f), 15f, 15f, fill(0xFF0F0E0D.toInt()))
         fun half(top: Float, bottom: Float, up: Boolean) = Path().apply { val o = 12f; val i = 4f; addRoundRect(RectF(17f, top, 63f, bottom), if (up) floatArrayOf(o, o, o, o, i, i, i, i) else floatArrayOf(i, i, i, i, o, o, o, o), Path.Direction.CW) }
         val top = half(17f, 90f, true); val low = half(91f, 161f, false)
         /** pressed in: the edge above throws its shadow on it */

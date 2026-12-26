@@ -3,6 +3,7 @@ package com.stickerbook.app.tickets
 import android.graphics.Bitmap
 import android.util.LruCache
 import androidx.activity.compose.BackHandler
+import com.stickerbook.app.spend.Bg
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
@@ -149,7 +150,7 @@ private fun Search(open: Boolean, p: Plan, desk: Desk, onLight: (Boolean?) -> Un
         }
         // where the new ticket goes
         var last by remember { mutableStateOf(picked) }; if (picked != null) last = picked
-        val paper = Color(Face.paper(!tone))
+        val paper = if (tone) Color(Face.paper(false)) else Bg
         AnimatedVisibility(picked != null, Modifier.align(Alignment.BottomCenter), enter = slideInVertically(spring(1f, 300f)) { it } + fadeIn(tween(160)), exit = slideOutVertically(tween(220)) { it } + fadeOut(tween(160))) {
             last?.let { f ->
                 val k = known[f.id]; val soon = k?.out?.let { it > today } == true

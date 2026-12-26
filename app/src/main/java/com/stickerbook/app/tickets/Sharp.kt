@@ -44,7 +44,9 @@ object Sharp {
     }
 
     /** The IMDb number of the film or show whose poster this is. */
-    private suspend fun imdb(c: Context, id: String): String? {
+    suspend fun imdb(c: Context, id: String): String? = numbers[id] ?: ask(c, id)?.also { numbers[id] = it }
+    private val numbers = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private suspend fun ask(c: Context, id: String): String? {
         val all = TicketStore.load(c); all.shows.find { (it.sticker ?: Life.file(it.id)) == id }?.let { s -> return s.id.removePrefix("imdb:").takeIf { it.startsWith("tt") } ?: Cinema.search(s.name)?.let { Cinema.same(it, listOf(s.name), s.year, true)?.id } }
         val s = Library.load(c).stickers.find { it.id == id } ?: return null
         (Regex("tt\\d{6,}").find(s.url)?.value ?: all.films[id]?.film?.removePrefix("imdb:")?.takeIf { it.startsWith("tt") })?.let { return it }

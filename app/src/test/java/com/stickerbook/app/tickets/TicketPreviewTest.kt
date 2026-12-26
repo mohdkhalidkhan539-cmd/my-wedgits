@@ -85,6 +85,20 @@ class TicketPreviewTest {
     }
 
     @Test
+    fun aFilmsOwnLetteringIsOnlyUsedWhereItCanBeRead() {
+        val light = 0xFFE9E7E0.toInt(); val black = 0xFF141311.toInt(); val white = -1; val red = 0xFFE03020.toInt(); val ink = 0xFF26251F.toInt()
+        fun how(b: Bitmap, paper: Int) = Lettering.how(Lettering.cut(b)!!, paper)
+        val w = MadeUp.letters("Paper Rain", white); assertEquals(Lettering.How.OWN, how(w, black)); assertEquals(Lettering.How.INK, how(w, light))
+        val r = MadeUp.letters("Paper Rain", red); assertEquals(Lettering.How.OWN, how(r, black)); assertEquals(Lettering.How.OWN, how(r, light))
+        assertEquals(Lettering.How.INK, how(MadeUp.letters("Paper Rain", 0xFF101010.toInt()), black))
+        // white letters on a black plate: on black still readable only by its letters, in one colour a blot
+        assertEquals(Lettering.How.PLAIN, how(MadeUp.letters("Paper Rain", white, 0xFF050505.toInt()), black))
+        val cut = Lettering.cut(w)!!; assertTrue(cut.width < 720 && cut.height < 200); assertEquals(null, Lettering.cut(Bitmap.createBitmap(800, 310, Bitmap.Config.ARGB_8888)))
+        val inked = Lettering.ready(cut, light, ink)!!; val px = IntArray(inked.width * inked.height); inked.getPixels(px, 0, inked.width, 0, 0, inked.width, inked.height)
+        assertTrue(px.any { it == ink } && px.none { it == white })
+    }
+
+    @Test
     fun aSharpPosterIsOnlyEverTheSamePicture() = runBlocking {
         fun big(b: Bitmap) = Bitmap.createScaledBitmap(b, 1600, 1600 * b.height / b.width, true)
         Library.update(ctx) { it.copy(stickers = MadeUp.films.take(2).mapIndexed { i, f -> f.copy(url = "https://www.imdb.com/title/tt000000$i/") }) }

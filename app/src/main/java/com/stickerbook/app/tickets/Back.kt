@@ -1,5 +1,12 @@
 package com.stickerbook.app.tickets
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import kotlin.math.min
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -59,8 +66,8 @@ import java.util.Locale
 /** "9:10 – 11:02 PM · 4 episodes" */
 private fun night(k: Card, r: Run) = "${half(r.start)} – ${half(r.end)}" + if (k.many > 1) " · ${k.many} episodes" else ""
 
-private val BInk get() = Color(if (Tone.light) 0xFF26251F else 0xFFEFEDE6); private val BMut get() = Color(if (Tone.light) 0xFF5F5C52 else 0xFFB0ADA2); private val Hair get() = Color(if (Tone.light) 0xFFC6C2B6 else 0xFF4B4942)
-private val Pen get() = Color(if (Tone.light) 0xFF2C3A73 else 0xFFB9C4F2); private val BRed get() = Color(if (Tone.light) 0xFFE8442A else 0xFFFF5A3C); private val Key2 get() = Color(if (Tone.light) 0xFFF4F2EC else 0xFF4A4841)
+private val BInk get() = Color(if (Tone.light) 0xFF26251F else 0xFFEFEDE6); private val BMut get() = Color(if (Tone.light) 0xFF5F5C52 else 0xFFA8A59A); private val Hair get() = Color(if (Tone.light) 0xFFC6C2B6 else 0xFF35332E)
+private val Pen get() = Color(if (Tone.light) 0xFF2C3A73 else 0xFFB9C4F2); private val BRed get() = Color(if (Tone.light) 0xFFE8442A else 0xFFFF5A3C); private val Key2 get() = Color(if (Tone.light) 0xFFF4F2EC else 0xFF403E38)
 private fun half(t: Long) = Face.clock(t).substringBefore(' ')
 private val FULL = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH)
 
@@ -89,6 +96,8 @@ internal fun Back(k: Card, p: Plan, desk: Desk, buzz: (Buzz) -> Unit, deck: Deck
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), decorationBox = { inner -> Box { if (words.isEmpty()) Text("Write something…", style = hand.copy(color = Pen.copy(alpha = .32f))); inner() } })
     }
 
+    /** the film's own lettering, in place of its name */
+    @Composable fun Own(b: Bitmap, high: Float, wide: Float) { val z = min(high / b.height, wide / b.width) * s; Image(remember(b) { b.asImageBitmap() }, k.title, Modifier.size((b.width * z).dp, (b.height * z).dp), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.High) }
     @Composable fun Gap(h: Int) = Box(Modifier.height((h * s).dp))
     Box(Modifier.fillMaxSize().pointerInput(way) {
         val track = VelocityTracker()
@@ -100,8 +109,9 @@ internal fun Back(k: Card, p: Plan, desk: Desk, buzz: (Buzz) -> Unit, deck: Deck
             val facts = if (k.look == Look.STRIP) "MARATHON · ${k.strip.size} MOVIES" else listOfNotNull(k.year, length(k.minutes).takeIf { k.pass == null }, k.pass?.let { k.facts }, k.kinds.firstOrNull()?.uppercase()).joinToString(" · ")
             val head = k.look == Look.SEEN || k.look == Look.DONE || k.look == Look.STRIP
             // a seen one begins with its evening, the others with their name
-            if (head) { Small(if (k.look == Look.STRIP) facts else listOfNotNull(k.title.uppercase(), k.year).joinToString(" · ")); Gap(4); Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Word(k.day?.format(DATE) ?: "", 26f, Modifier.weight(1f)); if (k.look != Look.STRIP && k.times <= 1) Link("CHANGE") { desk.day(k) } } }
-            else { Word(k.title, if (k.title.length > 30) 20f else 26f, lines = 2); Gap(5); Small(facts); Line() }
+            val own = if (k.look == Look.STRIP) null else letters(k)
+            if (head) { if (own != null) { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Own(own, 36f, 250f); Box(Modifier.weight(1f)); k.year?.let { Small(it) } }; Gap(6) } else Small(if (k.look == Look.STRIP) facts else listOfNotNull(k.title.uppercase(), k.year).joinToString(" · ")); Gap(4); Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Word(k.day?.format(DATE) ?: "", 26f, Modifier.weight(1f)); if (k.look != Look.STRIP && k.times <= 1) Link("CHANGE") { desk.day(k) } } }
+            else { if (own != null) { Own(own, 50f, 300f); Gap(5) } else Word(k.title, if (k.title.length > 30) 20f else 26f, lines = 2); Gap(5); Small(facts); Line() }
             when (k.look) {
                 Look.SEEN, Look.DONE -> if (k.whole != null) {
                     Small(listOfNotNull(k.whole.words, length(k.minutes)).joinToString(" · "), m = Modifier.padding(top = (6 * s).dp)); Gap(16)

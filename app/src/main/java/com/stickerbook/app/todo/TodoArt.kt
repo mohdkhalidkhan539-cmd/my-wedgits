@@ -55,8 +55,9 @@ class Pal(
     companion object {
         val LIGHT = Pal(0xFFE4E1D8.toInt(), 0xFFEFEDE6.toInt(), 0xFF26251F.toInt(), 0xFF5F5C52.toInt(), 0xFFD3D0C6.toInt(),
             0xFFD3D0C6.toInt(), 0xFFF4F2EC.toInt(), 0xFFE8442A.toInt(), 0xFFD8D5CB.toInt(), 0xFF26251F.toInt(), 0xFFEFEDE6.toInt(), false)
-        val DARK = Pal(0xFF2B2A26.toInt(), 0xFF34332E.toInt(), 0xFFEFEDE6.toInt(), 0xFFB0ADA2.toInt(), 0xFF403E38.toInt(),
-            0xFF1C1B18.toInt(), 0xFF4A4841.toInt(), 0xFFFF5A3C.toInt(), 0xFF46443D.toInt(), 0xFFEFEDE6.toInt(), 0xFF26251F.toInt(), true)
+        /** Real black. What lies on it is only just lighter, and stays warm. */
+        val DARK = Pal(0xFF000000.toInt(), 0xFF141311.toInt(), 0xFFEFEDE6.toInt(), 0xFFA8A59A.toInt(), 0xFF2B2A26.toInt(),
+            0xFF211F1C.toInt(), 0xFF403E38.toInt(), 0xFFFF5A3C.toInt(), 0xFF35332E.toInt(), 0xFFEFEDE6.toInt(), 0xFF141311.toInt(), true)
         fun of(dark: Boolean) = if (dark) DARK else LIGHT
     }
 }
@@ -77,12 +78,9 @@ object DayTint {
     }
 }
 
-/** This palette with its background washed with the tint for [hour]. */
-fun Pal.at(hour: Float): Pal {
-    val t = DayTint.colorAt(hour)
-    val k = if (dark) 0.16f else 0.18f
-    return Pal(ColorUtils.blendARGB(bg, t, k), paper, ink, mut, rule, track, knob, red, ring, btn, btnText, dark)
-}
+/** This palette with its background washed with the tint for [hour]. Black stays black. */
+fun Pal.at(hour: Float): Pal =
+    if (dark) this else Pal(ColorUtils.blendARGB(bg, DayTint.colorAt(hour), 0.18f), paper, ink, mut, rule, track, knob, red, ring, btn, btnText, dark)
 
 /**
  * Draws the whole to-do card as one picture (a widget can't use its own fonts any other way). Everything is
@@ -331,7 +329,7 @@ object TodoArt {
         val dots = ArrayList<Float>()
         var yy = card.top + 8f
         while (yy < card.bottom) { var xx = card.left + 8f; while (xx < card.right) { dots.add(xx); dots.add(yy); xx += 14f }; yy += 14f }
-        val dp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (dark) 0x0DFFFFFF else 0x1F26251F; strokeWidth = 1.2f; strokeCap = Paint.Cap.ROUND }
+        val dp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (dark) 0x1CFFFFFF else 0x1F26251F; strokeWidth = 1.2f; strokeCap = Paint.Cap.ROUND }
         cv.drawPoints(dots.toFloatArray(), dp)
         cv.restore()
         stroke.color = if (dark) 0x40FFFFFF else 0x14000000; stroke.strokeWidth = 0.9f
