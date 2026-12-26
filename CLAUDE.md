@@ -103,3 +103,12 @@ with circles on the right and no dial ("words first").
 - Glance widgets only redraw soon after another update if their `REV` changes: use their `refreshAll`.
 - Notification numbers: 7 is the moodboard's unlock service, 8 is the Steps nudge, 9 is Work (the live card and its question). Alarm numbers: 11 Spend, 12 and 13 Work, 14 and 15 TV, 16 Film roll.
 - The pictures in the phone's widget panel (`picker_*.webp`) are drawn by `PickerPreviewTest`; redo them when a widget's look changes.
+
+## Agreed for later, only when they ask
+
+Picked by the owner on 26 December 2026, for this app and Tonight alike. Pictures first for all of them.
+
+1. True dark mode: black (#000) instead of the dark grey-brown, in the app and all ten widgets. Cards and keys stay just light enough to tell apart; the light mode stays as
+   it is. This changes the dark colours in `DESIGN.md`. Both apps change together, so they keep feeling as one. On the home screen, look at black widgets on a dark wallpaper too.
+2. The movie's own lettering (its title logo, metahub by IMDb number) instead of plain letters, where the name is written; never printed on a ticket's poster. No logo: the plain name.
+3. The play key fills up as far as it has been watched.
