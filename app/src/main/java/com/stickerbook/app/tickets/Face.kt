@@ -82,8 +82,12 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
         /** its dot grid, row by row */
         private val dots = FloatArray(COLS * ROWS * 2) { (if (it % 2 == 0) it / 2 % COLS else it / 2 / COLS) * STEP + (if (it % 2 == 0) 6f else 18f) }
 
-        /** Where the paper of a large ticket begins, on a screen whose slider lies at [bar]. */
-        fun cut(k: Card, bar: Float) = when (k.look) { Look.PASS -> bar - 364; Look.STRIP -> bar - 260; else -> bar - 216 }
+        /** Where the paper of a large ticket begins, on a screen whose slider lies at [bar]. [row]: whether the small posters of the others lie on it, 0 to 1. */
+        fun cut(k: Card, bar: Float, row: Float = 0f) = bar - when (k.look) { Look.PASS -> pass(k.bare, row); Look.STRIP -> lerp(260f, 306f, row); else -> film(k.bare, row) }
+        private fun pass(bare: Boolean, row: Float) = lerp(364f, if (bare) 389f else 377f, row)
+        private fun film(bare: Boolean, row: Float) = lerp(216f, if (bare) 262f else 246f, row)
+        /** How much closer to the edge of the paper everything on it is, to make room for that row. */
+        fun lift(k: Card, row: Float) = row * when (k.look) { Look.PASS -> if (k.bare) 2f else 14f; Look.STRIP -> 16f; else -> if (k.bare) 10f else 26f }
         fun loose(k: Card) = k.look == Look.SEEN || k.look == Look.LEFT || k.look == Look.STRIP
         /** Its paper can be pulled off. */
         fun stub(k: Card) = k.look == Look.DONE || k.look == Look.WAITING || k.look == Look.HALF || k.full
@@ -97,8 +101,8 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
         fun row(n: Int) = if (n <= 3) 72f to 124f else if (n == 4) 72f to 96f else 58f to 75f
 
         /** Where the holes of a pass are, down from the cut: the middle of each and the size, large or small. */
-        fun holes(n: Int): Pair<List<Pair<Float, Float>>, Float> {
-            val l = 20f; val top = 106f; val w = W - 40; val h = 214f; val most = 66f
+        fun holes(n: Int, row: Float = 0f): Pair<List<Pair<Float, Float>>, Float> {
+            val l = 20f; val top = 106f; val w = W - 40; val h = lerp(214f, 179f, row); val most = 66f
             val cols = (2..14).maxByOrNull { min(min(w / it, h / ceil(n / it.toFloat())), most) - it * .001f }!!; val rows = ceil(n / cols.toFloat())
             val px = min(w / cols, most * 1.06f); val py = min(h / rows, most); val x = l + (w - px * cols) / 2 + px / 2; val y = top + (h - py * rows) / 2 + py / 2
             return (0 until n).map { x + it % cols * px to y + it / cols * py } to min(px, py) * .37f
@@ -132,6 +136,8 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
 
     /** The screen in these units: its height, and where its slider lies. */
     var tall = 906f; var bar = 810f
+    /** whether the row of small posters lies on its paper, 0 to 1 */
+    var row = 0f
     var dark = false
     /** What is seen through a hole; null: a real one, for a picture that lies on something later. */
     var board: Int? = null
@@ -252,7 +258,7 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
     fun draw(cv: Canvas, k: Card, w: Float, t: Float, pics: List<Bitmap?>, mv: Moves = Moves.NONE) {
         cv.save(); cv.scale(w / W, w / W)
         val up = mv.up * (1 - t); val seed = k.key.hashCode(); val loose = loose(k); val off = mv.tear > 0 || mv.fall > 0
-        val down = mv.down.coerceAtMost(1f); val begin = if (down < 0) cut(k, bar) else lerp(bar - 364, bar - 216, down)
+        val down = mv.down.coerceAtMost(1f); val begin = if (down < 0) cut(k, bar, row) else bar - lerp(pass(k.bare, row), film(k.bare, row), down)
         val cut = lerp(lerp(begin, UP, up) - mv.lift * up, SCUT, t); val round = lerp(0f, 9f * K, t); val large = (1 - part(t, 0f, .4f)); val small = part(t, .45f, .95f)
         val h = lerp(tall + (if (off) 160f else 40f) * (1 - t), if (loose) cut else SH, t)
         val see = if (loose) 1 - part(t, .05f, .6f) else 1f; val rough = if (loose) lerp(0f, 4f * K, part(t, .1f, 1f)) else if (off) 9f else 0f
@@ -275,7 +281,8 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
             sheet(p1, cut, h, round, t, if (off) 9f else 0f, seed); fill.color = paper; fill.alpha = (see * 255).toInt(); cv.drawPath(p1, fill)
             if (large > 0) { dot.color = if (dark) 0xFFEFEDE6.toInt() else 0xFF26251F.toInt(); dot.alpha = ((if (dark) .07f else .15f) * large * see * 255).toInt(); cv.save(); cv.translate(0f, cut); cv.drawPoints(dots, 0, (((h - cut - 14f) / STEP).toInt().coerceIn(0, ROWS)) * COLS * 2, dot); cv.restore() }
             val a = large * (1 - part(mv.up, 0f, .4f))
-            when (k.look) { Look.PASS -> pass(cv, k, cut, a, b, mv); Look.STRIP -> strip(cv, k, cut, a, pics, pick, mv); else -> film(cv, k, cut, a, mv, b) }
+            val on = cut - lift(k, row)
+            when (k.look) { Look.PASS -> pass(cv, k, on, a, b, mv); Look.STRIP -> strip(cv, k, on, a, pics, pick, mv); else -> film(cv, k, on, a, mv, b) }
             if (small > 0 && !loose) tag(cv, k, cut, small)
             cv.restore()
         }
@@ -293,7 +300,7 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
     /** What the paper of a film says. */
     private fun film(cv: Canvas, k: Card, y: Float, a: Float, mv: Moves, pic: Bitmap?) {
         if (a <= .01f) return
-        bare(cv, k, y, a)
+        bare(cv, k, y + lift(k, row), a)
         fun number(n: String, sub: String) { figure(cv, n, 23f, y + 102, 64f, a); words(cv, sub, 27f, y + 131, 12f, mut, a, wide = if (playable(k)) W - 150 else W - 54) }
         fun line(t: String, one: String, two: String = "", wide: Float = W - 48) { figure(cv, t, 24f, y + 75, 28f, a, ink, -.02f, wide); words(cv, one, 25f, y + 106, 12f, mut, a, wide = W - 50); words(cv, two, 25f, y + 130, 12f, mut, a, wide = W - 50) }
         val whole = k.whole; if (whole != null) {
@@ -350,7 +357,7 @@ class Face(private val c: Context, private val zone: ZoneId = ZoneId.systemDefau
             box.right = 26 + (W - 52) * k.share.coerceIn(.02f, 1f); fill.color = red; fill.alpha = (a * 255).toInt(); cv.drawRoundRect(box, 2f, 2f, fill)
         } else words(cv, listOfNotNull(if (s.season > 0) "SEASON ${s.season}" else "SPECIALS", "${s.holes.size} OF ${s.size}", if (s.part) "PASS ${(s.from - 1) / Life.EACH + 1}" else if (playable(k) && s.minutes > 0) ends(s.minutes) else null).joinToString(" · "), 27f, y + 80 + dy, 12f, mut, a, wide = W - 140)
         if (playable(k)) key(k).let { (x, d, r) -> key(cv, x, y + d, r, mv.press, a, if (k.left > 0) k.share else 1f) }
-        val (at, r) = holes(s.size); val fig = min(15f, r * .7f)
+        val (at, r) = holes(s.size, row); val fig = min(15f, r * .7f)
         for (i in at.indices) {
             val e = s.from + i; val (x, d) = at[i]; val moving = mv.hole == e
             val open = if (e in mv.veil) 0f else if (moving) mv.punch.coerceAtMost(.35f) / .35f else if (e in s.holes) 1f else 0f

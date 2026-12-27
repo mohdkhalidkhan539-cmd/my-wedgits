@@ -251,9 +251,9 @@ private fun Clock(deck: Deck) {
 @Composable
 private fun Under(g: Deck.Ghost, deck: Deck, p: Plan) {
     val c = LocalContext.current; val k = g.card; val face = remember { Face(c) }; val bg = Bg.toArgb(); val dark = !Tone.light; val pics = if (k == null) emptyList() else posters(k, p.tw.toInt()); val way = deck.way
-    Box(Modifier.fillMaxSize().graphicsLayer { translationX = -deck.slide.value * way * size.width * .3f }.drawBehind {
-        if (k != null) { face.tall = p.tall; face.bar = p.bar; face.dark = dark; face.board = bg; drawIntoCanvas { face.draw(it.nativeCanvas, k, p.tw, 0f, pics, Moves(up = g.up, pick = deck.picks[k.key] ?: -1)) } }
-    })
+    Box(Modifier.fillMaxSize().graphicsLayer { translationX = -deck.slide.value * way * size.width * .3f }) { Box(Modifier.fillMaxSize().drawBehind {
+        if (k != null) { face.row = deck.rows[g.tab].value; face.tall = p.tall; face.bar = p.bar; face.dark = dark; face.board = bg; drawIntoCanvas { face.draw(it.nativeCanvas, k, p.tw, 0f, pics, Moves(up = g.up, pick = deck.picks[k.key] ?: -1)) } }
+    }); if (g.up == 0f) OthersRow(deck.piles[g.tab], g.tab, deck, p) }
 }
 
 /** NOW, NEXT, SEASONS and SEEN; in the overview it follows along and jumps there. */
@@ -272,7 +272,7 @@ private fun Bar(deck: Deck, p: Plan, buzz: (Buzz) -> Unit, onAdd: () -> Unit) {
                     Box(Modifier.width(room * share[i]).height(52.dp).clickable(remember { MutableInteractionSource() }, null) {
                         buzz(Buzz.Tick)
                         if (deck.zoom.value > .6f) { val at = deck.sheet.lines.indexOfFirst { it.tab == i }; if (at >= 0) deck.jump(at) else { deck.pick(i); deck.close() } }
-                        else if (i == deck.tab) deck.pos[i].to(deck.scope, 0f, Deck.SLIDE) else deck.pick(i)
+                        else if (i == deck.tab) { deck.rolling = false; deck.pos[i].to(deck.scope, 0f, Deck.SLIDE) } else deck.pick(i)
                     }.semantics { role = Role.Tab; selected = i == lit }.testTag("tab$i"), contentAlignment = Alignment.Center) { Text(t, style = mono(10.5f, if (i == lit) Ink else Mut, .06f), maxLines = 1, softWrap = false) }
                 }
             }
@@ -305,6 +305,8 @@ private fun Stack(cards: List<Card>, tab: Int, deck: Deck, p: Plan, desk: Desk, 
     val pos = deck.pos[tab]; val d = LocalDensity.current; val scope = deck.scope
     val first by remember { derivedStateOf { floor(pos.value + .001f).toInt().coerceAtLeast(0) } }
     val list by rememberUpdatedState(cards)
+    // the small posters of the others make room for themselves when a second ticket comes
+    val many = cards.size > 1; remember { deck.rows[tab].value = if (many) 1f else 0f }; LaunchedEffect(many) { val to = if (many) 1f else 0f; if (deck.rows[tab].value != to) deck.rows[tab].to(scope, to, Deck.FLIP) }
     // the ticket that fills the screen gets a sharp poster, then the ones beside it; never while something moves
     val c = LocalContext.current; val rest by remember { derivedStateOf { deck.index } }
     LaunchedEffect(tab, cards.getOrNull(rest)?.key, cards.size) {
@@ -345,8 +347,9 @@ private fun Stack(cards: List<Card>, tab: Int, deck: Deck, p: Plan, desk: Desk, 
         awaitEachGesture {
             val down = awaitFirstDown(); if (deck.zoom.value > .02f || deck.fall.value > 0f) return@awaitEachGesture
             val k = list.getOrNull(pos.value.roundToInt()) ?: return@awaitEachGesture
-            val cut = p.cut(k); val x = down.position.x / p.u; val y = down.position.y / p.u - cut; val slop = viewConfiguration.touchSlop; val open = deck.turned; val way = (cut - Face.UP) * p.u // from the poster's edge to where the paper goes
-            val key = !open && Face.playable(k) && Face.key(k).let { (a, b, r) -> dist(x, y, a, b) < r + 10 }
+            val row = deck.rows[tab].value; val cut = p.cut(k, row); val x = down.position.x / p.u; val y = down.position.y / p.u - cut + Face.lift(k, row); val slop = viewConfiguration.touchSlop; val open = deck.turned; val way = (cut - Face.UP) * p.u // from the poster's edge to where the paper goes
+            val small = !open && row > .5f && Others.on(down.position.y / p.u, p.bar); val from = deck.along(tab) // on the row of small posters
+            val key = !open && !small && Face.playable(k) && Face.key(k).let { (a, b, r) -> dist(x, y, a, b) < r + 10 }
             val stub = !open && y > -30 && Face.stub(k)
             if (key) { deck.press.to(scope, 1f, press); buzz(Buzz.Tap) }
             var mode = 0; val start = pos.value; val track = VelocityTracker(); track.addPosition(down.uptimeMillis, down.position); var ticks = 0; var far = Offset.Zero
@@ -356,10 +359,12 @@ private fun Stack(cards: List<Card>, tab: Int, deck: Deck, p: Plan, desk: Desk, 
                 track.addPosition(c.uptimeMillis, c.position); far = c.position - down.position
                 if (!c.pressed) break
                 if (mode == 0 && far.getDistance() > slop) {
-                    mode = if (open) (if (abs(far.y) > abs(far.x)) 4 else 3) else if (abs(far.x) > abs(far.y)) 1 else if (far.y > 0) (if (stub) 2 else 3) else 4
+                    mode = if (open) (if (abs(far.y) > abs(far.x)) 4 else 3) else if (abs(far.x) > abs(far.y)) (if (small) 5 else 1) else if (far.y > 0) (if (stub) 2 else 3) else 4
+                    if (mode == 1) deck.rolling = false; if (mode == 5) { ticks = from.roundToInt(); deck.roll.value = from; deck.rolling = true }
                     if (mode == 2 || mode == 4) buzz(Buzz.Lift); if (key) deck.press.to(scope, 0f, press)
                 }
                 if (mode == 1) { var q = start - (far.x - slop * (if (far.x > 0) 1 else -1)) / p.wide; val end = (list.size - 1).toFloat(); if (q < 0) q *= .3f else if (q > end) q = end + (q - end) * .3f; pos.value = q; c.consume() }
+                if (mode == 5) { var q = from - (far.x - slop * (if (far.x > 0) 1 else -1)) / (Others.STEP * p.u); val end = (list.size - 1).toFloat(); if (q < 0) q *= .3f else if (q > end) q = end + (q - end) * .3f; deck.roll.value = q; val n = q.roundToInt(); if (n != ticks) { ticks = n; buzz(Buzz.Tick) }; c.consume() }
                 if (mode == 2) { val pull = ((far.y - slop) / (120 * p.u)).coerceIn(0f, 1f); deck.tear.value = pull; val n = (pull * 9).toInt(); if (n != ticks) { ticks = n; buzz(Buzz.Tick) }; c.consume() }
                 if (mode == 4) { val q = (if (open) 1f else 0f) - (far.y + (if (far.y < 0) slop else -slop)) / way; deck.turn.value = if (q > 1) 1 + (q - 1) * .15f else q.coerceAtLeast(0f); c.consume() }
             }
@@ -368,17 +373,19 @@ private fun Stack(cards: List<Card>, tab: Int, deck: Deck, p: Plan, desk: Desk, 
             when (mode) {
                 0 -> when {
                     open -> { buzz(Buzz.Lift); deck.turn.to(scope, 0f, Deck.FLIP) }
+                    small -> Others.at(x, from, list.size)?.let { i -> if (i != pos.value.roundToInt() || deck.rolling) { buzz(Buzz.Tick); deck.roll(i) } }
                     key -> desk.play(k)
                     k.look == Look.ADVANCE && y > 40 && x > Face.REMIND.left - 8 -> { buzz(Buzz.Tick); desk.remind(k, !k.remind) }
                     k.look == Look.ADVANCE && y > 40 -> { buzz(Buzz.Tick); desk.out(k) }
                     k.look == Look.STRIP && film(k, x, y) != null -> { buzz(Buzz.Tick); deck.choose(k, film(k, x, y)!!) }
-                    k.look == Look.PASS && hit(k, x, y) != null -> hit(k, x, y)!!.let { e -> val on = e !in k.pass!!.holes; buzz(if (on) Buzz.Tap else Buzz.Tick); deck.hole = e; deck.punch.value = if (on) 0f else 1f; if (on) deck.punch.to(scope, 1f, tween(720, easing = LinearEasing)) { deck.hole = 0 } else deck.hole = 0; desk.hole(k.pass.show, k.pass.season, e, on) }
+                    k.look == Look.PASS && hit(k, x, y, row) != null -> hit(k, x, y, row)!!.let { e -> val on = e !in k.pass!!.holes; buzz(if (on) Buzz.Tap else Buzz.Tick); deck.hole = e; deck.punch.value = if (on) 0f else 1f; if (on) deck.punch.to(scope, 1f, tween(720, easing = LinearEasing)) { deck.hole = 0 } else deck.hole = 0; desk.hole(k.pass.show, k.pass.season, e, on) }
                     else -> { buzz(Buzz.Lift); deck.turn.to(scope, 1f, Deck.FLIP) }
                 }
                 1 -> { val speed = -v.x / p.wide; val to = (if (abs(speed) > .55f) (if (speed > 0) floor(pos.value) + 1 else kotlin.math.ceil(pos.value) - 1) else pos.value.roundToInt().toFloat()).coerceIn(start.roundToInt() - 1f, start.roundToInt() + 1f).coerceIn(0f, (list.size - 1).toFloat()); if (to != start) buzz(Buzz.Tick); pos.to(scope, to, Deck.SLIDE, speed) }
+                5 -> { val speed = -v.x / (Others.STEP * p.u); deck.roll((deck.roll.value + speed * .22f).roundToInt().coerceIn(0, (list.size - 1).coerceAtLeast(0)), speed.coerceIn(-30f, 30f)) }
                 2 -> if (deck.tear.value > .6f || (deck.tear.value > .25f && v.y > 900 * p.d)) tear(k) else deck.tear.to(scope, 0f, Deck.BACK)
                 4 -> { val speed = -v.y / way; deck.turn.to(scope, if (abs(speed) > .8f) (if (speed > 0) 1f else 0f) else if (deck.turn.value > (if (open) .7f else .3f)) 1f else 0f, Deck.FLIP, speed.coerceIn(-8f, 8f)) }
-                else -> { if (pos.value != pos.value.roundToInt().toFloat()) pos.to(scope, pos.value.roundToInt().toFloat().coerceIn(0f, (list.size - 1f).coerceAtLeast(0f)), Deck.SLIDE); if (deck.tear.value > 0f) deck.tear.to(scope, 0f, Deck.BACK); if (deck.turn.value != 0f && deck.turn.value != 1f && !deck.turn.moving) deck.turn.to(scope, if (open) 1f else 0f, Deck.FLIP) }
+                else -> { if (mode == -1 && deck.rolling && !deck.roll.moving) deck.roll(deck.roll.value.roundToInt().coerceIn(0, (list.size - 1).coerceAtLeast(0))) else if (pos.value != pos.value.roundToInt().toFloat()) pos.to(scope, pos.value.roundToInt().toFloat().coerceIn(0f, (list.size - 1f).coerceAtLeast(0f)), Deck.SLIDE); if (deck.tear.value > 0f) deck.tear.to(scope, 0f, Deck.BACK); if (deck.turn.value != 0f && deck.turn.value != 1f && !deck.turn.moving) deck.turn.to(scope, if (open) 1f else 0f, Deck.FLIP) }
             }
         }
     }
@@ -388,10 +395,11 @@ private fun Stack(cards: List<Card>, tab: Int, deck: Deck, p: Plan, desk: Desk, 
         Box(Modifier.fillMaxWidth().height(with(d) { (p.barTop - 6 * p.d).toDp() }).then(finger).testTag("pile").semantics {
             val k = cards.getOrNull(deck.index); contentDescription = if (k == null) "No tickets" else spoken(k); stateDescription = if (k == null) "" else "${deck.index + 1} / ${cards.size}"; onClick("Pull up the paper") { deck.turn.to(scope, if (deck.turned) 0f else 1f, Deck.FLIP); true }
         })
+        if (cards.isNotEmpty()) OthersRow(cards, tab, deck, p)
         // what is written on the paper once it's up
         val up by remember { derivedStateOf { deck.turned } }; val keys = WindowInsets.ime
         cards.getOrNull(deck.index)?.takeIf { up }?.let { k -> key(k.key) {
-            Box(Modifier.graphicsLayer { val t = deck.turn.value; translationY = (Face.UP + (1 - t) * (p.cut(k) - Face.UP) - lift(p, keys.getBottom(this).toFloat()) * t) * p.u; alpha = part(t, .45f, 1f) * (1 - part(deck.zoom.value, 0f, .3f)) }.fillMaxWidth().height(with(d) { (p.barTop - 10 * p.d - Face.UP * p.u).toDp() })) { Back(k, p, desk, buzz, deck, way = (p.cut(k) - Face.UP) * p.u) { deck.turn.to(scope, 0f, Deck.FLIP) } }
+            Box(Modifier.graphicsLayer { val t = deck.turn.value; translationY = (Face.UP + (1 - t) * (p.cut(k, deck.rows[tab].value) - Face.UP) - lift(p, keys.getBottom(this).toFloat()) * t) * p.u; alpha = part(t, .45f, 1f) * (1 - part(deck.zoom.value, 0f, .3f)) }.fillMaxWidth().height(with(d) { (p.barTop - 10 * p.d - Face.UP * p.u).toDp() })) { Back(k, p, desk, buzz, deck, way = (p.cut(k, deck.rows[tab].value) - Face.UP) * p.u) { deck.turn.to(scope, 0f, Deck.FLIP) } }
         } }
     }
 }
@@ -402,7 +410,7 @@ private fun lift(p: Plan, keys: Float) = (Face.UP + 420 - (p.high - keys) / p.u)
 private fun film(k: Card, x: Float, y: Float): Int? { val (w, step) = Face.row(k.strip.size); val i = floor((x - 26 + (step - w) / 2) / step).toInt(); return i.takeIf { it in k.strip.indices && y in 68f..226f } }
 private fun dist(x: Float, y: Float, a: Float, b: Float) = kotlin.math.hypot(x - a, y - b)
 /** The hole under a finger. */
-private fun hit(k: Card, x: Float, y: Float): Int? { val s = k.pass ?: return null; val (at, r) = Face.holes(s.size); val i = at.indices.minByOrNull { dist(x, y, at[it].first, at[it].second) } ?: return null; return (s.from + i).takeIf { dist(x, y, at[i].first, at[i].second) < r * 1.45f } }
+private fun hit(k: Card, x: Float, y: Float, row: Float): Int? { val s = k.pass ?: return null; val (at, r) = Face.holes(s.size, row); val i = at.indices.minByOrNull { dist(x, y, at[it].first, at[it].second) } ?: return null; return (s.from + i).takeIf { dist(x, y, at[i].first, at[i].second) < r * 1.45f } }
 internal fun spoken(k: Card) = k.title + if (k.whole != null && k.look != Look.LEFT) ", all ${k.whole.episodes} episodes seen" + (if (k.full) ", pull the paper to tear it" else "") else when (k.look) {
     Look.WAITING -> ", not used yet"; Look.ADVANCE -> ", comes out in ${k.toGo} days"; Look.HALF -> ", ${k.left} minutes left"; Look.DONE -> ", pull the stub to tear it"; Look.SEEN -> ", ticket ${k.no}"
     Look.PASS -> ", season ${k.pass!!.season}, ${k.pass.holes.size} of ${k.pass.size}"; Look.STRIP -> ", " + k.strip.joinToString { it.title }; Look.LEFT -> ", given up"
@@ -437,7 +445,7 @@ private fun One(k: Card, i: Int, pos: Glide, deck: Deck, p: Plan, veil: Set<Int>
         scaleX = s; scaleY = s; alpha = a.coerceIn(0f, 1f)
         translationX = tx - p.pad; translationY = tc - p.pad + (s - 1) * Face.PIVOT * p.u
     }.drawBehind {
-        face.board = bg; face.dark = dark; face.tall = p.tall; face.bar = p.bar; face.now = time; face.letters = letters; val m = p.mix(deck.zoom.value)
+        face.board = bg; face.dark = dark; face.tall = p.tall; face.bar = p.bar; face.row = deck.rows[deck.tab.coerceAtLeast(0)].value; face.now = time; face.letters = letters; val m = p.mix(deck.zoom.value)
         val pick = if (k.look == Look.STRIP) deck.film(k) else -1
         val mv = if (front()) deck.turn.value.let { up -> Moves(deck.tear.value, deck.fall.value, deck.press.value, deck.hole, deck.punch.value, veil, up, if (up > 0f) lift(p, keys.getBottom(this).toFloat()) else 0f, deck.deal.value, pick, deck.pickWas, deck.pick.value, if (k.whole != null && deck.held?.key == k.whole.key && deck.deal.value < 1f) smooth(part(deck.deal.value, 0f, 1f)) else -1f) } else Moves(veil = veil, pick = pick)
         drawIntoCanvas { cv ->

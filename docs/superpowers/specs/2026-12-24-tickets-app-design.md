@@ -26,6 +26,11 @@ The owner didn't like the first one on their phone: the name twice, dark fog ove
 - The widget is one such ticket.
 - Build 92: no white paper but the app's own grey with its dots. Tonight went back to the look it had before the tickets (its version 25).
 
+## Small posters below (build 97)
+
+The owner loved the large tickets but missed seeing what else there is. From three drawings (small posters above the slider, thin slices, tickets sticking up from the bottom edge) they chose the first.
+A tap brings that ticket, sliding along goes past many. It is not there while paper is pulled up, torn off or coming in, nor for a ticket that is alone.
+
 ## Decided against
 
 Stars and stamps (the owner took them out), one list of best films across genres (every movie is made for something else), one app for both.

@@ -74,6 +74,8 @@ with circles on the right and no dial ("words first").
   has none. `Sharp.kt` fetches a sharp copy of a poster for the full screen, only if it's the same picture (the
   sizes at metahub are sometimes different posters). The widget is one ticket too (`TicketArt.kt`). Everything that moves in the app is in
   `Deck.kt`; movement has to stay smooth ("non negotiable" for the owner), so nothing is measured or loaded while something moves.
+- Under a large ticket lies a row of small posters with everything else on its pile (`Others.kt`; the owner picked it from three drawings). It lies still on the screen while tickets pass above it, moves
+  by itself when slid along (`Deck.roll`) and only then brings the large one, so no large poster is loaded for tickets that merely pass. One ticket alone has no row and more room (`Face.cut`, `Face.lift`, `Deck.rows`).
 - A movie's own lettering (`tickets/Lettering.kt`; title logos of metahub by IMDb number) stands in place of its name on a ticket's paper, never on the poster. In its own
   colours if they can be read there, else in ink, else the plain name. It is fetched only while nothing moves. Tonight has a copy of the same rule: change both.
 - Movies and TV shows can be hidden from the moodboard (its settings, `LibraryData.hideFilms`): they stay in the library and in Tickets. Ask `LibraryData.shows`.

@@ -112,6 +112,11 @@ class BoxPreviewTest {
     fun dark() = screen(true) { deck, shot -> save(side(listOf(shot { }, shot { deck.pick(2) }, shot { deck.pick(3); deck.zoom.value = 1f })), "box-9-dark") }
 
     @Test
+    fun others() = screen(true) { deck, shot ->
+        save(side(listOf(shot { deck.pick(3); deck.pos[3].value = 3f }, shot { deck.rolling = true; deck.roll.value = 4.5f }, shot { deck.rolling = false; deck.zoom.value = .1f }, shot { deck.zoom.value = 0f; deck.turn.value = .2f }, shot { deck.turn.value = 0f; deck.rows[3].value = 0f })), "box-15-others")
+    }
+
+    @Test
     fun ownLettering() {
         val colors = listOf(0xFFFFFFFF.toInt(), 0xFFD8472B.toInt(), 0xFF2F8F5B.toInt())
         class Own : NoDesk() { override suspend fun letters(k: Card) = k.strip.isEmpty() && Lettering.keep(ctx, k, MadeUp.letters(k.title, colors[k.title.length % 3])) }

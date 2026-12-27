@@ -50,7 +50,7 @@ class Plan(val wide: Float, val high: Float, val top: Float, bottom: Float, val 
     val u = wide / Face.W
     val tall = high / u; val bar = barTop / u
     val tw = wide
-    fun cut(k: Card) = Face.cut(k, bar)
+    fun cut(k: Card, row: Float) = Face.cut(k, bar, row)
     /** the room around a ticket that its shadow needs */
     val pad = 24 * u
     val side = 20 * d; val gap = 12 * d; val rowGap = 16 * d
@@ -107,6 +107,15 @@ class Deck(val scope: CoroutineScope, val grid: LazyListState) {
     var tab by mutableIntStateOf(-1)
     /** which ticket of each pile is on top */
     val pos = List(4) { Glide() }
+    /** whether the small posters lie under each pile, 0 to 1: one ticket by itself has none */
+    val rows = List(4) { Glide() }
+    /** Where that row is while it goes its own way: under a finger, and until the large ticket has caught up. */
+    val roll = Glide(); var rolling by mutableStateOf(false)
+    fun along(i: Int) = if (rolling && i == tab) roll.value else pos[i].value
+    private fun settle() { if (!roll.moving && !pos[tab].moving) rolling = false }
+    /** The row glides to this ticket, and the large one follows. */
+    fun roll(i: Int, velocity: Float = 0f) { if (!rolling) { roll.value = pos[tab].value; rolling = true }; roll.to(scope, i.toFloat(), SLIDE, velocity) { settle() }; if (i.toFloat() != pos[tab].value || pos[tab].moving) go(i) { settle() } }
+    val busy get() = pos.any { it.moving } || rolling || zoom.moving || turn.moving || deal.moving || slide.moving || fall.moving
     /** 0: one large ticket. 1: all of them. */
     val zoom = Glide()
     var held by mutableStateOf<Held?>(null)
@@ -119,7 +128,7 @@ class Deck(val scope: CoroutineScope, val grid: LazyListState) {
     /** the film of a marathon that is large; it changes places with the one before it */
     val picks = mutableStateMapOf<String, Int>(); val pick = Glide(1f); var pickWas by mutableIntStateOf(-1)
     /** the pile that was there before slides away under the new one */
-    data class Ghost(val card: Card?, val up: Float)
+    data class Ghost(val card: Card?, val up: Float, val tab: Int)
     var ghost by mutableStateOf<Ghost?>(null); val slide = Glide(1f)
     /** something with its own upper edge lies over everything: whether the clock has to be dark there */
     var above by mutableStateOf<Boolean?>(null)
@@ -140,7 +149,7 @@ class Deck(val scope: CoroutineScope, val grid: LazyListState) {
 
     /** Puts this ticket on top of its pile. */
     fun focus(k: Card): Boolean {
-        for (i in 0..3) { val n = piles[i].indexOfFirst { p -> p.key == k.key || p.strip.any { it.key == k.key } }; if (n >= 0) { way = 0; if (held?.tab != i) held = null; tab = i; pos[i].value = n.toFloat(); return true } }
+        for (i in 0..3) { val n = piles[i].indexOfFirst { p -> p.key == k.key || p.strip.any { it.key == k.key } }; if (n >= 0) { way = 0; rolling = false; if (held?.tab != i) held = null; tab = i; pos[i].value = n.toFloat(); return true } }
         return false
     }
 
@@ -164,13 +173,13 @@ class Deck(val scope: CoroutineScope, val grid: LazyListState) {
     /** Another pile, from the side its name is on. */
     fun pick(i: Int) {
         if (i == tab) return
-        way = if (i > tab) 1 else -1; if (zoom.value == 0f && tab >= 0) { ghost = Ghost(card, turn.value.coerceIn(0f, 1f)); slide.value = 0f; slide.to(scope, 1f, PAGE) { ghost = null } }
-        held = null; turn.value = 0f; tear.value = 0f; fall.value = 0f; tab = i
+        way = if (i > tab) 1 else -1; if (zoom.value == 0f && tab >= 0) { ghost = Ghost(card, turn.value.coerceIn(0f, 1f), tab); slide.value = 0f; slide.to(scope, 1f, PAGE) { ghost = null } }
+        held = null; rolling = false; turn.value = 0f; tear.value = 0f; fall.value = 0f; tab = i
     }
     fun film(k: Card) = picks[k.key]?.coerceIn(k.strip.indices) ?: k.strip.lastIndex
     fun choose(k: Card, i: Int) { val was = film(k); if (i == was) return; pickWas = was; picks[k.key] = i; pick.value = 0f; pick.to(scope, 1f, tween(260)) }
     /** To a ticket of this pile: near ones glide by, far ones are skipped. */
-    fun go(i: Int) { val q = pos[tab]; if (abs(q.value - i) > 4) q.value = if (i > q.value) i - 3f else i + 3f; q.to(scope, i.toFloat(), SLIDE) }
+    fun go(i: Int, done: () -> Unit = {}) { val q = pos[tab]; if (abs(q.value - i) > 4) q.value = if (i > q.value) i - 3f else i + 3f; q.to(scope, i.toFloat(), SLIDE, done = done) }
     fun jump(line: Int) { scope.launch { grid.animateScrollToItem(line) } }
 
     fun open(k: Card) { if (!focus(k)) return; close() }

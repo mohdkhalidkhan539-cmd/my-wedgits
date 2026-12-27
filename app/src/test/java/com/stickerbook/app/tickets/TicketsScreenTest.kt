@@ -86,6 +86,22 @@ class TicketsScreenTest {
     }
 
     @Test
+    fun theSmallPostersBelowBringTheirTicket() = screen {
+        val p = Plan(390f, 844f, 0f, 0f, 1f); val y = (p.bar - Others.UP) * p.u; fun x(q: Int) = Others.x(q.toFloat()) * p.u
+        ui.onNodeWithTag("tab3").performClick(); rest(); count("1 / 7"); ui.onNodeWithTag("row3").assertExists()
+        pile { click(Offset(x(2), y)) }; count("3 / 7")
+        pile { click(Offset(x(-1), y)) }; count("2 / 7")
+        // the one in the middle is there already: nothing opens
+        pile { click(Offset(x(0), y)) }; count("2 / 7"); assertTrue(ui.onAllNodesWithTag("thought").fetchSemanticsNodes().isEmpty())
+        // sliding along it goes past several at once, and stops at the end
+        pile { down(Offset(300f, y)); for (i in 1..10) moveBy(Offset(-18f, 0f), 30); move(200); up() }; assertTrue("several on", (4..6).any { n -> runCatching { count("$n / 7") }.isSuccess })
+        pile { down(Offset(350f, y)); for (i in 1..12) moveBy(Offset(-28f, 0f), 16); up() }; rest(); count("7 / 7")
+        // the large one takes the row along, and the paper can be pulled up from the row too
+        pile { down(Offset(100f, 300f)); for (i in 1..8) moveBy(Offset(26f, 0f), 16); up() }; count("6 / 7")
+        pile { down(Offset(200f, y)); for (i in 1..12) moveBy(Offset(0f, -30f), 16); up() }; ui.onNodeWithTag("thought").assertExists()
+    }
+
+    @Test
     fun pinchingInShowsAllOfThemAndATapBringsOneBack() = screen {
         ui.onNodeWithTag("tab1").performClick(); rest(); pinch(260f, 60f)
         assertTrue("one is gone", ui.onAllNodesWithTag("pile").fetchSemanticsNodes().isEmpty()); ui.onNodeWithTag("tab0").performClick(); rest()
@@ -132,8 +148,8 @@ class TicketsScreenTest {
 
     @Test
     fun punchingAnEpisodeAndGivingUp() = screen {
-        ui.onNodeWithTag("tab2").performClick(); rest(); repeat(2) { pile { down(Offset(300f, 300f)); for (i in 1..8) moveBy(Offset(-26f, 0f), 16); up() } }; val (at, _) = Face.holes(25); val p = Plan(390f, 844f, 0f, 0f, 1f); val (x, y) = at[5]
-        pile { click(Offset(x * p.u, (p.bar - 364 + y) * p.u)) }; assertTrue(TicketStore.state.value!!.shows.first { it.id == "imdb:tt7" }.hand["1:31"]!! > 0)
+        ui.onNodeWithTag("tab2").performClick(); rest(); repeat(2) { pile { down(Offset(300f, 300f)); for (i in 1..8) moveBy(Offset(-26f, 0f), 16); up() } }; val (at, _) = Face.holes(25, 1f); val p = Plan(390f, 844f, 0f, 0f, 1f); val (x, y) = at[5]
+        pile { click(Offset(x * p.u, (p.bar - 377 - 14 + y) * p.u)) }; assertTrue(TicketStore.state.value!!.shows.first { it.id == "imdb:tt7" }.hand["1:31"]!! > 0)
         ui.onNodeWithTag("tab0").performClick(); rest(); pile { click(Offset(120f, 300f)) }; ui.onNodeWithTag("GIVE UP").performClick(); rest(2000)
         assertTrue(TicketStore.state.value!!.films["moon"]!!.gaveUp > 0); assertTrue(ui.onAllNodesWithText("Copper Moon").fetchSemanticsNodes().isEmpty())
     }
