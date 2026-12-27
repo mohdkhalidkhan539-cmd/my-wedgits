@@ -65,9 +65,13 @@ object Shuffler {
         else -> if (d.collections.any { it.id == src }) d.inCol(src) else d.inCurrent()
     }
 
+    /** What is on today or tomorrow is shown by itself. */
+    fun dated(c: Context, d: com.stickerbook.app.data.LibraryData) = com.stickerbook.app.dates.Dated.first(d, com.stickerbook.app.todo.TodoStore.load(c), java.time.LocalDateTime.now())
+
     /** Chooses a different sticker (no redraw). */
     suspend fun pick(c: Context): String? {
         val d = Library.readFresh(c)
+        dated(c, d)?.let { s -> prefs(c).edit().putString("current", s.id).apply(); return s.id }
         val pool = pool(c, d)
         val now = currentId(c)
         val pick = pool.filter { it.id != now }.randomOrNull() ?: pool.firstOrNull()
@@ -93,7 +97,7 @@ object Shuffler {
         val d = Library.readFresh(c)
         val pool = pool(c, d)
         val now = currentId(c)
-        if (now == null || pool.none { it.id == now }) shuffle(c) else StickerWidget.refreshAll(c)
+        if (now == null || pool.none { it.id == now } || dated(c, d) != null) shuffle(c) else StickerWidget.refreshAll(c)
     }
 }
 

@@ -106,5 +106,10 @@ with circles on the right and no dial ("words first").
   in `SmallPreviewTest`. A tap opens the widget's screen, except Work (starts and stops), the keys of Music and Vinyl, and TV.
 - Widget pictures are drawn at the size `widget/Crisp.kt` gives: finer than the screen, but under Android's limit.
 - Glance widgets only redraw soon after another update if their `REV` changes: use their `refreshAll`.
-- Notification numbers: 7 is the moodboard's unlock service, 8 is the Steps nudge, 9 is Work (the live card and its question). Alarm numbers: 11 Spend, 12 and 13 Work, 14 and 15 TV, 16 Film roll.
+- Dates (`dates/`, design: `docs/superpowers/specs/2026-12-27-dates-and-tasks-design.md`): one shared photo is read on the phone (`Reader.kt`, offline), shared words by `Finder.kt` alone (tests in `FinderLogicTest`;
+  rather no date than a wrong one). With a date the sheet asks (`FoundSheet.kt`); KEEP makes a sticker with a label (`DateTag.kt`) and its task at once. The task leads: `Dated.follow` changes the label when the
+  task changes, and takes it off when the task is thrown away before its day. The moodboard widget shows by itself what is on today or tomorrow (`Dated.first`).
+- A task holds a time, a reminder, steps, a note, a photo (`files/tasks/`, left out of Google's backup) and a sticker. When it reminds is worked out in `Remind` (tests in `RemindLogicTest`), by an exact alarm.
+  On the Tasks widget steps and notes are written out only when no other task has to make room for them.
+- Notification numbers: 7 is the moodboard's unlock service, 8 is the Steps nudge, 9 is Work (the live card and its question), 10 Tickets, 11 a task's reminder (tagged with its id). Alarm numbers: 11 Spend, 12 and 13 Work, 14 and 15 TV, 16 Film roll, 17 Tickets, 18 task reminders.
 - The pictures in the phone's widget panel (`picker_*.webp`) are drawn by `PickerPreviewTest`; redo them when a widget's look changes.

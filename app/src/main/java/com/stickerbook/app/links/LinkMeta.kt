@@ -72,6 +72,14 @@ object LinkMeta {
     /** The same for a film's or a shop's page: some apps share those as a picture with the link beside it. */
     fun pageIn(text: String?): String? = parseUrl(text)?.takeIf { isMovie(it) || Shop.name(it) != null }
 
+    /** A message rather than a link: no link in it, or a link beside something with a day and a time (an invitation with its map). */
+    fun isWords(text: String?): Boolean {
+        if (text.isNullOrBlank()) return false
+        if (parseUrl(text) == null) return true
+        if (pageIn(text) != null) return false
+        return com.stickerbook.app.dates.Finder.text(text.replace(Regex("""https?://\S+"""), " "), java.time.LocalDateTime.now())?.time != null
+    }
+
     /** A page's title, unless it's only the title of a "checking your browser" or error page. */
     fun usableTitle(t: String?): String? = t?.trim()?.takeIf {
         it.isNotEmpty() && !Regex("""^(just a moment|attention required|access denied|robot check|are you a robot|403|404|429|503|error)\b""", RegexOption.IGNORE_CASE).containsMatchIn(it)

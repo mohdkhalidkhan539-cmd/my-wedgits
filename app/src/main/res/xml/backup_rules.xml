@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Google's backup allows an app 25 MB and saves nothing if there is more: the film's photos stay out, so the rest is still saved. Moving to a new phone by cable or Wi-Fi takes everything along. -->
+<!-- Google's backup allows an app 25 MB and saves nothing if there is more: the photos of the film and of tasks stay out, so the rest is still saved. Moving to a new phone by cable or Wi-Fi takes everything along. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="film/" />
+        <exclude domain="file" path="tasks/" />
     </cloud-backup>
 </data-extraction-rules>

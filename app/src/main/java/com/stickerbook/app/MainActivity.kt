@@ -26,11 +26,11 @@ class MainActivity : ComponentActivity() {
     private var cameraUri: Uri? = null
 
     private val pickPhotos = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris ->
-        vm.add(uris)
+        if (uris.size == 1) vm.receive(uris[0]) else vm.add(uris)
     }
     private val takePhoto = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val u = cameraUri
-        if (ok && u != null) vm.add(listOf(u))
+        if (ok && u != null) vm.receive(u)
     }
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     // backup: you choose where the .zip goes (Drive, Downloads…) and which one to restore
@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
                     val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
                     runCatching { saveBackup.launch("Stickerbook backup $day.zip") }.onFailure { vm.showToast("No app can save files here", null) }
                 },
+                onRemind = { if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) },
                 onRestore = {
                     runCatching { openBackup.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }.onFailure { vm.showToast("No app can open files here", null) }
                 },
@@ -74,6 +75,8 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) handleShare(intent)
         lifecycleScope.launch { if (Shuffler.hasWidgets(applicationContext)) Shuffler.schedule(applicationContext) }
     }
+
+    override fun onResume() { super.onResume(); vm.today = java.time.LocalDate.now() }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
@@ -95,8 +98,9 @@ class MainActivity : ComponentActivity() {
         if (beside != null) vm.addLink(beside) else when (i.action) {
             Intent.ACTION_SEND -> if (i.type?.startsWith("text/") == true) {
                 // a link shared from Chrome, YouTube, Instagram…
-                vm.addLink(i.getStringExtra(Intent.EXTRA_TEXT) ?: i.getStringExtra(Intent.EXTRA_SUBJECT))
-            } else IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java)?.let { vm.add(listOf(it)) }
+                val words = i.getStringExtra(Intent.EXTRA_TEXT) ?: i.getStringExtra(Intent.EXTRA_SUBJECT)
+                if (LinkMeta.isWords(words)) vm.receiveWords(words!!) else vm.addLink(words)
+            } else IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java)?.let { vm.receive(it) }
             Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(i, Intent.EXTRA_STREAM, Uri::class.java)?.let { vm.add(it) }
         }
         i.action = null

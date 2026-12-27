@@ -1,5 +1,14 @@
 package com.stickerbook.app.ui
 
+import com.stickerbook.app.dates.Dated
+import com.stickerbook.app.dates.Finder
+import com.stickerbook.app.dates.Glow
+import com.stickerbook.app.dates.Kind
+import com.stickerbook.app.dates.Plan
+import com.stickerbook.app.dates.Reader
+import com.stickerbook.app.dates.Shared
+import kotlinx.coroutines.withTimeoutOrNull
+import java.time.LocalDateTime
 import android.app.Application
 import android.content.ContentValues
 import android.content.Intent
@@ -51,7 +60,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** One photo waiting for, or going through, the cutter. */
-class Task(val id: String, val uri: Uri, val collection: String) {
+class Task(val id: String, val uri: Uri, val collection: String, val plan: Plan? = null) {
     var thumb by mutableStateOf<ImageBitmap?>(null)
     var preview by mutableStateOf<ImageBitmap?>(null)
     var progress by mutableFloatStateOf(0f)
@@ -355,12 +364,81 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------- adding ----------
-    fun add(uris: List<Uri>) {
+    /** the photo being looked at for a date */
+    var reading by mutableStateOf<Task?>(null)
+        private set
+    /** One photo: a date on it is worth asking about. */
+    fun receive(uri: Uri) {
+        val look = Task("reading", uri, "").apply { label = "Reading"; progress = .3f }
+        reading = look
+        viewModelScope.launch {
+            val seen = withTimeoutOrNull(6000) {
+                runCatching {
+                    val b = withContext(Dispatchers.IO) { StickerMaker.decode(ctx, uri) }
+                    Reader.find(b, LocalDateTime.now())?.let { (f, lines) -> Shared(uri, null, b.asImageBitmap(), f.marks.mapNotNull { m -> lines[m.line].box(m.from, m.to)?.let { Glow(it, m.kind, pale(b, it)) } }, f) }
+                }.getOrNull()
+            }
+            if (seen == null) add(listOf(uri)) else show(seen)
+            if (reading == look) reading = null
+        }
+    }
+    private fun pale(b: Bitmap, r: android.graphics.RectF): Boolean {
+        var sum = 0L; var n = 0
+        for (i in 0 until 12) for (k in 0 until 5) {
+            val c = b.getPixel(((r.left + r.width() * (i + .5f) / 12) * b.width).toInt().coerceIn(0, b.width - 1), ((r.top + r.height() * (k + .5f) / 5) * b.height).toInt().coerceIn(0, b.height - 1))
+            sum += (android.graphics.Color.red(c) * 3 + android.graphics.Color.green(c) * 6 + android.graphics.Color.blue(c)) / 10; n++
+        }
+        return sum / n > 120
+    }
+
+    // ---------- something with a date, waiting for a yes ----------
+    var shared by mutableStateOf<Shared?>(null)
+        private set
+    private fun show(s: Shared) { justKeep(); shared = s; buzz(Buzz.Confirm) }
+
+    /** Words from another app that aren't a link: a note, and with a date in them also a task. */
+    fun receiveWords(text: String) {
+        val f = Finder.text(text, LocalDateTime.now())
+        if (f == null) { note(text, null, Library.newId()); return }
+        viewModelScope.launch {
+            val lines = text.lines()
+            val glows = f.marks.map { lines[it.line].substring(it.from, it.to) to if (it.kind == Kind.WHEN) 0xFFFFC21F.toInt() else 0xFF9AD6BC.toInt() }
+            val b = withContext(Dispatchers.Default) { NoteArt.bitmap(ctx, Sticker("shared", "", 1f, 0f, 0L, kind = "note", md = text.trim()), 1.6f, glows) }
+            show(Shared(null, text, b.asImageBitmap(), emptyList(), f))
+        }
+    }
+    private fun note(text: String, plan: Plan?, id: String) {
+        viewModelScope.launch {
+            val cid = Library.ensureCollection(ctx)
+            var s = Sticker(id, cid, 1f, ((Math.random() * 6 - 3) * 10).roundToInt() / 10f, System.currentTimeMillis(), kind = "note", md = text.trim(), cols = Library.colsFor(cid))
+            if (plan != null) s = Dated.label(s, plan)
+            withContext(Dispatchers.IO) { NoteArt.save(ctx, s) }
+            fresh += s.id
+            Library.update(ctx) { d -> d.copy(stickers = d.stickers + s) }
+            Shuffler.libraryChanged(ctx)
+        }
+    }
+
+    /** Without its date, as if none had been found. */
+    fun justKeep() { val s = shared ?: return; shared = null; if (s.uri != null) add(listOf(s.uri)) else note(s.words!!, null, Library.newId()) }
+
+    /** On the moodboard with its label, and in Tasks. */
+    fun keep(plan: Plan) {
+        val s = shared ?: return; shared = null; val id = Library.newId()
+        com.stickerbook.app.todo.TodoClock.scope.launch { // the task first, and not tied to this screen
+            com.stickerbook.app.todo.TodoStore.update(ctx) { it + Dated.task(plan, id, java.time.LocalDate.now()) }
+            com.stickerbook.app.todo.TodoWidget.refreshAll(ctx)
+        }
+        if (s.uri != null) add(listOf(s.uri), plan, id) else note(s.words!!, plan, id)
+        showToast("Also in Tasks", null)
+    }
+
+    fun add(uris: List<Uri>, plan: Plan? = null, id: String? = null) {
         if (uris.isEmpty()) return
         viewModelScope.launch {
             val cid = Library.ensureCollection(ctx)
             for (u in uris) {
-                val t = Task(Library.newId(), u, cid)
+                val t = Task(id ?: Library.newId(), u, cid, plan)
                 queue += t; flights += t
                 launch(Dispatchers.IO) {
                     runCatching {
@@ -386,7 +464,7 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
             val t = queue.removeAt(0)
             current = t
             try {
-                val s = StickerMaker.make(ctx, t.uri, t.collection) { p, label -> t.progress = p; t.label = label }.let { it.copy(cols = Library.colsFor(t.collection)) }
+                val s = StickerMaker.make(ctx, t.uri, t.collection, t.id, t.plan != null) { p, label -> t.progress = p; t.label = label }.let { it.copy(cols = Library.colsFor(t.collection)) }.let { x -> t.plan?.let { Dated.label(x, it) } ?: x }
                 // let the fly-in finish before the sticker lands
                 var waited = 0
                 while (flights.contains(t) && waited < 4000) { delay(50); waited += 50 }
@@ -403,6 +481,9 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
         }
         pumping = false
     }
+
+    /** Counts the days on the labels; looked at again whenever the board is opened. */
+    var today by mutableStateOf(java.time.LocalDate.now())
 
     // ---------- sticker card ----------
     fun openCard(id: String, origin: Offset) { cardOrigin = origin; cardId = id }
@@ -644,7 +725,7 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
     private var searchFit: Job? = null
 
     private fun words(q: String = query) = Md.plain(q).split(Regex("\\s+")).filter { it.isNotEmpty() }
-    private fun textOf(s: Sticker): String = if (s.isGroup) s.parts.mapNotNull { id -> data.stickers.find { it.id == id } }.joinToString(" ") { textOf(it) } + " " + Md.plain(s.note) else Md.plain(s.md + " " + s.note + " " + s.caption + " " + (s.tags ?: emptyList()).joinToString(" ") + " " + s.title + " " + s.desc + " " + s.site + " " + s.url + filmWords(s))
+    private fun textOf(s: Sticker): String = if (s.isGroup) s.parts.mapNotNull { id -> data.stickers.find { it.id == id } }.joinToString(" ") { textOf(it) } + " " + Md.plain(s.note) else Md.plain(s.md + " " + s.note + " " + s.caption + " " + (s.tags ?: emptyList()).joinToString(" ") + " " + s.title + " " + s.place + " " + s.desc + " " + s.site + " " + s.url + filmWords(s))
     /** Films answer to "seen" / "watched" or "to watch" / "unwatched" in search. */
     private fun filmWords(s: Sticker): String = if (s.ltype != "Movie") "" else if (s.watched > 0) " seen watched" else " to watch unwatched unseen"
     private fun hit(s: Sticker, w: List<String>): Boolean { val t = textOf(s); return w.all { t.contains(it) } }
@@ -709,7 +790,7 @@ class BoardViewModel(app: Application) : AndroidViewModel(app) {
     /** What a search result is called: its caption, a link's title, a note's first line, a page's size, or its tags. */
     fun labelOf(s: Sticker): String = when {
         s.caption.isNotBlank() -> Md.plain(s.caption).trim()
-        s.isLink && s.title.isNotBlank() -> s.title.trim()
+        (s.isLink || s.day.isNotEmpty()) && s.title.isNotBlank() -> s.title.trim()
         s.isNote -> Md.plain(s.md).lines().firstOrNull { it.isNotBlank() }?.trim() ?: "Note"
         s.isGroup -> "Page of ${s.parts.size}"
         !s.tags.isNullOrEmpty() -> s.tags.take(3).joinToString(", ").replaceFirstChar { it.uppercase() }

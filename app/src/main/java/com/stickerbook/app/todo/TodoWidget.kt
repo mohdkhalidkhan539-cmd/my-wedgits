@@ -84,9 +84,10 @@ class TodoWidget : GlanceAppWidget() {
         val w = size.width.value.coerceAtLeast(80f)
         val h = size.height.value.coerceAtLeast(80f)
         val tasks = TodoStore.shown(TodoStore.load(ctx), list)
-        val lay = TodoArt.lay(ctx, w, h, list, tasks)
+        val pics = tasks.take(12).filter { TaskPhoto.source(ctx, it) != null }.map { it.id }.toSet()
+        val lay = TodoArt.lay(ctx, w, h, list, tasks, pics)
         val g = lay.g
-        val art = TodoArt.render(ctx, w, h, list, tasks, isDark(ctx))
+        val art = TodoArt.render(ctx, w, h, list, tasks, isDark(ctx), pics = pics) { TaskPhoto.picture(ctx, it, 120) }
         val open = actionStartActivity<OpenScreen>(actionParametersOf(OpenScreen.SCREEN to OpenScreen.TASKS, LIST to list))
 
         // anywhere that isn't a task or the slider opens the Tasks app
@@ -99,6 +100,17 @@ class TodoWidget : GlanceAppWidget() {
                     some.forEach { r -> Hit(g.rowsLeft - 6f, r.top, g.card.right - g.rowsLeft + 6f, r.bottom - r.top, actionRunCallback<ToggleTask>(actionParametersOf(TASK to r.task.id))) }
                 }
             }
+            // over their tasks: a step ticks itself, a picture opens its task
+            lay.rows.flatMap { r -> r.more.filter { it.step >= 0 }.map { r to it } }.chunked(8).forEach { some ->
+                Box(GlanceModifier.fillMaxSize()) {
+                    some.forEach { (r, m) -> Hit(g.rowsLeft + 24f, m.top, g.card.right - g.rowsLeft - 24f, m.bottom - m.top, actionRunCallback<ToggleStep>(actionParametersOf(TASK to r.task.id, STEP to m.step))) }
+                }
+            }
+            lay.rows.filter { it.picture != null }.chunked(8).forEach { some ->
+                Box(GlanceModifier.fillMaxSize()) {
+                    some.forEach { r -> r.picture!!.let { Hit(it.left - 4f, it.top - 3f, it.width() + 14f, it.height() + 6f, actionStartActivity<OpenScreen>(actionParametersOf(OpenScreen.SCREEN to OpenScreen.TASKS, LIST to list, TASK to r.task.id))) } }
+                }
+            }
             // last, so it wins where they touch
             g.switch?.let { sw -> Hit(sw.left - 4f, sw.top - 4f, sw.width() + 8f, sw.height() + 8f, actionRunCallback<SwitchList>()) }
             g.button?.let { b -> Hit(b.left - 3f, b.top - 3f, b.width() + 6f, b.height() + 6f, open) }
@@ -106,7 +118,8 @@ class TodoWidget : GlanceAppWidget() {
     }
 
     companion object {
-        val TASK = ActionParameters.Key<String>("task")
+        val TASK = ActionParameters.Key<String>(OpenScreen.TASK)
+        val STEP = ActionParameters.Key<Int>("step")
         /** passed to the Tasks app so it opens on the list the widget shows */
         val LIST = ActionParameters.Key<String>("list")
         val VIEW = stringPreferencesKey("view")
@@ -115,6 +128,7 @@ class TodoWidget : GlanceAppWidget() {
         /** Redraws every to-do widget with the latest tasks (and the time). */
         suspend fun refreshAll(c: Context) {
             com.stickerbook.app.tv.Tv.look(c) // the pixel man knows it too
+            Reminder.schedule(c) // every change of a task comes past here
             val ids = runCatching { GlanceAppWidgetManager(c).getGlanceIds(TodoWidget::class.java) }.getOrDefault(emptyList())
             ids.forEach { id ->
                 runCatching {
@@ -148,6 +162,16 @@ class ToggleTask : ActionCallback {
         widgetBuzz(context, firm = true)
         com.stickerbook.app.tv.Tv.used(context, com.stickerbook.app.tv.Channel.TASKS)
         parameters[TodoWidget.TASK]?.let { id -> withContext(Dispatchers.IO) { TodoStore.toggle(context, id) } }
+        TodoWidget.refreshAll(context)
+    }
+}
+
+class ToggleStep : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        widgetBuzz(context, firm = true)
+        com.stickerbook.app.tv.Tv.used(context, com.stickerbook.app.tv.Channel.TASKS)
+        val id = parameters[TodoWidget.TASK]; val step = parameters[TodoWidget.STEP]
+        if (id != null && step != null) withContext(Dispatchers.IO) { TodoStore.tickStep(context, id, step) }
         TodoWidget.refreshAll(context)
     }
 }

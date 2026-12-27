@@ -1,5 +1,6 @@
 package com.stickerbook.app.todo
 
+import com.stickerbook.app.dates.DateWords
 import android.content.Context
 import com.stickerbook.app.data.SafeFile
 import org.json.JSONArray
@@ -25,6 +26,8 @@ object Lists {
  * One thing to do.
  * list: today / upcoming / anytime. priority: shown first, with a coral mark.
  * routine: a Today task that comes back un-ticked every morning. due: yyyy-MM-dd, for Upcoming (moves to Today that day).
+ * time: HH:mm. remind: see [Remind]; later: put off until then; told: up to when reminders were given.
+ * photo: its own picture (see [TaskPhoto]); sticker: the one on the moodboard it belongs to.
  */
 data class Task(
     val id: String,
@@ -34,7 +37,21 @@ data class Task(
     val list: String = Lists.TODAY,
     val priority: Boolean = false,
     val due: String? = null,
-)
+    val time: String? = null,
+    val remind: String = Remind.NO,
+    val later: Long = 0,
+    val told: Long = 0,
+    val note: String = "",
+    val place: String = "",
+    val steps: List<Step> = emptyList(),
+    val photo: String = "",
+    val sticker: String = "",
+) {
+    val stepsDone get() = steps.count { it.done }
+}
+
+/** A part of a task. */
+data class Step(val text: String, val done: Boolean = false)
 
 /**
  * The to-do lists, shared by the home screen widget and the Tasks app, kept in one small JSON file.
@@ -64,7 +81,10 @@ object TodoStore {
                 done = t.optBoolean("done"), routine = t.optBoolean("routine"),
                 list = t.optString("list", Lists.TODAY).ifEmpty { Lists.TODAY },
                 priority = t.optBoolean("priority"),
-                due = t.optString("due").ifEmpty { null },
+                due = t.optString("due").ifEmpty { null }, time = t.optString("time").ifEmpty { null },
+                remind = t.optString("remind"), later = t.optLong("later"), told = t.optLong("told"),
+                note = t.optString("note"), place = t.optString("place"), photo = t.optString("photo"), sticker = t.optString("sticker"),
+                steps = t.optJSONArray("steps")?.let { s -> (0 until s.length()).map { k -> s.getJSONObject(k).let { Step(it.getString("text"), it.optBoolean("done")) } } } ?: emptyList(),
             )
         }
     }
@@ -74,6 +94,7 @@ object TodoStore {
         when {
             t.done && !t.routine -> null
             t.list == Lists.UPCOMING && t.due != null && t.due <= now -> t.copy(list = Lists.TODAY, done = false)
+            t.routine -> t.copy(done = false, steps = t.steps.map { it.copy(done = false) })
             else -> t.copy(done = false)
         }
     }
@@ -96,7 +117,17 @@ object TodoStore {
         val a = JSONArray()
         list.forEach {
             a.put(JSONObject().put("id", it.id).put("title", it.title).put("done", it.done).put("routine", it.routine)
-                .put("list", it.list).put("priority", it.priority).put("due", it.due ?: ""))
+                .put("list", it.list).put("priority", it.priority).put("due", it.due ?: "").apply {
+                    it.time?.let { x -> put("time", x) }
+                    if (it.remind.isNotEmpty()) put("remind", it.remind)
+                    if (it.later > 0) put("later", it.later)
+                    if (it.told > 0) put("told", it.told)
+                    if (it.note.isNotEmpty()) put("note", it.note)
+                    if (it.place.isNotEmpty()) put("place", it.place)
+                    if (it.photo.isNotEmpty()) put("photo", it.photo)
+                    if (it.sticker.isNotEmpty()) put("sticker", it.sticker)
+                    if (it.steps.isNotEmpty()) put("steps", JSONArray().apply { it.steps.forEach { s -> put(JSONObject().put("text", s.text).put("done", s.done)) } })
+                })
         }
         SafeFile.write(file(c), JSONObject().put("day", today()).put("tasks", a).toString())
     }
@@ -104,6 +135,8 @@ object TodoStore {
     fun newId(): String = UUID.randomUUID().toString()
 
     fun toggle(c: Context, id: String) { update(c) { l -> l.map { if (it.id == id) it.copy(done = !it.done) else it } } }
+
+    fun tickStep(c: Context, id: String, step: Int) { update(c) { l -> l.map { t -> if (t.id == id) t.copy(steps = t.steps.mapIndexed { i, s -> if (i == step) s.copy(done = !s.done) else s }) else t } } }
 
     /**
      * A list as it's shown: priority first, then the rest; Upcoming by date; ticked tasks last.
@@ -128,6 +161,13 @@ object TodoStore {
             days < 7 -> SimpleDateFormat("EEE", Locale.getDefault()).format(d)
             else -> SimpleDateFormat("d MMM", Locale.getDefault()).format(d)
         }
+    }
+
+    /** What stands small beside a task: its day where that matters, and its time. */
+    fun whenLabel(t: Task, list: String): String? {
+        val day = if (list == Lists.UPCOMING) dueLabel(t.due) else if (t.time != null && !t.routine && t.due != null && t.due < today())
+            runCatching { SimpleDateFormat("d MMM", Locale.getDefault()).format(dayFmt.parse(t.due)!!) }.getOrNull() else null
+        return listOfNotNull(day, t.time?.let(DateWords::time)).joinToString(" ").uppercase().ifEmpty { null }
     }
 
     /** A date [days] from today, as stored. */

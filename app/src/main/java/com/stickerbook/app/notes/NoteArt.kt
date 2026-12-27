@@ -136,11 +136,14 @@ object NoteArt {
     }
 
     /** Draws the markdown inside [l, top, l+w, bottom]; returns true if it didn't all fit. */
-    private fun drawMd(c: Context, cv: Canvas, md: String, l: Float, top: Float, w: Float, bottom: Float): Boolean {
+    private fun drawMd(c: Context, cv: Canvas, md: String, l: Float, top: Float, w: Float, bottom: Float, glows: List<Pair<String, Int>> = emptyList()): Boolean {
         val blocks = Md.parse(md.take(1600))
         var fs = 42f
         var lay = layout(c, blocks, w, fs)
         while (lay.second > bottom - top && fs > 26f) { fs -= 2f; lay = layout(c, blocks, w, fs) }
+        // the marked words, found again in the drawn ones
+        val lit = HashMap<Piece, Int>(); val all = lay.first.flatMap { it.pieces }.filter { it.text.isNotBlank() }
+        for ((words, color) in glows) { val x = words.trim().split(Regex("\\s+")); (0..all.size - x.size).firstOrNull { i -> x.indices.all { all[i + it].text.trim('.', ',') == x[it].trim('.', ',') } }?.let { i -> x.indices.forEach { lit[all[i + it]] = color } } }
         val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
         for (ln in lay.first) {
             val y0 = top + ln.y
@@ -172,6 +175,7 @@ object NoteArt {
             var cx = l + ln.ind
             for (p in ln.pieces) {
                 p.paint.alpha = alpha
+                lit[p]?.let { col -> val end = ln.pieces.indexOf(p).let { i -> i + 2 < ln.pieces.size && lit[ln.pieces[i + 2]] == col }; cv.drawRect(cx - 5, by - size * .74f, cx + p.w + if (end) size * .3f else 5f, by + size * .24f, Paint().apply { color = col }) }
                 if (p.run.c && p.text.isNotBlank()) {
                     val bg = Paint().apply { color = INK; this.alpha = 26 }
                     cv.drawRoundRect(RectF(cx - 2, by - size * 0.66f, cx + p.w + 2, by + size * 0.18f), 5f, 5f, bg)
@@ -188,7 +192,7 @@ object NoteArt {
     }
 
     /** The whole note as a sticker image, 600 × 600 units scaled by k. */
-    fun bitmap(c: Context, s: Sticker, k: Float): Bitmap {
+    fun bitmap(c: Context, s: Sticker, k: Float, glows: List<Pair<String, Int>> = emptyList()): Bitmap {
         val n = (600 * k).roundToInt()
         val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp); cv.scale(k, k)
@@ -201,7 +205,7 @@ object NoteArt {
         p.shader = RadialGradient(180f, 132f, 560f, 0x4DFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, 600f, 600f, p)
         p.shader = LinearGradient(0f, 430f, 0f, 600f, 0x003C2800, 0x143C2800, Shader.TileMode.CLAMP); cv.drawRect(0f, 430f, 600f, 600f, p)
         p.shader = null
-        if (drawMd(c, cv, s.md.trim(), 58f, 84f, 484f, 552f)) {
+        if (drawMd(c, cv, s.md.trim(), 58f, 84f, 484f, 552f, glows)) {
             p.shader = LinearGradient(0f, 470f, 0f, 560f, pc and 0x00FFFFFF, pc, Shader.TileMode.CLAMP); cv.drawRect(0f, 470f, 600f, 580f, p); p.shader = null
         }
         // the torn edge shows a lighter, fibrous rim

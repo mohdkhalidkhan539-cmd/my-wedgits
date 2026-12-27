@@ -98,7 +98,10 @@ object TodoArt {
     )
 
     /** One task: its words in full, line by line, and its due date (or ROUTINE) on the last line or on one of its own. */
-    class Row(val task: Task, val top: Float, val bottom: Float, val wordsTop: Float, val words: List<String>, val meta: String?, val metaBelow: Boolean)
+    class Row(val task: Task, val top: Float, val bottom: Float, val wordsTop: Float, val words: List<String>, val meta: String?, val metaBelow: Boolean, val more: List<More> = emptyList(), val picture: RectF? = null)
+
+    /** A step (or, with step -1, the note) written out under its task when the widget has the room. */
+    class More(val step: Int, val words: List<String>, val top: Float, val bottom: Float)
 
     /** What is drawn where: the fixed parts ([g]), the tasks that fit, and how many didn't. */
     class Lay(val g: Geo, val rows: List<Row>, val more: Int, val size: Float) { val lineH get() = size * LINE }
@@ -110,6 +113,8 @@ object TodoArt {
     private const val TICK = 6.5f // the circle's radius
     private const val META_H = 11f
     private const val MORE_H = 17f
+    private const val PIC = 30f
+    private const val SMALLER = 1.5f // how much smaller steps and notes are than the task
 
     fun geo(w: Float, h: Float): Geo {
         val card = RectF(4f, 2f, w - 4f, h - 6f)
@@ -151,35 +156,54 @@ object TodoArt {
     private fun textX(g: Geo) = g.rowsLeft + (if (g.numbers) 18f else 0f) + 2 * TICK + 8f
 
     /** Places the tasks: every one that is shown is shown in full, and together they fill the height evenly. */
-    fun lay(ctx: Context, w: Float, h: Float, list: String, tasks: List<Task>): Lay {
+    fun lay(ctx: Context, w: Float, h: Float, list: String, tasks: List<Task>, pics: Set<String> = emptySet()): Lay {
         val g = geo(w, h)
         val right = g.card.right - PAD
         val pm = mono(ctx, 8.5f, 0, 0.08f)
         val room = g.rowsBottom - g.rowsTop
 
+        fun words(size: Float) = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply { textSize = size; typeface = TodoFonts.medium(ctx) }
+        /** [t] as a row at [y]; [open]: with its steps and its note written out instead of counted. */
+        fun row(t: Task, y: Float, size: Float, open: Boolean): Row {
+            val lineH = size * LINE; val pt = words(size)
+            val pic = t.id in pics && w >= 200f
+            val width = right - textX(g) - (if (t.priority && !t.done) 11f else 0f) - (if (pic) PIC + 7f else 0f)
+            val words = wrap(t.title, pt, width)
+            val marks = listOfNotNull(TodoStore.whenLabel(t, list), if (t.steps.isNotEmpty() && !open) "${t.stepsDone}/${t.steps.size}" else null, if (t.note.isNotBlank() && !open) "NOTE" else null)
+            val bell = if (t.remind != Remind.NO && !t.done) BELL else 0f
+            // a date is worth a line of its own, ROUTINE isn't
+            var meta = (marks + listOfNotNull(if (t.routine && list != Lists.UPCOMING) "ROUTINE" else null)).joinToString(" · ").ifEmpty { null }
+            fun fits(m: String) = pt.measureText(words.last()) + 8f + pm.measureText(m) + bell <= width
+            if (meta != null && !fits(meta)) meta = marks.joinToString(" · ").ifEmpty { null }
+            val below = meta != null && !fits(meta)
+            var end = y + 2 * GAP + words.size * lineH + if (below) META_H else 0f
+            val more = ArrayList<More>()
+            if (open) {
+                val ps = words(size - SMALLER); val lh = (size - SMALLER) * LINE; var at = end - GAP + 2f
+                fun add(step: Int, text: String, room: Float) { val l = wrap(text, ps, room); more += More(step, l, at, at + l.size * lh + 5f); at += l.size * lh + 5f }
+                if (t.note.isNotBlank()) add(-1, t.note.trim(), width)
+                t.steps.forEachIndexed { k, s -> add(k, s.text, width - 15f) }
+                end = at + GAP - 2f
+            }
+            if (pic) end = maxOf(end, y + PIC + 8f)
+            return Row(t, y, end, y + GAP, words, meta, below, more, if (pic) RectF(right - PIC, y + 4f, right, y + 4f + PIC) else null)
+        }
         fun rows(size: Float): List<Row> {
-            val lineH = size * LINE
-            val pt = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply { textSize = size; typeface = TodoFonts.medium(ctx) }
             val out = ArrayList<Row>()
             var y = 0f
             for (t in tasks) {
-                val width = right - textX(g) - if (t.priority && !t.done) 11f else 0f
-                var words = wrap(t.title, pt, width)
-                val due = if (list == Lists.UPCOMING) TodoStore.dueLabel(t.due)?.uppercase() else null
-                var meta = due ?: if (t.routine && list != Lists.UPCOMING) "ROUTINE" else null
-                val beside = meta != null && pt.measureText(words.last()) + 8f + pm.measureText(meta) <= width
-                if (!beside && due == null) meta = null // a date is worth a line of its own, ROUTINE isn't
-                val below = meta != null && !beside
-                val extra = 2 * GAP + if (below) META_H else 0f
-                if (y + extra + words.size * lineH > room) {
+                var r = row(t, y, size, false)
+                if (r.bottom > room) {
                     if (out.isNotEmpty()) break
                     // one task longer than the whole widget: only then is it cut
+                    val lineH = size * LINE; val extra = 2 * GAP + if (r.metaBelow) META_H else 0f
                     val n = ((room - extra) / lineH).toInt().coerceAtLeast(1)
-                    if (words.size > n) words = words.take(n - 1) + fit(words.drop(n - 1).joinToString(" "), pt, width)
+                    val width = right - textX(g) - (if (t.priority && !t.done) 11f else 0f) - (if (r.picture != null) PIC + 7f else 0f)
+                    val words = if (r.words.size > n) r.words.take(n - 1) + fit(r.words.drop(n - 1).joinToString(" "), words(size), width) else r.words
+                    r = Row(t, 0f, minOf(room, extra + words.size * lineH), GAP, words, r.meta, r.metaBelow, picture = r.picture?.takeIf { it.bottom <= room })
                 }
-                val end = y + extra + words.size * lineH
-                out.add(Row(t, y, end, y + GAP, words, meta, below))
-                y = end
+                out.add(r)
+                y = r.bottom
             }
             return out
         }
@@ -190,12 +214,29 @@ object TodoArt {
         // the wide card has no caption for "+N MORE": it goes under the tasks
         if (g.wide) while (rows.size in 2 until tasks.size && rows.last().bottom + MORE_H > room) rows = rows.dropLast(1)
         val more = tasks.size - rows.size
-        val free = room - (rows.lastOrNull()?.bottom ?: 0f) - if (g.wide && more > 0) MORE_H else 0f
-        val each = if (rows.isEmpty()) 0f else (free / rows.size).coerceIn(0f, SPREAD)
+        fun free() = room - (rows.lastOrNull()?.bottom ?: 0f) - if (g.wide && more > 0) MORE_H else 0f
+        // room to spare: steps and notes are written out, the first task's first
+        for (i in rows.indices) {
+            val r = rows[i]; val t = r.task
+            if (t.done || t.steps.isEmpty() && t.note.isBlank() || r.words.last().endsWith("…") && !t.title.endsWith("…")) continue
+            val open = row(t, r.top, size, true); val grows = open.bottom - r.bottom
+            if (grows <= free()) rows = rows.mapIndexed { k, x -> if (k == i) open else if (k > i) x.down(grows) else x }
+        }
+        val each = if (rows.isEmpty()) 0f else (free() / rows.size).coerceIn(0f, SPREAD)
         return Lay(g, rows.mapIndexed { i, r ->
-            val top = g.rowsTop + r.top + each * i
-            Row(r.task, top, g.rowsTop + r.bottom + each * (i + 1), top + GAP + each / 2f, r.words, r.meta, r.metaBelow)
+            val by = g.rowsTop + each * i
+            Row(r.task, r.top + by, r.bottom + by + each, r.wordsTop + by + each / 2f, r.words, r.meta, r.metaBelow, r.more.map { More(it.step, it.words, it.top + by + each / 2f, it.bottom + by + each / 2f) }, r.picture?.let { RectF(it.left, it.top + by + each / 2f, it.right, it.bottom + by + each / 2f) })
         }, more, size)
+    }
+
+    private fun Row.down(d: Float) = Row(task, top + d, bottom + d, wordsTop + d, words, meta, metaBelow, more, picture?.let { RectF(it.left, it.top + d, it.right, it.bottom + d) })
+
+    /** A little bell, [BELL] wide with the air behind it: this one reminds you. */
+    const val BELL = 11f
+    fun drawBell(cv: Canvas, x: Float, cy: Float, color: Int) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+        cv.drawPath(Path().apply { moveTo(x + .4f, cy + 2.4f); lineTo(x + 7.6f, cy + 2.4f); lineTo(x + 6.6f, cy + 1f); lineTo(x + 6.6f, cy - 1.2f); cubicTo(x + 6.6f, cy - 5f, x + 1.4f, cy - 5f, x + 1.4f, cy - 1.2f); lineTo(x + 1.4f, cy + 1f); close() }, p)
+        cv.drawCircle(x + 4f, cy + 3.4f, 1.1f, p)
     }
 
     // ---- the dial -------------------------------------------------------------------------------------------
@@ -290,8 +331,8 @@ object TodoArt {
     // ---- the card -------------------------------------------------------------------------------------------
 
     /** [hour] overrides the time of day (for previews). */
-    fun render(ctx: Context, w: Float, h: Float, list: String, tasks: List<Task>, dark: Boolean, hour: Float? = null): Bitmap {
-        val l = lay(ctx, w, h, list, tasks)
+    fun render(ctx: Context, w: Float, h: Float, list: String, tasks: List<Task>, dark: Boolean, hour: Float? = null, pics: Set<String> = emptySet(), picture: (Task) -> Bitmap? = { null }): Bitmap {
+        val l = lay(ctx, w, h, list, tasks, pics)
         val g = l.g
         val p = Pal.of(dark).at(hour ?: hourNow())
 
@@ -404,13 +445,34 @@ object TodoArt {
                 cv.drawCircle(checkCx, cy, TICK - 0.75f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.5f; color = p.ink })
             }
             var right = rightEdge
+            row.picture?.let { at ->
+                picture(t)?.let { b ->
+                    // filled to its edges, from the top where a card or a face usually begins
+                    val z = maxOf(at.width() / b.width, at.height() / b.height); val m = android.graphics.Matrix().apply { setScale(z, z); postTranslate(at.centerX() - b.width * z / 2, at.top) }
+                    cv.drawRoundRect(at, 7f, 7f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { shader = android.graphics.BitmapShader(b, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP).apply { setLocalMatrix(m) }; alpha = if (t.done) 110 else 255 })
+                }
+                right = at.left - 7f
+            }
             if (t.priority && !t.done) {
                 fill.color = p.red
                 cv.drawCircle(right - 3.5f, cy, 3.5f, fill)
                 right -= 11f
             }
             row.words.forEach { text(it, textX, cy, if (t.done) pDone else pRow); cy += l.lineH }
-            row.meta?.let { m -> if (row.metaBelow) text(m, textX, cy - l.lineH / 2f + META_H / 2f, pMeta) else text(m, right, cy - l.lineH, pMeta, Paint.Align.RIGHT) }
+            row.meta?.let { m ->
+                val bell = t.remind != Remind.NO && !t.done; val my = if (row.metaBelow) cy - l.lineH / 2f + META_H / 2f else cy - l.lineH
+                val mx = if (row.metaBelow) textX + (if (bell) BELL else 0f) else right - pMeta.measureText(m)
+                if (bell) drawBell(cv, mx - BELL, my, p.mut)
+                text(m, mx, my, pMeta)
+            }
+            if (row.more.isNotEmpty()) {
+                val pStep = tp(l.size - SMALLER, p.ink, med); val pGone = tp(l.size - SMALLER, p.mut, med).apply { isStrikeThruText = true }; val pNote = tp(l.size - SMALLER, p.mut, med); val lh = (l.size - SMALLER) * LINE
+                for (m in row.more) {
+                    var y = m.top + 2.5f + lh / 2; val done = m.step >= 0 && t.steps[m.step].done
+                    if (m.step >= 0) if (done) { fill.color = p.mut; cv.drawCircle(textX + 4.5f, y, 4f, fill) } else cv.drawCircle(textX + 4.5f, y, 3.6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.2f; color = p.ink })
+                    m.words.forEach { text(it, textX + if (m.step >= 0) 15f else 0f, y, if (m.step < 0) pNote else if (done) pGone else pStep); y += lh }
+                }
+            }
         }
         if (g.wide && l.more > 0) l.rows.lastOrNull()?.let { last ->
             cv.drawLine(g.rowsLeft, last.bottom, rightEdge, last.bottom, stroke)

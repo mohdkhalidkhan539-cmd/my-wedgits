@@ -70,6 +70,10 @@ data class Sticker(
     val rating: Int = 0,
     // products: the price on the pack, as it's written there ("₹2,499"). It stays what it was when you saved it, until you type another.
     val price: String = "",
+    // something with a date (yyyy-MM-dd, HH:mm): it hangs on it as a label (see dates/). Its task in Tasks says the same.
+    val day: String = "",
+    val time: String = "",
+    val place: String = "",
 ) {
     val isGroup get() = kind == "group"
     val isNote get() = kind == "note"
@@ -167,6 +171,7 @@ object Library {
                     info = x.optString("info", ""),
                     rating = x.optInt("rating", 0),
                     price = x.optString("price", ""),
+                    day = x.optString("day", ""), time = x.optString("time", ""), place = x.optString("place", ""),
                 )
             },
             active = o.optString("active", ""),
@@ -206,6 +211,10 @@ object Library {
                 if (it.info.isNotEmpty()) o2.put("info", it.info)
                 if (it.rating > 0) o2.put("rating", it.rating)
                 if (it.price.isNotEmpty()) o2.put("price", it.price)
+                if (it.day.isNotEmpty()) o2.put("day", it.day)
+                if (it.time.isNotEmpty()) o2.put("time", it.time)
+                if (it.place.isNotEmpty()) o2.put("place", it.place)
+                if (!it.isLink && it.title.isNotEmpty()) o2.put("title", it.title)
                 if (it.isLink) o2.put("url", it.url).put("title", it.title).put("desc", it.desc).put("site", it.site).put("ltype", it.ltype)
                 it.tags?.let { tg -> o2.put("tags", JSONArray().apply { tg.forEach { x -> put(x) } }) }
                 put(o2)

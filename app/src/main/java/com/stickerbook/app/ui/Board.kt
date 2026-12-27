@@ -178,7 +178,7 @@ private val Danger = Color(0xFFFF7A5C)
 private val Fab = 62.dp
 
 @Composable
-fun BoardScreen(vm: BoardViewModel, onGallery: () -> Unit, onCamera: () -> Unit, onUnlockChosen: () -> Unit, onBackup: () -> Unit, onRestore: () -> Unit) {
+fun BoardScreen(vm: BoardViewModel, onGallery: () -> Unit, onCamera: () -> Unit, onUnlockChosen: () -> Unit, onBackup: () -> Unit, onRestore: () -> Unit, onRemind: () -> Unit = {}) {
     val ctx = LocalContext.current
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
@@ -320,7 +320,7 @@ fun BoardScreen(vm: BoardViewModel, onGallery: () -> Unit, onCamera: () -> Unit,
         // stickers peeling off
         for (pl in vm.peels.toList()) key(pl.key) { CurlFx(pl.img, pl.center, pl.w, pl.h, pl.rot, paste = false) { vm.peelDone(pl) } }
 
-        if (vm.currentStickers.isEmpty() && vm.current == null && vm.queue.isEmpty() && vm.peels.isEmpty()) {
+        if (vm.currentStickers.isEmpty() && vm.current == null && vm.reading == null && vm.queue.isEmpty() && vm.peels.isEmpty()) {
             Column(
                 Modifier.align(Alignment.Center).padding(40.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -342,7 +342,7 @@ fun BoardScreen(vm: BoardViewModel, onGallery: () -> Unit, onCamera: () -> Unit,
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)) {
             val bottomA = if (vm.carrying != null) 0.35f * btnA else btnA
             // the name makes way for the progress pill while photos are being cut out
-            val busy = vm.current != null || vm.queue.isNotEmpty()
+            val busy = vm.current != null || vm.queue.isNotEmpty() || vm.reading != null
             // tap the count to step to the next collection: All, then yours, then back to All
             CountBubble(
                 Modifier.align(Alignment.TopStart).graphicsLayer { alpha = btnA }.onGloballyPositioned { marks["counter"] = it.boundsInRoot() }, vm.currentStickers.size, if (busy) "" else vm.data.current?.name ?: "",
@@ -419,6 +419,13 @@ fun BoardScreen(vm: BoardViewModel, onGallery: () -> Unit, onCamera: () -> Unit,
         // ---------- add a link ----------
         if (vm.linkSheet) LinkSheet(vm)
         LinkSnapper(vm)
+
+        // ---------- something shared with a date on it ----------
+        val lastShared = remember { mutableStateOf(vm.shared) }
+        vm.shared?.let { lastShared.value = it }
+        AnimatedVisibility(vm.shared != null, enter = fadeIn(tween(220)) + scaleIn(initialScale = .97f), exit = fadeOut(tween(220))) {
+            lastShared.value?.let { s -> com.stickerbook.app.dates.FoundSheet(s, remember(s) { java.time.LocalDateTime.now() }, onKeep = { if (it.remind.isNotEmpty()) onRemind(); vm.keep(it) }, onPlain = { vm.justKeep() }) }
+        }
 
         // ---------- toast ----------
         val toast = vm.toast
@@ -673,7 +680,7 @@ private val grey = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation
 
 @Composable
 private fun StickerOnBoard(vm: BoardViewModel, s: Sticker, pos: Offset, img: ImageBitmap, d: Float, dim: Boolean, glint: State<Float>) {
-    val buzz = rememberBuzz()
+    val buzz = rememberBuzz(); val ctx = LocalContext.current
     val dragged = vm.dragging == s.id
     // where it is on the board; read only while placing and drawing (never in composition), so panning,
     // zooming and gliding move it without rebuilding it
@@ -855,6 +862,15 @@ private fun StickerOnBoard(vm: BoardViewModel, s: Sticker, pos: Offset, img: Ima
             alpha = fade,
             colorFilter = if (dim) grey else null,
         )
+        // its date hangs on it, sharp enough to read when it fills the screen
+        val tag = remember(s.day, s.time, vm.today) { com.stickerbook.app.dates.DateTag.of(ctx, s.day, s.time, vm.today, 150)?.asImageBitmap() }
+        if (tag != null) Image(tag, com.stickerbook.app.dates.DateWords.day(s.day)?.let(com.stickerbook.app.dates.DateWords::label), Modifier
+            .layout { m, c ->
+                val tw = (c.maxWidth * com.stickerbook.app.dates.DateTag.WIDE).roundToInt().coerceAtLeast(1); val th = (tw * tag.height / tag.width).coerceAtLeast(1)
+                val pl = m.measure(androidx.compose.ui.unit.Constraints.fixed(tw, th))
+                layout(c.maxWidth, c.maxHeight) { pl.place((c.maxWidth * 1.05f).roundToInt() - tw, c.maxHeight - (th * .72f).roundToInt()) }
+            }
+            .graphicsLayer { rotationZ = com.stickerbook.app.dates.DateTag.TILT }, contentScale = androidx.compose.ui.layout.ContentScale.FillBounds, alpha = fade)
         // a handwritten caption just under the sticker
         if (s.caption.isNotBlank()) {
             val tilt = remember(s.id) { (seed - 0.5f) * 5f }
@@ -1197,7 +1213,7 @@ private fun LineIcon(icon: ImageVector, size: Int = 28, tint: Color = Ink) = Ico
 
 @Composable
 private fun ProgressPill(vm: BoardViewModel, modifier: Modifier) {
-    val t = vm.current ?: vm.queue.firstOrNull()
+    val t = vm.current ?: vm.queue.firstOrNull() ?: vm.reading
     AnimatedVisibility(
         visible = t != null,
         modifier = modifier,
@@ -1218,12 +1234,12 @@ private fun ProgressPill(vm: BoardViewModel, modifier: Modifier) {
                 Canvas(Modifier.size(34.dp)) {
                     val sw = 3.dp.toPx()
                     drawArc(Color.White.ui.copy(alpha = 0.18f), 0f, 360f, false, style = Stroke(sw), topLeft = Offset(sw / 2, sw / 2), size = Size(size.width - sw, size.height - sw))
-                    drawArc(Color.White.ui, -90f, 360f * (if (vm.current == tk) tk.progress else 0f), false, style = Stroke(sw, cap = StrokeCap.Round), topLeft = Offset(sw / 2, sw / 2), size = Size(size.width - sw, size.height - sw))
+                    drawArc(Color.White.ui, -90f, 360f * (if (vm.current == tk || vm.reading == tk) tk.progress else 0f), false, style = Stroke(sw, cap = StrokeCap.Round), topLeft = Offset(sw / 2, sw / 2), size = Size(size.width - sw, size.height - sw))
                 }
             }
-            val label = if (vm.current == tk) tk.label else "Waiting"
+            val label = if (vm.current == tk || vm.reading == tk) tk.label else "Waiting"
             Text(
-                label + (if (more > 0) " · $more more" else "") + " · " + (if (vm.current == tk) (tk.progress * 100).roundToInt() else 0) + "%",
+                label + (if (more > 0) " · $more more" else "") + (if (vm.reading == tk) "" else " · " + (if (vm.current == tk) (tk.progress * 100).roundToInt() else 0) + "%"),
                 color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }

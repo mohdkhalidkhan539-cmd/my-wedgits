@@ -103,15 +103,15 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 // "Dial": warm grey hardware, mono labels, one red dot. The same colours as the widget (see Pal).
-private val P: Pal get() = Pal.of(!Tone.light).at(TodoArt.hourNow())
-private val Bg: Color get() = Color(P.bg)
-private val Paper: Color get() = Color(P.paper)
-private val Ink: Color get() = Color(P.ink)
-private val Mut: Color get() = Color(P.mut)
-private val Rule: Color get() = Color(P.rule)
-private val Track: Color get() = Color(P.track)
+internal val P: Pal get() = Pal.of(!Tone.light).at(TodoArt.hourNow())
+internal val Bg: Color get() = Color(P.bg)
+internal val Paper: Color get() = Color(P.paper)
+internal val Ink: Color get() = Color(P.ink)
+internal val Mut: Color get() = Color(P.mut)
+internal val Rule: Color get() = Color(P.rule)
+internal val Track: Color get() = Color(P.track)
 private val Knob: Color get() = Color(P.knob)
-private val Red: Color get() = Color(P.red)
+internal val Red: Color get() = Color(P.red)
 
 private val Sans = FontFamily(
     Font(R.font.jakarta_regular, FontWeight.Normal),
@@ -123,10 +123,10 @@ private val Mono = FontFamily(
     Font(R.font.dmmono_medium, FontWeight.Medium),
 )
 
-private fun sans(size: Int, color: Color, weight: FontWeight = FontWeight.Normal) =
+internal fun sans(size: Int, color: Color, weight: FontWeight = FontWeight.Normal) =
     TextStyle(fontFamily = Sans, fontWeight = weight, fontSize = size.sp, color = color)
 
-private fun mono(size: Int, color: Color, spacing: Float = 0.08f) =
+internal fun mono(size: Int, color: Color, spacing: Float = 0.08f) =
     TextStyle(fontFamily = Mono, fontWeight = FontWeight.Medium, fontSize = size.sp, color = color, letterSpacing = spacing.em)
 
 /** Days until next Saturday (a week if it's Saturday today). */
@@ -149,10 +149,13 @@ fun TasksScreen(
     tab: String,
     onTab: (String) -> Unit,
     onCommit: ((List<Task>) -> List<Task>) -> Unit,
-    pickDate: (String?, (String) -> Unit) -> Unit,
+    door: TaskDoor,
+    asked: String? = null,
+    onAsked: () -> Unit = {},
 ) {
-    val buzz = rememberBuzz()
+    val buzz = rememberBuzz(); val pickDate = door::pickDate
     var editing by remember { mutableStateOf<Task?>(null) }
+    LaunchedEffect(asked) { if (asked != null) { all.find { it.id == asked }?.let { editing = it }; onAsked() } }
     var undo by remember { mutableStateOf<Pair<List<IndexedValue<Task>>, String>?>(null) }
     LaunchedEffect(undo) { if (undo != null) { delay(4500); undo = null } }
 
@@ -184,7 +187,7 @@ fun TasksScreen(
                     i + 1, task, t, Modifier.animateItem(),
                     onToggle = { replace(task.copy(done = !task.done)) },
                     onPriority = { replace(task.copy(priority = !task.priority)) },
-                    onOpen = { editing = task },
+                    onOpen = { editing = task }, onStep = { k -> replace(task.copy(steps = task.steps.mapIndexed { x, s -> if (x == k) s.copy(done = !s.done) else s })) },
                 )
             }
             if (done.isNotEmpty()) {
@@ -204,7 +207,7 @@ fun TasksScreen(
                         pending.size + i + 1, task, t, Modifier.animateItem(),
                         onToggle = { replace(task.copy(done = !task.done)) },
                         onPriority = { replace(task.copy(priority = !task.priority)) },
-                        onOpen = { editing = task },
+                        onOpen = { editing = task }, onStep = {},
                     )
                 }
             }
@@ -276,8 +279,8 @@ fun TasksScreen(
         AnimatedVisibility(editing != null, enter = fadeIn(tween(220)), exit = fadeOut(tween(200))) {
             lastEdit?.let { t ->
                 EditSheet(
-                    t, counts, pickDate,
-                    onSave = { replace(it); editing = null; buzz(Buzz.Confirm) },
+                    t, counts, door,
+                    onSave = { if (it.remind.isNotEmpty() && it.remind != t.remind) door.mayNotify(); replace(it); editing = null; buzz(Buzz.Confirm) },
                     onDelete = { editing = null; remove(setOf(t.id), "Task deleted") },
                     onClose = { editing = null },
                 )
@@ -330,7 +333,7 @@ private fun Header(items: List<Task>, day: String, tab: String, small: Boolean) 
 
 /** Today / Upcoming / Anytime as a slider: the knob glides to the list you pick. */
 @Composable
-private fun ListSlider(tab: String, counts: Map<String, Int>, onPick: (String) -> Unit) {
+internal fun ListSlider(tab: String, counts: Map<String, Int>, onPick: (String) -> Unit) {
     val idx = Lists.all.indexOf(tab).coerceAtLeast(0)
     val at by animateFloatAsState(idx.toFloat(), Motion.settle(), label = "tabs")
     BoxWithConstraints(Modifier.fillMaxWidth().height(40.dp).clip(CircleShape).background(Track)) {
@@ -404,7 +407,7 @@ private fun PriorityTag(on: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun TaskRow(n: Int, t: Task, tab: String, modifier: Modifier, onToggle: () -> Unit, onPriority: () -> Unit, onOpen: () -> Unit) {
+private fun TaskRow(n: Int, t: Task, tab: String, modifier: Modifier, onToggle: () -> Unit, onPriority: () -> Unit, onOpen: () -> Unit, onStep: (Int) -> Unit) {
     val buzz = rememberBuzz()
     val src = remember { MutableInteractionSource() }
     val textColor by animateColorAsState(if (t.done) Mut else Ink, tween(260), label = "rowText")
@@ -423,16 +426,24 @@ private fun TaskRow(n: Int, t: Task, tab: String, modifier: Modifier, onToggle: 
                 t.title, maxLines = 3, overflow = TextOverflow.Ellipsis,
                 style = sans(16, textColor, FontWeight.Medium).copy(textDecoration = if (t.done) TextDecoration.LineThrough else null, fontWeight = if (t.done) FontWeight.Normal else FontWeight.Medium),
             )
-            val due = if (tab == Lists.UPCOMING) TodoStore.dueLabel(t.due) else null
-            val meta = listOfNotNull(due?.uppercase(), if (t.routine) "ROUTINE" else null).joinToString("  ·  ")
-            if (meta.isNotEmpty()) Text(meta, style = mono(9, Mut, 0.1f), modifier = Modifier.padding(top = 3.dp))
+            val meta = listOfNotNull(TodoStore.whenLabel(t, tab), if (t.routine) "ROUTINE" else null).joinToString("  ·  "); val mut = P.mut
+            if (meta.isNotEmpty()) Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (t.remind.isNotEmpty() && !t.done) Canvas(Modifier.padding(end = 4.dp).size(9.dp)) { drawIntoCanvas { val k = density; it.nativeCanvas.save(); it.nativeCanvas.scale(k, k); TodoArt.drawBell(it.nativeCanvas, 0f, 4.4f, mut); it.nativeCanvas.restore() } }
+                Text(meta, style = mono(9, Mut, 0.1f))
+            }
+            if (!t.done && t.note.isNotBlank()) Text(t.note.trim(), maxLines = 2, overflow = TextOverflow.Ellipsis, style = sans(13, Mut), modifier = Modifier.padding(top = 4.dp))
+            if (!t.done && t.steps.isNotEmpty()) Column(Modifier.padding(top = 4.dp)) {
+                t.steps.forEachIndexed { k, st -> StepLine(st) { buzz(Buzz.Tick); onStep(k) } }
+            }
         }
+        val pic = rememberPicture(t, 160)
+        if (pic != null) androidx.compose.foundation.Image(pic, null, Modifier.padding(end = 10.dp).size(44.dp).clip(RoundedCornerShape(10.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = Alignment.TopCenter, alpha = if (t.done) .45f else 1f)
         PriorityTag(t.priority) { buzz(Buzz.Tick); onPriority() }
     }
 }
 
 @Composable
-private fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
+internal fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
     val buzz = rememberBuzz()
     val src = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(16.dp)
@@ -447,11 +458,12 @@ private fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
 
 /** When an Upcoming task is due: quick picks, or any date. */
 @Composable
-private fun DueChips(due: String?, pickDate: (String?, (String) -> Unit) -> Unit, onDue: (String) -> Unit) {
+internal fun DueChips(due: String?, pickDate: (String?, (String) -> Unit) -> Unit, first: Boolean = false, onDue: (String) -> Unit) {
     val presets = listOf("TOMORROW" to TodoStore.inDays(1), "WEEKEND" to TodoStore.inDays(weekendDays()), "NEXT WEEK" to TodoStore.inDays(7))
-    presets.forEach { (label, d) -> Chip(label, due == d) { onDue(d) } }
     val custom = due != null && presets.none { it.second == due }
-    Chip(if (custom) (TodoStore.dueLabel(due) ?: "PICK A DATE").uppercase() else "PICK A DATE", custom) { pickDate(due) { onDue(it) } }
+    if (custom && first) Chip((TodoStore.dueLabel(due) ?: "").uppercase(), true) { pickDate(due) { onDue(it) } }
+    presets.forEach { (label, d) -> Chip(label, due == d) { onDue(d) } }
+    if (!custom || !first) Chip(if (custom) (TodoStore.dueLabel(due) ?: "PICK A DATE").uppercase() else "PICK A DATE", custom) { pickDate(due) { onDue(it) } }
 }
 
 /** The command line at the bottom: `> add to today_`, a P1 switch, and the round + button. */
@@ -510,74 +522,6 @@ private fun Composer(tab: String, pickDate: (String?, (String) -> Unit) -> Unit,
             ) {
                 if (tb == Lists.TODAY) Chip("ROUTINE", routine) { routine = !routine }
                 if (tb == Lists.UPCOMING) DueChips(due, pickDate) { due = it }
-            }
-        }
-    }
-}
-
-/** Tap a task: a sheet to rename it, move it to another list, set priority, routine or date, or delete it. */
-@Composable
-private fun AnimatedVisibilityScope.EditSheet(
-    t: Task, counts: Map<String, Int>, pickDate: (String?, (String) -> Unit) -> Unit,
-    onSave: (Task) -> Unit, onDelete: () -> Unit, onClose: () -> Unit,
-) {
-    var title by remember(t.id) { mutableStateOf(t.title) }
-    var list by remember(t.id) { mutableStateOf(t.list) }
-    var priority by remember(t.id) { mutableStateOf(t.priority) }
-    var routine by remember(t.id) { mutableStateOf(t.routine) }
-    var due by remember(t.id) { mutableStateOf(t.due) }
-    BackHandler { onClose() }
-    fun save() {
-        val v = title.trim()
-        if (v.isEmpty()) { onClose(); return }
-        var l = list
-        var d = if (l == Lists.UPCOMING) due else null
-        if (l == Lists.UPCOMING && d != null && d <= TodoStore.today()) { l = Lists.TODAY; d = null }
-        onSave(t.copy(title = v, list = l, priority = priority, routine = routine && l == Lists.TODAY, due = d))
-    }
-    val shape = RoundedCornerShape(30.dp)
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)).clickable(remember { MutableInteractionSource() }, null) { onClose() })
-        Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding().navigationBarsPadding().padding(12.dp)
-                .animateEnterExit(
-                    enter = slideInVertically(tween(380, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(240)),
-                    exit = slideOutVertically(tween(260, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(180)),
-                )
-                .shadow(14.dp, shape).clip(shape).background(Paper)
-                .clickable(remember { MutableInteractionSource() }, null) {}
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("EDIT TASK", style = mono(10, Mut, 0.14f), modifier = Modifier.weight(1f))
-                Box(Modifier.size(8.dp).clip(CircleShape).background(Red))
-            }
-            BasicTextField(
-                title, { title = it },
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Track).padding(14.dp),
-                textStyle = sans(16, Ink, FontWeight.Medium), cursorBrush = SolidColor(Ink), maxLines = 4,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { save() }),
-            )
-            ListSlider(list, counts) { list = it; if (it == Lists.UPCOMING && due == null) due = TodoStore.inDays(1) }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Chip("PRIORITY P1", priority) { priority = !priority }
-                if (list == Lists.TODAY) Chip("ROUTINE", routine) { routine = !routine }
-                if (list == Lists.UPCOMING) DueChips(due, pickDate) { due = it }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "DELETE", style = mono(11, Red, 0.12f),
-                    modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable { onDelete() }.padding(horizontal = 10.dp, vertical = 14.dp),
-                )
-                Spacer(Modifier.weight(1f))
-                val src = remember { MutableInteractionSource() }
-                Box(
-                    Modifier.then(rememberPressScale(src, 0.94f)).height(46.dp).clip(RoundedCornerShape(23.dp)).background(Ink)
-                        .clickable(src, null) { save() }.padding(horizontal = 28.dp),
-                    contentAlignment = Alignment.Center,
-                ) { Text("SAVE", style = mono(11, Paper, 0.14f)) }
             }
         }
     }

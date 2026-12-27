@@ -355,6 +355,7 @@ fun StickerCard(vm: BoardViewModel, p: Animatable<Float, AnimationVector1D>, onP
                     if (s.isLink && s.ltype == "Product") PriceField(id, s.price, Modifier.width(128.dp).fillMaxHeight()) { vm.setPrice(id, it) }
                     }
                 }
+                if (s != null && s.day.isNotEmpty()) DateRow(s, vm.today)
                 Spacer(Modifier.height(16.dp))
                 // in All it's deleted everywhere; in your own collection (or on a page) it only comes off there
                 val fromPage = vm.openedFromPage
@@ -862,5 +863,23 @@ private fun CardButton(modifier: Modifier, text: String, icon: ImageVector, bg: 
         Icon(icon, null, Modifier.size(20.dp), tint = fg)
         Spacer(Modifier.width(6.dp))
         Text(text, color = fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+/** When and where, and the ways there: its task and the map. */
+@Composable
+private fun DateRow(s: Sticker, today: java.time.LocalDate) {
+    val ctx = LocalContext.current; val buzz = rememberBuzz()
+    val day = com.stickerbook.app.dates.DateWords.day(s.day) ?: return; val time = com.stickerbook.app.dates.DateWords.hour(s.time)
+    var task by remember(s.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(s.id) { task = withContext(Dispatchers.IO) { com.stickerbook.app.todo.TodoStore.load(ctx).find { it.sticker == s.id }?.id } }
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(com.stickerbook.app.dates.DateWords.spoken(day, time, today), color = CardInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            if (s.place.isNotEmpty()) Text(s.place, color = Color(0xFFA9A9B0).ui, fontSize = 13.sp, maxLines = 2)
+        }
+        @Composable fun way(t: String, on: () -> Unit) = Text(t, style = TextStyle(fontFamily = DialMono, fontSize = 11.sp, color = CardInk), modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable { buzz(Buzz.Tick); runCatching(on) }.padding(horizontal = 10.dp, vertical = 14.dp))
+        if (s.place.isNotEmpty()) way("MAP") { ctx.startActivity(com.stickerbook.app.todo.Reminder.map(s.place)) }
+        task?.let { t -> way("TASK") { ctx.startActivity(com.stickerbook.app.OpenScreen.intent(ctx, com.stickerbook.app.OpenScreen.TASKS).putExtra(com.stickerbook.app.OpenScreen.TASK, t)) } }
     }
 }

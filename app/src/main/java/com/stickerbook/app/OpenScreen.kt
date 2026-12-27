@@ -31,7 +31,7 @@ class OpenScreen : Activity() {
         val again = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         val shared = intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE
         val to = if (shared && !again) Intent(intent) else Intent().apply { this@OpenScreen.intent.extras?.takeIf { !shared }?.let(::putExtras) }
-        if (again) { to.removeExtra(SpendWidget.PAD.name); to.removeExtra(FILM); to.removeExtra(SHOOT) } // these were for that one time
+        if (again) { to.removeExtra(SpendWidget.PAD.name); to.removeExtra(FILM); to.removeExtra(SHOOT); to.removeExtra(TASK) } // these were for that one time
         val screen = if (shared) MainActivity::class.java else when (intent.getStringExtra(SCREEN.name)) {
             BOARD -> MainActivity::class.java
             TASKS -> TodoActivity::class.java
@@ -73,6 +73,8 @@ class OpenScreen : Activity() {
         const val SHOOT = "shoot"
         /** a film whose card the moodboard opens, or whose ticket */
         const val FILM = "film"
+        /** a task the Tasks app opens */
+        const val TASK = "task"
 
         /** For notifications. The action only keeps Android from mixing up two of these. */
         fun intent(c: Context, screen: String): Intent =

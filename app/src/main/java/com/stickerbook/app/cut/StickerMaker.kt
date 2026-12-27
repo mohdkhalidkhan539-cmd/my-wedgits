@@ -62,15 +62,14 @@ object StickerMaker {
     }
 
     /** progress(fraction, label) is called along the way. */
-    suspend fun make(c: Context, uri: Uri, collection: String, progress: (Float, String) -> Unit): Sticker = withContext(Dispatchers.Default) {
+    suspend fun make(c: Context, uri: Uri, collection: String, id: String = Library.newId(), whole: Boolean = false, progress: (Float, String) -> Unit): Sticker = withContext(Dispatchers.Default) {
         progress(0.08f, "Reading")
         val photo = decode(c, uri)
         progress(0.14f, "Tagging")
         val tags = Tagger.tags(photo)
         progress(0.18f, "Cutting")
-        val sticker = cut(photo, MAX_SIDE, progress)
+        val sticker = if (whole) framed(photo) else cut(photo, MAX_SIDE, progress) // an invitation without its words would be useless
         progress(0.94f, "Saving")
-        val id = Library.newId()
         save(sticker, Library.fullFile(c, id))
         val k = min(1f, 420f / max(sticker.width, sticker.height))
         val small = Bitmap.createScaledBitmap(sticker, max(1, (sticker.width * k).roundToInt()), max(1, (sticker.height * k).roundToInt()), true)
@@ -100,7 +99,11 @@ object StickerMaker {
         return if (k >= 1f) b else Crisp.shrink(b, (b.width * k).roundToInt(), (b.height * k).roundToInt())
     }
 
+    /** stands in for the cutter in tests, which don't have it */
+    internal var fake: ((Bitmap) -> Bitmap?)? = null
+
     private suspend fun segment(photo: Bitmap, progress: (Float, String) -> Unit): Bitmap? {
+        fake?.let { return it(photo) }
         // The model may still be downloading on first use: retry a few times.
         var wait = 1500L
         repeat(5) { attempt ->

@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <!-- a small tap when you tick a task or switch lists on the Tasks widget -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- a reminder at seven must come at seven: other alarms may be an hour late -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
 
@@ -334,6 +336,17 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- Reminders of tasks -->
+        <receiver android:name=".todo.RemindTick" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <receiver android:name=".todo.RemindKey" android:exported="false" />
 
         <receiver
             android:name=".widget.ShuffleReceiver"

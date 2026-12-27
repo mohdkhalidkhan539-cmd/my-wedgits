@@ -2,4 +2,5 @@
 <!-- The same for Android 11 and older. -->
 <full-backup-content>
     <exclude domain="file" path="film/" />
+    <exclude domain="file" path="tasks/" />
 </full-backup-content>

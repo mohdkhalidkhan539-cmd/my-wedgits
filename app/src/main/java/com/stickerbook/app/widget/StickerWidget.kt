@@ -1,5 +1,6 @@
 package com.stickerbook.app.widget
 
+import com.stickerbook.app.dates.DateTag
 import com.stickerbook.app.todo.at
 import android.content.Context
 import android.graphics.Bitmap
@@ -65,17 +66,23 @@ class StickerWidget : GlanceAppWidget() {
             val rev = currentState<Preferences>()[REV] ?: 0
             val firstRev = remember { rev }
             val bmp by produceState(first, rev) { if (rev != firstRev) value = withContext(Dispatchers.IO) { load(context) } }
-            key(rev) { Content(bmp, Shuffler.style(context)) }
+            key(rev) { Content(bmp?.first, bmp?.second, Shuffler.style(context)) }
         }
     }
 
-    private suspend fun load(c: Context): Bitmap? {
+    /** The picture, and which sticker it is if that has its day today or tomorrow: a tap opens its card then. */
+    private suspend fun load(c: Context): Pair<Bitmap, String?>? {
         var sid = Shuffler.currentId(c)
         val d = Library.readFresh(c)
+        val dated = Shuffler.dated(c, d)
+        if (dated != null) sid = dated.id
         if (sid == null || d.stickers.none { it.id == sid }) sid = Shuffler.pick(c)
         if (sid == null) return null
         // the small copy is for the board: on the home screen it would be stretched
-        return read(Library.fullFile(c, sid)) ?: read(Library.smallFile(c, sid))
+        val b = read(Library.fullFile(c, sid)) ?: read(Library.smallFile(c, sid)) ?: return null
+        val s = d.stickers.find { it.id == sid }
+        val tag = s?.let { DateTag.of(c, it.day, it.time, java.time.LocalDate.now(), (b.width * .3f).toInt().coerceAtLeast(60)) }
+        return (if (tag == null) b else DateTag.on(b, tag)) to dated?.id
     }
 
     private fun read(f: java.io.File): Bitmap? {
@@ -89,6 +96,7 @@ class StickerWidget : GlanceAppWidget() {
 
     companion object {
         val REV = intPreferencesKey("rev")
+        private val CARD = androidx.glance.action.ActionParameters.Key<String>(OpenScreen.FILM)
 
         /** Redraws every Sticker widget with the sticker, the style and the colours as they are now. */
         suspend fun refreshAll(c: Context) {
@@ -103,13 +111,13 @@ class StickerWidget : GlanceAppWidget() {
     }
 
     @Composable
-    private fun Content(bmp: Bitmap?, style: String) {
+    private fun Content(bmp: Bitmap?, dated: String?, style: String) {
         if (bmp != null) {
             val ctx = LocalContext.current
             val sz = LocalSize.current
             val art = if (style == "none") floating(bmp) else onDial(ctx, bmp, sz.width.value.coerceAtLeast(40f), sz.height.value.coerceAtLeast(40f))
             Box(
-                GlanceModifier.fillMaxSize().clickable(actionStartActivity<OpenScreen>(actionParametersOf(OpenScreen.SCREEN to OpenScreen.BOARD))),
+                GlanceModifier.fillMaxSize().clickable(actionStartActivity<OpenScreen>(if (dated == null) actionParametersOf(OpenScreen.SCREEN to OpenScreen.BOARD) else actionParametersOf(OpenScreen.SCREEN to OpenScreen.BOARD, CARD to dated))),
                 contentAlignment = Alignment.Center,
             ) {
                 Image(ImageProvider(art), "Sticker", GlanceModifier.fillMaxSize(), contentScale = if (style == "none") ContentScale.Fit else ContentScale.FillBounds)
