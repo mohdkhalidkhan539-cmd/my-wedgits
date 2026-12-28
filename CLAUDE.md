@@ -1,8 +1,8 @@
 # Stickerbook: how to work on this app
 
-One Android app (Kotlin, Compose, Glance) with ten home screen widgets. Seven open their own screen of the app: the moodboard
-(stickers), Tasks, Steps, Spend, Work, Tickets and the Film roll (one photo a day). TV is a pixel man who reacts to all the others and has no screen. Music shows what any app is playing and opens that app; Vinyl shows the same music as a record player. The icon in the app drawer opens the widget
-collection (`gallery/`): all ten on one screen, + adds one, tapping one shows it large; the apps still open from their widgets. It is a personal app for one person's phone.
+One Android app (Kotlin, Compose, Glance) with eleven home screen widgets. Eight open their own screen of the app: the moodboard
+(stickers), Tasks, Steps, Spend, Work, Tickets, the Film roll (one photo a day) and the Typewriter (types what is said). TV is a pixel man who reacts to all the others and has no screen. Music shows what any app is playing and opens that app; Vinyl shows the same music as a record player. The icon in the app drawer opens the widget
+collection (`gallery/`): all eleven on one screen, + adds one, tapping one shows it large; the apps still open from their widgets. It is a personal app for one person's phone.
 
 ## How the owner wants to work
 
@@ -113,7 +113,12 @@ with circles on the right and no dial ("words first").
   A task with a picture opens as a page (the picture large, the date's label on it), one without as a short sheet with a line for each thing (`TaskPage.kt`; the owner's pick, "A with B's
   lines"). There is no list to choose and no SAVE: the day decides the list (`Draft.kt`), and leaving in any way keeps what was changed.
   On the Tasks widget steps and notes are written out only when no other task has to make room for them.
-- `listen/` is only a test with an icon of its own (which listener on the phone understands the owner's Hindi and English best, and whether it can summarise). Once the listening widget
-  (the typewriter) is built, take out `ListenTest`, its icon in the manifest and its exception in `GalleryPreviewTest`: the app has one icon.
-- Notification numbers: 7 is the moodboard's unlock service, 8 is the Steps nudge, 9 is Work (the live card and its question), 10 Tickets, 11 a task's reminder (tagged with its id). Alarm numbers: 11 Spend, 12 and 13 Work, 14 and 15 TV, 16 Film roll, 17 Tickets, 18 task reminders.
+- Typewriter (`voice/`): `Desk.kt` runs a talk from the first word to its page (tests with a made-up microphone in `DeskLogicTest`). It listens only from a tap until the next one (at most 30 minutes), and voice and words
+  never leave the phone. Google's newer listener on the phone (`NewEar`, asked for en-IN) understood the owner's mixed Hindi and English best; when Android refuses it, `PhoneEar` shows words meanwhile and the recording is listened to
+  again afterwards. The quiet end is cut off first (`Wav.end`), as listeners make up words for it. Two sessions of a listener need a pause between them.
+- The phone's language model writes title, summary and tasks (`Sum.kt`); Android allows it only for an app on the screen, so what couldn't be finished waits (`Page.stage`) until the app opens. A day is never the
+  model's idea: `When` reads it from the words, rather none than a wrong one. Hindi is shown in English letters (`Latin.kt`), the original is kept. All of it is tested in `WordsLogicTest`.
+- A tap on the widget's keys goes to `TapTalk`, an activity that can't be seen: the microphone may only be switched on from one of ours on the screen. The voices are in `files/voice/`, left out of Google's backup.
+  The machine is five rendered pictures of one frame (`TypeArt.kt`; model in `docs/superpowers/specs/typewriter/`): a pressed key is cut from a picture where every other row is down.
+- Notification numbers: 7 is the moodboard's unlock service, 8 is the Steps nudge, 9 is Work (the live card and its question), 10 Tickets, 11 a task's reminder (tagged with its id), 12 the Typewriter while it listens. Alarm numbers: 11 Spend, 12 and 13 Work, 14 and 15 TV, 16 Film roll, 17 Tickets, 18 task reminders, 19 Typewriter (midnight).
 - The pictures in the phone's widget panel (`picker_*.webp`) are drawn by `PickerPreviewTest`; redo them when a widget's look changes.

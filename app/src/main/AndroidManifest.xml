@@ -14,8 +14,9 @@
     <!-- a reminder at seven must come at seven: other alarms may be an hour late -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
-    <!-- the listening test: only while you press SPEAK -->
+    <!-- the typewriter: only from a tap until the next -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
 
@@ -45,21 +46,6 @@
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"
             android:value="subject_segment" />
-
-        <!-- Only for trying out how well the phone listens; goes when the listening widget is built. -->
-        <activity
-            android:name=".listen.ListenTest"
-            android:exported="true"
-            android:label="Listening test"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
-            android:taskAffinity="com.stickerbook.listentest"
-            android:launchMode="singleTask"
-            android:theme="@style/Theme.Tasks">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
 
         <!-- The one way in: the icon, the widgets and shares all arrive here, and it opens the right screen in the one
              Stickerbook task. All screens below share that task, so recent apps show a single Stickerbook: give them no
@@ -212,6 +198,45 @@
         </receiver>
         <!-- Midnight: today's frame is empty again -->
         <receiver android:name=".film.FilmTick" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- The typewriter that writes what is said -->
+        <activity
+            android:name=".voice.PagesActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Tasks"
+            android:windowSoftInputMode="adjustResize" />
+        <!-- Invisible: a tap on the widget's keys, which starts or stops listening -->
+        <activity
+            android:name=".voice.TapTalk"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Unseen" />
+        <service
+            android:name=".voice.TypeService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+        <receiver
+            android:name=".voice.TypeWidget"
+            android:exported="true"
+            android:label="@string/widget_type_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/type_widget_info" />
+        </receiver>
+        <receiver android:name=".voice.TypeStop" android:exported="false" />
+        <receiver android:name=".voice.TypeTick" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />

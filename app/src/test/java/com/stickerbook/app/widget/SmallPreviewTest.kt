@@ -31,6 +31,8 @@ import com.stickerbook.app.tv.Pose
 import com.stickerbook.app.tv.Show
 import com.stickerbook.app.tv.Tv
 import com.stickerbook.app.tv.TvTap
+import com.stickerbook.app.voice.TypeArt
+import com.stickerbook.app.voice.Typer
 import com.stickerbook.app.widget.Small.Shape
 import com.stickerbook.app.work.Meter
 import com.stickerbook.app.work.WorkTap
@@ -49,7 +51,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
-/** All ten widgets, one cell high and one cell wide: when that design is used, what it looks like, and what a tap does. */
+/** All eleven widgets, one cell high and one cell wide: when that design is used, what it looks like, and what a tap does. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w400dp-h860dp-xxhdpi")
@@ -80,6 +82,7 @@ class SmallPreviewTest {
     private fun work(on: Boolean) = WorkView(on, if (on) 80 * min else 200 * min, 280 * min, List(7) { 0L }, 2, 420, if (on) "4:10" else null)
     private fun scene(w: Float, h: Float, dark: Boolean, playing: Boolean, blank: VinylArt.Blank = VinylArt.Blank.NOTE) =
         Vinyl.Scene(w, h, if (dark) VinylArt.Style.DARK else VinylArt.Style.LIGHT, 9f, if (blank == VinylArt.Blank.NOTE) Track("x", "Copper Moon", "The Low Tides", playing, live = true) else null, if (blank == VinylArt.Blank.NOTE) cover else null, blank, playing, .3f)
+    private fun typed(live: Boolean) = TypeArt.Look(live, false, "TODAY 9:14", if (live) "Also call the bank" else "Getting ready for the wedding")
     private val dance = Show(Channel.MUSIC, Pose.DANCE, 38, "I love this song", "I love this", "MUSIC", music = true, ticks = 2, films = 3)
 
     private fun sheet(name: String, dark: Boolean, all: List<Bitmap>) {
@@ -102,7 +105,8 @@ class SmallPreviewTest {
                 two { w, h, _ -> StepsArt.render(ctx, w, h, 5321, 8000, emptyList(), StepStatus.OK, dark, 9f) } + two { w, h, s -> SmallArt.spend(ctx, w, h, s, 340, dark, 9f) } +
                 two { w, h, _ -> shot(show(w, h, Meter.views(ctx, w, h, work(true), dark, true))) } + two { w, h, s -> SmallArt.ticket(ctx, w, h, s, films[0], dark, 9f) { t, _ -> MadeUp.poster(t.no) } } +
                 two { w, h, _ -> shot(show(w, h, Can.views(ctx, w, h, roll, dark))) } + two { w, h, _ -> shot(show(w, h, Tv.views(ctx, w, h, dance, dark))) } +
-                two { w, h, _ -> MusicArt.render(ctx, w, h, MusicView(MusicView.Kind.SONG, "Copper Moon", "x", true, .4f, cover), dark, 9f) } + two { w, h, _ -> shot(show(w, h, Vinyl.views(ctx, 1, scene(w, h, dark, true), Vinyl.Move.NONE))) })
+                two { w, h, _ -> MusicArt.render(ctx, w, h, MusicView(MusicView.Kind.SONG, "Copper Moon", "x", true, .4f, cover), dark, 9f) } + two { w, h, _ -> shot(show(w, h, Vinyl.views(ctx, 1, scene(w, h, dark, true), Vinyl.Move.NONE))) } +
+                two { w, h, _ -> shot(show(w, h, Typer.views(ctx, w, h, typed(false), "", dark))) } + two { w, h, _ -> shot(show(w, h, Typer.views(ctx, w, h, typed(true), "", dark))) })
             // the other states
             val many = (1..12).map { Task("$it", "a", priority = it < 3) }; val wideOne = Bitmap.createBitmap(pic("sticker"), 0, 0, pic("sticker").width, pic("sticker").height / 4)
             sheet("states", dark, two { w, h, _ -> onDial(ctx, wideOne, w, h) } + two { w, h, s -> SmallArt.tasks(ctx, w, h, s, many, dark, 9f) } +
@@ -135,6 +139,7 @@ class SmallPreviewTest {
             for (on in listOf(false, true)) { press(show(w, h, Meter.views(ctx, w, h, work(on), false, true)), w / 2, h / 2); assertEquals(if (on) WorkTap.STOP else WorkTap.START, sent(WorkTap::class.java)) }
             press(show(w, h, Pile.views(ctx, w, h, MadeUp.tickets.take(3), 3, false)), w / 2, h / 2); assertEquals(".OpenScreen", opened())
             press(show(w, h, Can.views(ctx, w, h, FilmRules(Reel(), Album.today), false)), w / 2, h / 2); assertEquals(".OpenScreen", opened())
+            press(show(w, h, Typer.views(ctx, w, h, typed(false), "", false)), w / 2, h / 2); assertEquals(".voice.TapTalk", opened())
             val tv = show(w, h, Tv.views(ctx, w, h, dance, false)); val wide = w > h
             press(tv, if (wide) 70f else 44f, if (wide) 42f else 90f); assertEquals(TvTap.HIM, sent(TvTap::class.java))
             press(tv, if (wide) 151f else 32f, if (wide) 30f else 146f); assertEquals(TvTap.KNOB, sent(TvTap::class.java))

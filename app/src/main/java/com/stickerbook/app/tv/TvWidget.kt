@@ -26,6 +26,8 @@ import com.stickerbook.app.todo.Lists
 import com.stickerbook.app.todo.TodoStore
 import com.stickerbook.app.todo.isDark
 import com.stickerbook.app.todo.widgetBuzz
+import com.stickerbook.app.voice.Desk
+import com.stickerbook.app.voice.PageStore
 import com.stickerbook.app.work.WorkRules
 import com.stickerbook.app.work.WorkStore
 import com.stickerbook.app.work.wall
@@ -88,6 +90,7 @@ object Tv {
             Rules.dayTotal(m.spends, today), Mind.costly(m, today), list.size, list.count { it.done },
             films.size, films.maxOfOrNull { it.seen } ?: 0L, things.size, things.maxOfOrNull { it.t } ?: 0L,
             film.taken(YearMonth.from(today)), today.lengthOfMonth(), film.shot(today) != null, film.shot(today)?.at ?: 0L,
+            pages = PageStore.load(c).size, listening = Desk.live.value != null,
         )
     }
 

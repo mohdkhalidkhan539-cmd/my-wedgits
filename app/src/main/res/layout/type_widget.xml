@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The typewriter widget: one picture; over it the plate with the time, and a tap area over the sheet. TypeWidget sets the paddings, so they lie where TypeArt draws. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/type_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <ImageView android:id="@+id/type_picture" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitXY" />
+    <FrameLayout android:id="@+id/type_sign_place" android:layout_width="match_parent" android:layout_height="match_parent">
+        <ImageView android:id="@+id/type_sign" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:scaleType="fitXY" />
+    </FrameLayout>
+    <FrameLayout android:id="@+id/type_paper_place" android:layout_width="match_parent" android:layout_height="match_parent">
+        <FrameLayout android:id="@+id/type_paper" android:layout_width="match_parent" android:layout_height="match_parent" />
+    </FrameLayout>
+</FrameLayout>

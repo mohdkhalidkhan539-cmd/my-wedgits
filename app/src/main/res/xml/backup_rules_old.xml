@@ -3,4 +3,5 @@
 <full-backup-content>
     <exclude domain="file" path="film/" />
     <exclude domain="file" path="tasks/" />
+    <exclude domain="file" path="voice/" />
 </full-backup-content>

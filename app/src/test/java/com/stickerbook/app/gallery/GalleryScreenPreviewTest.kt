@@ -96,5 +96,5 @@ class GalleryScreenPreviewTest {
     }
 
     @Test
-    fun inTheApprovedOrder() = assertEquals(listOf("Tasks", "Spend", "Steps", "Work", "Sticker", "Tickets", "Film roll", "TV", "Music", "Vinyl"), COLLECTION.map { it.name })
+    fun inTheApprovedOrder() = assertEquals(listOf("Tasks", "Spend", "Steps", "Work", "Sticker", "Tickets", "Film roll", "TV", "Music", "Vinyl", "Typewriter"), COLLECTION.map { it.name })
 }

@@ -25,6 +25,7 @@ import com.stickerbook.app.todo.TodoStore
 import com.stickerbook.app.todo.TodoWidgetReceiver
 import com.stickerbook.app.tv.TvWidget
 import com.stickerbook.app.ui.Tone
+import com.stickerbook.app.voice.TypeWidget
 import com.stickerbook.app.widget.StickerWidgetReceiver
 import com.stickerbook.app.work.WorkWidget
 
@@ -43,6 +44,7 @@ val COLLECTION = listOf(
     Piece("TV", "TAP HIM, OR TURN THE KNOB", R.drawable.picker_tv, TvWidget::class.java),
     Piece("Music", "WHAT'S PLAYING IN ANY APP", R.drawable.picker_music, MusicWidgetReceiver::class.java),
     Piece("Vinyl", "TAP THE RECORD TO PLAY OR PAUSE", R.drawable.picker_vinyl, VinylWidget::class.java),
+    Piece("Typewriter", "TAP, TALK, AND IT IS TYPED", R.drawable.picker_type, TypeWidget::class.java),
 )
 
 /** The app drawer's icon: every widget at once, each with a key that puts it on the home screen. */

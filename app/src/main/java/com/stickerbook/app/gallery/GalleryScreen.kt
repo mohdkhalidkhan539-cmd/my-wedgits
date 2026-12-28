@@ -77,7 +77,7 @@ private val Mono = FontFamily(Font(R.font.dmmono_medium))
 
 // as drawn for a screen 360 wide; everything grows a little on a larger one
 private const val COLUMN = 148f
-private val ROWS = listOf(98f, 75f, 98f, 75f, 98f)
+private val ROWS = listOf(98f, 75f, 98f, 75f, 98f, 75f)
 private const val LABEL = 29f
 
 /** Every widget at once, in its own shape. + puts one on the home screen straight away; tapping one shows it large first. */

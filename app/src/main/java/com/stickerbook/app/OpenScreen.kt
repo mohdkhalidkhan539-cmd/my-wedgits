@@ -16,6 +16,7 @@ import com.stickerbook.app.tickets.TicketsActivity
 import com.stickerbook.app.todo.TodoActivity
 import com.stickerbook.app.tv.Channel
 import com.stickerbook.app.tv.Tv
+import com.stickerbook.app.voice.PagesActivity
 import com.stickerbook.app.work.WorkActivity
 
 /**
@@ -31,7 +32,7 @@ class OpenScreen : Activity() {
         val again = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         val shared = intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE
         val to = if (shared && !again) Intent(intent) else Intent().apply { this@OpenScreen.intent.extras?.takeIf { !shared }?.let(::putExtras) }
-        if (again) { to.removeExtra(SpendWidget.PAD.name); to.removeExtra(FILM); to.removeExtra(SHOOT); to.removeExtra(TASK) } // these were for that one time
+        if (again) { to.removeExtra(SpendWidget.PAD.name); to.removeExtra(FILM); to.removeExtra(SHOOT); to.removeExtra(SPEAK); to.removeExtra(LAST); to.removeExtra(TASK) } // these were for that one time
         val screen = if (shared) MainActivity::class.java else when (intent.getStringExtra(SCREEN.name)) {
             BOARD -> MainActivity::class.java
             TASKS -> TodoActivity::class.java
@@ -40,6 +41,7 @@ class OpenScreen : Activity() {
             WORK -> WorkActivity::class.java
             TICKETS -> TicketsActivity::class.java
             ROLL -> FilmActivity::class.java
+            PAGES -> PagesActivity::class.java
             else -> GalleryActivity::class.java
         }
         if (!again) when (screen) {
@@ -50,6 +52,7 @@ class OpenScreen : Activity() {
             WorkActivity::class.java -> Channel.WORK
             TicketsActivity::class.java -> Channel.TICKETS
             FilmActivity::class.java -> Channel.FILM
+            PagesActivity::class.java -> Channel.PAGES
             else -> null
         }?.let { Tv.used(this, it) }
         // set, not added: the request's own flags would start a task of its own
@@ -69,6 +72,11 @@ class OpenScreen : Activity() {
         const val WORK = "work"
         const val TICKETS = "tickets"
         const val ROLL = "roll"
+        const val PAGES = "pages"
+        /** the typewriter begins to listen */
+        const val SPEAK = "speak"
+        /** the typewriter shows the page it wrote last, or the one it is writing */
+        const val LAST = "last"
         /** the film roll asks for today's photo at once */
         const val SHOOT = "shoot"
         /** a film whose card the moodboard opens, or whose ticket */

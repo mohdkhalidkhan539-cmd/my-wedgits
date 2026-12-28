@@ -5,7 +5,7 @@ import java.time.LocalDate
 import java.util.Locale
 
 /** The knob's places, one for each widget, and home. */
-enum class Channel { WORK, MUSIC, STEPS, SPEND, TICKETS, FILM, BOARD, TASKS, HOME; fun next() = entries[(ordinal + 1) % entries.size] }
+enum class Channel { WORK, MUSIC, STEPS, SPEND, TICKETS, FILM, BOARD, TASKS, PAGES, HOME; fun next() = entries[(ordinal + 1) % entries.size] }
 
 enum class Pose { STAND, SIT, DANCE, CUP, LIE, WAVE, BILL, CHEER, POPCORN, SNAP, REACH, CROSS, SLEEP }
 
@@ -17,6 +17,7 @@ data class Life(
     val spent: Int = 0, val costly: Boolean = false, val tasks: Int = 0, val done: Int = 0,
     /** number of the latest film and when it was marked */ val film: Int = 0, val filmAt: Long = 0L, val stickers: Int = 0, val stickerAt: Long = 0L,
     /** photos on this month's film, of so many days; whether today's is among them, and when it was added */ val photos: Int = 0, val days: Int = 31, val snapped: Boolean = false, val photoAt: Long = 0L,
+    /** typed pages, and whether the typewriter is listening */ val pages: Int = 0, val listening: Boolean = false,
 )
 
 /** When he noticed something that has no time of its own, on [day]. */
@@ -66,6 +67,7 @@ object Mind {
         val news = fresh?.takeIf { last == null || it.first >= usedAt }
         val turned = chosen?.takeIf { l.now - chosenAt in 0 until CHOSEN && (news == null || news.first <= chosenAt) && (last == null || usedAt <= chosenAt) }
         val c = turned ?: news?.second ?: last ?: when {
+            l.listening -> Channel.PAGES
             l.working != null -> Channel.WORK
             l.music -> Channel.MUSIC
             asleep -> Channel.HOME
@@ -113,6 +115,8 @@ object Mind {
             else if (left == 0) Act(c, Pose.CHEER, 61, "TASKS ${l.done}/${l.tasks}", "${l.done}/${l.tasks}", listOf("All of them. Done!" to "All done!", "Our list is empty!" to "List is empty!"))
             else Act(c, Pose.WAVE, 61, "TASKS ${l.done}/${l.tasks}", "${l.done}/${l.tasks}", listOf((if (left == 1) "Only one left" else "$left left on our list") to "$left left"))
         }
+        Channel.PAGES -> if (l.listening) Act(c, Pose.SIT, 61, "LISTENING", "LISTENING", listOf("Slower, I am typing" to "I am typing", "I write down every word" to "Every word"))
+            else Act(c, Pose.STAND, 58, "${l.pages} ${if (l.pages == 1) "PAGE" else "PAGES"}", "${l.pages}", if (l.pages == 0) listOf("Tell me something" to "Tell me") else listOf("I keep all you say" to "I keep it all", "My fingers are tired" to "Tired fingers"))
         Channel.HOME -> {
             val time = if (l.live) time(l) else null
             when {

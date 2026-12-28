@@ -13,6 +13,8 @@
     <string name="widget_film_description">One photo a day on a film. Every month fills a can.</string>
     <string name="widget_tv_name">TV</string>
     <string name="widget_tv_description">A little TV with a pixel man who lives along with your day.</string>
+    <string name="widget_type_name">Typewriter</string>
+    <string name="widget_type_description">Tap and talk. It types what you say and finds what to do.</string>
     <string name="widget_work_name">Work</string>
     <string name="widget_work_description">A rickshaw meter for your work. Tap to start and stop.</string>
     <string name="widget_todo_name">Tasks</string>
