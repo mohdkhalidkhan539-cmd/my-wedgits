@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.core.content.res.ResourcesCompat
 import androidx.test.core.app.ActivityScenario
 import com.stickerbook.app.MainActivity
@@ -189,9 +190,36 @@ class SharedPreviewTest {
         }
         ActivityScenario.launch<TodoActivity>(Intent(ctx, TodoActivity::class.java).putExtra("task", "5")).use { s ->
             rest(); ui.onNodeWithContentDescription("On your moodboard").assertExists(); s.onActivity { shoot(it, "tasks-3-linked") }
-            ui.onNodeWithText("2 HOURS").performClick(); ui.onNodeWithText("SAVE").performClick(); rest(); assertEquals(Remind.TWO, TodoStore.load(ctx).first { it.id == "5" }.remind); assertEquals(day.toString(), TodoStore.load(ctx).first { it.id == "5" }.due)
+            ui.onNodeWithContentDescription("Change the day and time").performClick(); rest(); s.onActivity { shoot(it, "tasks-3b-when") }
+            ui.onNodeWithText("2 HOURS").performScrollTo().performClick(); s.onActivity { it.onBackPressedDispatcher.onBackPressed() }; rest(); assertEquals(Remind.TWO, TodoStore.load(ctx).first { it.id == "5" }.remind); assertEquals(day.toString(), TodoStore.load(ctx).first { it.id == "5" }.due)
             s.onActivity { shoot(it, "tasks-4-upcoming") }
         }
+    }
+
+    private fun open(id: String, then: (ActivityScenario<TodoActivity>) -> Unit) = ActivityScenario.launch<TodoActivity>(Intent(ctx, TodoActivity::class.java).putExtra("task", id)).use { s -> rest(); then(s) }
+
+    @Test
+    fun aTaskPageKeepsItself() {
+        ctx.getSharedPreferences("look", Context.MODE_PRIVATE).edit().putString("theme", "light").commit()
+        val title = "Dawat E Walima |Aman & Sara"
+        TodoStore.save(ctx, rich().map { if (it.id == "5") it.copy(title = title, due = TodoStore.inDays(1), time = "13:00", remind = Remind.TWO, steps = emptyList(), place = "Rose Garden, Station Road, Lucknow") else it })
+        fun task(id: String) = TodoStore.load(ctx).first { it.id == id }
+        open("5") { s ->
+            s.onActivity { shoot(it, "page-1-picture") }
+            ui.onNodeWithText("+ NOTE").performScrollTo().performClick(); rest(); ui.onNodeWithText("write a note_").performTextInput("Bring the gift")
+            s.moveToState(androidx.lifecycle.Lifecycle.State.CREATED); rest(); assertEquals("left another way", "Bring the gift", task("5").note); assertEquals(title, task("5").title)
+        }
+        open("2") { s ->
+            s.onActivity { shoot(it, "page-2-lines") }
+            ui.onNodeWithContentDescription("Later").performClick(); ui.onNodeWithContentDescription(DateWords.label(LocalDate.now().plusDays(1))).performClick(); rest()
+            ui.onNodeWithText("WHERE").performClick(); rest(); ui.onNodeWithText("add a place_").performTextInput("Main branch"); s.onActivity { shoot(it, "page-3-where") }
+            ui.onNodeWithText("MARK DONE").performClick(); rest(); val t = task("2"); assertTrue(t.done); assertEquals("${TodoStore.inDays(1)} 12:00 Main branch ${Lists.UPCOMING}", "${t.due} ${t.time} ${t.place} ${t.list}")
+        }
+        open("6") { s -> ui.onNodeWithText("NO DAY").performClick(); rest(); ui.onAllNodesWithText("REMIND").assertCountEquals(0); s.onActivity { it.onBackPressedDispatcher.onBackPressed() }; rest(); val t = task("6"); assertEquals(Lists.ANYTIME, t.list); assertNull(t.due); assertEquals(Remind.NO, t.remind) }
+        open("3") { s -> ui.onNodeWithText("Every day, 8 AM").assertExists(); s.onActivity { it.onBackPressedDispatcher.onBackPressed() }; rest(); assertTrue(task("3").routine) }
+        ctx.getSharedPreferences("look", Context.MODE_PRIVATE).edit().putString("theme", "dark").commit()
+        open("5") { s -> s.onActivity { shoot(it, "page-4-dark") } }
+        open("1") { s -> s.onActivity { shoot(it, "page-5-dark-lines") } }
     }
 
     @Test

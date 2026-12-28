@@ -16,6 +16,12 @@ object DateWords {
     fun time(t: LocalTime): String = t.format(DateTimeFormatter.ofPattern(if (t.minute == 0) "h a" else "h:mm a", EN)).uppercase(EN)
     fun time(s: String): String = hour(s)?.let { time(it) } ?: ""
 
+    /** "11 AM, 2 hours before" */
+    fun reminder(d: LocalDate, t: LocalTime?, how: String): String {
+        val at = com.stickerbook.app.todo.Remind.moment(d, t, how)?.let { time(it.toLocalTime()) } ?: return "No reminder"
+        return at + when (how) { com.stickerbook.app.todo.Remind.DAY -> ", the day before"; com.stickerbook.app.todo.Remind.TWO -> if (t == null) ", that morning" else ", 2 hours before"; else -> if (t == null) ", that morning" else ", on time" }
+    }
+
     /** SAT 9 JAN */
     fun label(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("EEE d MMM", EN)).uppercase(EN)
 

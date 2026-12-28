@@ -1,9 +1,7 @@
 package com.stickerbook.app.todo
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -110,7 +108,7 @@ internal val Ink: Color get() = Color(P.ink)
 internal val Mut: Color get() = Color(P.mut)
 internal val Rule: Color get() = Color(P.rule)
 internal val Track: Color get() = Color(P.track)
-private val Knob: Color get() = Color(P.knob)
+internal val Knob: Color get() = Color(P.knob)
 internal val Red: Color get() = Color(P.red)
 
 private val Sans = FontFamily(
@@ -118,7 +116,7 @@ private val Sans = FontFamily(
     Font(R.font.jakarta_medium, FontWeight.Medium),
     Font(R.font.jakarta_semibold, FontWeight.SemiBold),
 )
-private val Mono = FontFamily(
+internal val Mono = FontFamily(
     Font(R.font.dmmono_regular, FontWeight.Normal),
     Font(R.font.dmmono_medium, FontWeight.Medium),
 )
@@ -279,7 +277,8 @@ fun TasksScreen(
         AnimatedVisibility(editing != null, enter = fadeIn(tween(220)), exit = fadeOut(tween(200))) {
             lastEdit?.let { t ->
                 EditSheet(
-                    t, counts, door,
+                    t, door,
+                    onKeep = ::replace,
                     onSave = { if (it.remind.isNotEmpty() && it.remind != t.remind) door.mayNotify(); replace(it); editing = null; buzz(Buzz.Confirm) },
                     onDelete = { editing = null; remove(setOf(t.id), "Task deleted") },
                     onClose = { editing = null },
@@ -291,7 +290,7 @@ fun TasksScreen(
 
 /** The warm grey board with its dot grid. */
 @Composable
-private fun Backdrop() {
+internal fun Backdrop() {
     val bg = Bg
     val dot = Ink.copy(alpha = if (Tone.light) 0.15f else 0.07f)
     Canvas(Modifier.fillMaxSize()) {
@@ -333,7 +332,7 @@ private fun Header(items: List<Task>, day: String, tab: String, small: Boolean) 
 
 /** Today / Upcoming / Anytime as a slider: the knob glides to the list you pick. */
 @Composable
-internal fun ListSlider(tab: String, counts: Map<String, Int>, onPick: (String) -> Unit) {
+private fun ListSlider(tab: String, counts: Map<String, Int>, onPick: (String) -> Unit) {
     val idx = Lists.all.indexOf(tab).coerceAtLeast(0)
     val at by animateFloatAsState(idx.toFloat(), Motion.settle(), label = "tabs")
     BoxWithConstraints(Modifier.fillMaxWidth().height(40.dp).clip(CircleShape).background(Track)) {
@@ -458,12 +457,11 @@ internal fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
 
 /** When an Upcoming task is due: quick picks, or any date. */
 @Composable
-internal fun DueChips(due: String?, pickDate: (String?, (String) -> Unit) -> Unit, first: Boolean = false, onDue: (String) -> Unit) {
+private fun DueChips(due: String?, pickDate: (String?, (String) -> Unit) -> Unit, onDue: (String) -> Unit) {
     val presets = listOf("TOMORROW" to TodoStore.inDays(1), "WEEKEND" to TodoStore.inDays(weekendDays()), "NEXT WEEK" to TodoStore.inDays(7))
     val custom = due != null && presets.none { it.second == due }
-    if (custom && first) Chip((TodoStore.dueLabel(due) ?: "").uppercase(), true) { pickDate(due) { onDue(it) } }
     presets.forEach { (label, d) -> Chip(label, due == d) { onDue(d) } }
-    if (!custom || !first) Chip(if (custom) (TodoStore.dueLabel(due) ?: "PICK A DATE").uppercase() else "PICK A DATE", custom) { pickDate(due) { onDue(it) } }
+    Chip(if (custom) (TodoStore.dueLabel(due) ?: "PICK A DATE").uppercase() else "PICK A DATE", custom) { pickDate(due) { onDue(it) } }
 }
 
 /** The command line at the bottom: `> add to today_`, a P1 switch, and the round + button. */

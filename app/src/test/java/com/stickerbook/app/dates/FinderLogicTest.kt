@@ -87,6 +87,19 @@ class FinderLogicTest {
     }
 
     @Test
+    fun anInvitationWithACodeBesideTheAddress() {
+        val at = LocalDate.of(2026, 12, 28).atTime(9, 0)
+        fun card(vararg l: Pair<String, Float>) = Finder.photo(l.map { Printed(it.first, it.second) }, at)!!
+        val head = arrayOf("Dawat EWalima" to 60f, "|Aman Khan & Sara Khan" to 48f, "WEDNESDAY 30 DECEMBER 2026" to 26f, "Lunch ........... 1:00 P.M." to 26f, "Venue :-" to 24f)
+        val a = card(*head, "Green Farm House OR" to 24f, "BSNL ROAD," to 24f, "HAPUR" to 24f, "Scan For Location" to 16f)
+        assertEquals("Green Farm House, BSNL Road, Hapur", a.place); assertEquals("Dawat E Walima · Aman Khan & Sara Khan", a.title); assertEquals("2026-12-30 13:00", "${a.day} ${a.time}")
+        assertEquals("all three lines are marked", 3, a.marks.count { it.kind == Kind.WHERE })
+        assertEquals("Green Farm House, BSNL Road, Hapur", card(*head, "Green Farm House" to 24f, "OR" to 15f, "BSNL ROAD," to 24f, "HAPUR Scan For Location" to 24f).place)
+        assertEquals("what follows is no address", "Green Farm House", card(*head, "Green Farm House" to 24f, "With love from us all" to 24f).place)
+        assertEquals("a title over two lines stays one", "Grand Opening Sale", card("Grand Opening" to 60f, "Sale" to 58f, "Sunday 3 January 2027, 11 am" to 24f).title)
+    }
+
+    @Test
     fun aDayThatIsOver() {
         assertNull(text("today 7 pm", now.withHour(20))); assertEquals(LocalTime.of(19, 0), text("today 7 pm")!!.time)
         assertNull("last month's, without its year", text("28 November"))

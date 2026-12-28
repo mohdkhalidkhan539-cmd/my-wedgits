@@ -110,6 +110,8 @@ with circles on the right and no dial ("words first").
   rather no date than a wrong one). With a date the sheet asks (`FoundSheet.kt`); KEEP makes a sticker with a label (`DateTag.kt`) and its task at once. The task leads: `Dated.follow` changes the label when the
   task changes, and takes it off when the task is thrown away before its day. The moodboard widget shows by itself what is on today or tomorrow (`Dated.first`).
 - A task holds a time, a reminder, steps, a note, a photo (`files/tasks/`, left out of Google's backup) and a sticker. When it reminds is worked out in `Remind` (tests in `RemindLogicTest`), by an exact alarm.
+  A task with a picture opens as a page (the picture large, the date's label on it), one without as a short sheet with a line for each thing (`TaskPage.kt`; the owner's pick, "A with B's
+  lines"). There is no list to choose and no SAVE: the day decides the list (`Draft.kt`), and leaving in any way keeps what was changed.
   On the Tasks widget steps and notes are written out only when no other task has to make room for them.
 - Notification numbers: 7 is the moodboard's unlock service, 8 is the Steps nudge, 9 is Work (the live card and its question), 10 Tickets, 11 a task's reminder (tagged with its id). Alarm numbers: 11 Spend, 12 and 13 Work, 14 and 15 TV, 16 Film roll, 17 Tickets, 18 task reminders.
 - The pictures in the phone's widget panel (`picker_*.webp`) are drawn by `PickerPreviewTest`; redo them when a widget's look changes.

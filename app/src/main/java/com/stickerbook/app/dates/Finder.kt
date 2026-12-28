@@ -165,17 +165,39 @@ object Finder {
     private val site = Regex("""$B(?:garden|gardens|hall|hotel|resort|palace|lawn|lawns|banquet|school|college|university|hospital|clinic|temple|mandir|masjid|mosque|church|gurudwara|gurdwara|stadium|auditorium|theatre|theater|cinema|cinemas|pvr|inox|mall|restaurant|cafe|café|farmhouse|farm|park|bhawan|bhavan|station|airport|centre|center|ground|grounds|villa|convention|studio|library|museum)$E|होटल|लॉन|मंदिर|भवन|गार्डन|पैलेस|अस्पताल|स्कूल""", I)
     private val atName = Regex("""$B(?:at|in)\s+(?:the\s+)?(\p{Lu}[\p{L}'’&.]*(?:\s+(?:\p{Lu}[\p{L}'’&.]*|of|the|&))*(?:,\s*\p{Lu}[\p{L}'’.]*(?:\s+\p{Lu}[\p{L}'’.]*)*)?)""")
 
-    private fun place(printed: List<Printed>, l: List<String>, day: Int, taken: List<Mark>): Pair<String, Mark>? {
+    /** printed between an address and the code to scan for it; it belongs to neither */
+    private val orEnd = Regex("""(?<![,\s])\s+OR\s*$""")
+    private val orStart = Regex("""^\s*OR\s+""")
+    private val scan = Regex("""\s*$B(?:scan|qr)$E.*$""", I)
+    private val nothing = Regex("""^\W*(?:OR\W*|$B(?:scan|qr)$E.*)?$""", I)
+    private val street = Regex("""$B(?:road|rd|street|marg|nagar|sector|colony|chowk|near|opp|opposite|behind|highway|bypass|phase|block|plot|vihar|enclave|bazaar|bazar|market|village|district|distt|tehsil|floor)$E|(?<!\d)\d{6}(?!\d)|रोड|नगर|मार्ग|चौक""", I)
+    private val noStreet = Regex("""$B(?:rsvp|contact|call|phone|mob|mobile|tel|date|time|day)$E|\d{7}""", I)
+
+    /** ROAD as Road; BSNL stays. */
+    private fun calm(s: String) = if (s.any(Char::isLowerCase)) s else Regex("""\p{L}{4,}""").replace(s) { m -> if (m.value.any { it in "AEIOU" }) m.value.lowercase().replaceFirstChar(Char::uppercase) else m.value }
+
+    private fun place(printed: List<Printed>, l: List<String>, day: Int, taken: List<Mark>): Pair<String, List<Mark>>? {
         fun free(i: Int) = taken.none { it.line == i }
-        fun whole(i: Int, from: Int = 0): Pair<String, Mark>? { val t = printed[i].text.substring(from); val a = from + t.indexOfFirst { !it.isWhitespace() }; val s = t.trim().trimEnd('.', ',', '|'); return if (s.length in 3..70) s to Mark(i, a, a + s.length, Kind.WHERE) else null }
-        for (i in l.indices) label.find(l[i])?.let { m -> if (m.range.last + 1 < l[i].trimEnd().length) { if (free(i)) return whole(i, m.range.last + 1) } else if (i + 1 < l.size && free(i + 1)) return whole(i + 1) }
+        fun whole(i: Int, from: Int = 0): Pair<String, Mark>? { val all = printed[i].text.substring(from); val lead = orStart.find(all)?.value?.length ?: 0; val t = all.substring(lead).replace(scan, "").replace(orEnd, ""); val a = from + lead + t.indexOfFirst { !it.isWhitespace() }; val s = t.trim().trimEnd('.', ',', '|').trimEnd(); return if (s.length in 3..70) s to Mark(i, a, a + s.length, Kind.WHERE) else null }
+        /** On a photo an address goes on over the next lines: after a comma, or with a road in them. */
+        fun more(first: Pair<String, Mark>?): Pair<String, List<Mark>>? {
+            var last = first ?: return null; val parts = arrayListOf(last); var i = last.second.line + 1
+            while (printed[last.second.line].high > 0f && i < l.size && parts.size < 3) {
+                if (nothing.matches(l[i])) { i++; continue }
+                val open = printed[last.second.line].text.substring(last.second.to).trimStart().startsWith(",")
+                if (!free(i) || field.containsMatchIn(l[i]) || noStreet.containsMatchIn(l[i]) || l[i].count(Char::isLetter) < 3 || !(open || street.containsMatchIn(l[i]))) break
+                last = whole(i) ?: break; parts += last; i++
+            }
+            return parts.joinToString(", ") { calm(it.first) }.takeIf { parts.size > 1 }?.let { it to parts.map { p -> p.second } } ?: (first.first to listOf(first.second))
+        }
+        for (i in l.indices) label.find(l[i])?.let { m -> if (m.range.last + 1 < l[i].trimEnd().length) { if (free(i)) return more(whole(i, m.range.last + 1)) } else if (i + 1 < l.size && free(i + 1)) return more(whole(i + 1)) }
         for (i in l.indices) atName.find(l[i])?.let { m ->
             val g = m.groups[1]!!; var s = g.value; var cut = s.length
             for (r in listOf(name, Regex("""$B(?:$M)$E""", I), near)) r.find(s)?.let { cut = minOf(cut, it.range.first) }
             s = s.substring(0, cut).trim().trimEnd('.', ',')
-            if (s.length >= 3 && (site.containsMatchIn(s) || printed[i].high == 0f)) return s to Mark(i, g.range.first, g.range.first + s.length, Kind.WHERE)
+            if (s.length >= 3 && (site.containsMatchIn(s) || printed[i].high == 0f)) return s to listOf(Mark(i, g.range.first, g.range.first + s.length, Kind.WHERE))
         }
-        return l.indices.filter { free(it) && it - day in -4..6 && l[it].length <= 60 && site.containsMatchIn(l[it]) }.minByOrNull { abs(it - day) + if (it < day) 3 else 0 }?.let { whole(it) }
+        return l.indices.filter { free(it) && it - day in -4..6 && l[it].length <= 60 && site.containsMatchIn(l[it]) }.minByOrNull { abs(it - day) + if (it < day) 3 else 0 }?.let { more(whole(it)) }
     }
 
     // ---- what ----
@@ -198,6 +220,9 @@ object Finder {
         return short(if (i != null) rest(i) else l.firstOrNull { it.isNotBlank() }?.trim() ?: "")
     }
 
+    /** "Dawat EWalima": the E stands so close that the phone reads it as one word */
+    private val walima = Regex("""(?<=\p{L}) E\s?(?=\p{Lu}\p{Ll}{3})""")
+
     /** The largest words on the photo, with the lines of the same size that go on with it. */
     private fun aboutPhoto(l: List<Printed>, marks: List<Mark>): String {
         fun fits(i: Int) = i in l.indices && marks.none { it.line == i } && l[i].text.count(Char::isLetter) >= 3
@@ -205,7 +230,14 @@ object Finder {
         var a = top; var b = top
         while (fits(b + 1) && b - a < 2 && l[b + 1].high >= l[top].high * .75f) b++
         while (fits(a - 1) && b - a < 2 && l[a - 1].high >= l[top].high * .75f) a--
-        return short((a..b).joinToString(" ") { l[it].text.trim() })
+        // "Dawat E Walima" and whose it is, two lines: a bar read there, or the "&" of two names, tells
+        val out = StringBuilder(); val bar = { c: Char -> c == '|' || c.isWhitespace() }
+        for (i in a..b) {
+            val t = l[i].text.trim().trim(bar).replace(walima, " E "); val before = if (i > a) l[i - 1].text else ""
+            val apart = i > a && (before.trim().endsWith('|') || l[i].text.trim().startsWith('|') || '&' in t.drop(1) && '&' !in before && before.trim().contains(' '))
+            out.append(if (i == a) "" else if (apart) " · " else " ").append(t)
+        }
+        return short(out.toString())
     }
 
     private fun short(s: String): String = s.replace(Regex("""\s+"""), " ").let { if (it.length <= 90) it else it.take(90).substringBeforeLast(' ') + "…" }
