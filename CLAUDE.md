@@ -118,7 +118,8 @@ with circles on the right and no dial ("words first").
   again afterwards. The quiet end is cut off first (`Wav.end`), as listeners make up words for it. Two sessions of a listener need a pause between them.
 - The phone's language model writes title, summary and tasks (`Sum.kt`); Android allows it only for an app on the screen, so what couldn't be finished waits (`Page.stage`) until the app opens. A day is never the
   model's idea: `When` reads it from the words, rather none than a wrong one. Hindi is shown in English letters (`Latin.kt`), the original is kept. All of it is tested in `WordsLogicTest`.
-- A tap on the widget's keys goes to `TapTalk`, an activity that can't be seen: the microphone may only be switched on from one of ours on the screen. The voices are in `files/voice/`, left out of Google's backup.
+- A tap on the widget's keys starts `TypeService` directly and stops by a broadcast: no screen may open, not even an invisible one (the owner saw it as the app opening and closing). Android allows a
+  widget tap the microphone; `TapTalk`, the invisible screen, is only the way out if a phone refuses. So title, summary and tasks are written when the page is opened. The voices are in `files/voice/`, left out of Google's backup.
   The machine is five rendered pictures of one frame (`TypeArt.kt`; model in `docs/superpowers/specs/typewriter/`): a pressed key is cut from a picture where every other row is down.
 - Notification numbers: 7 is the moodboard's unlock service, 8 is the Steps nudge, 9 is Work (the live card and its question), 10 Tickets, 11 a task's reminder (tagged with its id), 12 the Typewriter while it listens. Alarm numbers: 11 Spend, 12 and 13 Work, 14 and 15 TV, 16 Film roll, 17 Tickets, 18 task reminders, 19 Typewriter (midnight).
 - The pictures in the phone's widget panel (`picker_*.webp`) are drawn by `PickerPreviewTest`; redo them when a widget's look changes.

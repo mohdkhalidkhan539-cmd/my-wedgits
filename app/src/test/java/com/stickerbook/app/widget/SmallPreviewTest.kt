@@ -139,7 +139,7 @@ class SmallPreviewTest {
             for (on in listOf(false, true)) { press(show(w, h, Meter.views(ctx, w, h, work(on), false, true)), w / 2, h / 2); assertEquals(if (on) WorkTap.STOP else WorkTap.START, sent(WorkTap::class.java)) }
             press(show(w, h, Pile.views(ctx, w, h, MadeUp.tickets.take(3), 3, false)), w / 2, h / 2); assertEquals(".OpenScreen", opened())
             press(show(w, h, Can.views(ctx, w, h, FilmRules(Reel(), Album.today), false)), w / 2, h / 2); assertEquals(".OpenScreen", opened())
-            press(show(w, h, Typer.views(ctx, w, h, typed(false), "", false)), w / 2, h / 2); assertEquals(".voice.TapTalk", opened())
+            press(show(w, h, Typer.views(ctx, w, h, typed(false), "", false)), w / 2, h / 2); assertEquals("asks for the microphone first", ".OpenScreen", opened())
             val tv = show(w, h, Tv.views(ctx, w, h, dance, false)); val wide = w > h
             press(tv, if (wide) 70f else 44f, if (wide) 42f else 90f); assertEquals(TvTap.HIM, sent(TvTap::class.java))
             press(tv, if (wide) 151f else 32f, if (wide) 30f else 146f); assertEquals(TvTap.KNOB, sent(TvTap::class.java))

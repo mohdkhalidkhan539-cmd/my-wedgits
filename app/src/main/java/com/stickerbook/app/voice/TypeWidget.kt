@@ -16,6 +16,7 @@ import android.widget.RemoteViews
 import com.stickerbook.app.OpenScreen
 import com.stickerbook.app.R
 import com.stickerbook.app.todo.isDark
+import com.stickerbook.app.todo.widgetBuzz
 import com.stickerbook.app.widget.Small
 import com.stickerbook.app.work.wall
 import kotlinx.coroutines.delay
@@ -32,8 +33,10 @@ class TypeWidget : AppWidgetProvider() {
     override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: Bundle) = later { Typer.draw(c.applicationContext) }
 }
 
-/** Stop on the notification. */
-class TypeStop : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = later { Desk.stop(c.applicationContext) } }
+/** Stop, on the notification or by the widget's keys. If nothing is on any more, the widget was out of date. */
+class TypeStop : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) { if (i.action == TypeService.TAP) widgetBuzz(c, firm = true); later { if (Desk.live.value != null) Desk.stop(c.applicationContext) else Typer.draw(c.applicationContext) } }
+}
 
 /** Midnight ("today" is over), a restart, an update of the app. */
 class TypeTick : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = later { Typer.draw(c.applicationContext) } }
@@ -87,7 +90,7 @@ object Typer {
 
     fun views(c: Context, w: Float, h: Float, l: TypeArt.Look, sign: String, dark: Boolean): RemoteViews {
         val r = RemoteViews(c.packageName, R.layout.type_widget); val s = small(w, h)
-        r.setOnClickPendingIntent(R.id.type_root, talk(c)); r.setContentDescription(R.id.type_root, if (l.live) "Stop listening" else "Talk to the typewriter")
+        r.setOnClickPendingIntent(R.id.type_root, talk(c, l.live)); r.setContentDescription(R.id.type_root, if (l.live) "Stop listening" else "Talk to the typewriter")
         r.setViewVisibility(R.id.type_sign_place, if (s == null) View.VISIBLE else View.GONE); r.setViewVisibility(R.id.type_paper_place, if (s == null) View.VISIBLE else View.GONE)
         if (s != null) { r.setImageViewBitmap(R.id.type_picture, TypeArt.small(c, w, h, s, l, dark)); return r }
         r.setImageViewBitmap(R.id.type_picture, TypeArt.widget(c, w, h, l, dark)); sign(c, r, w, h, sign, l.live)
@@ -97,8 +100,16 @@ object Typer {
         return r
     }
 
-    /** Android lets the microphone be switched on only from something of ours that is on the screen: [TapTalk], which can't be seen. */
-    private fun talk(c: Context) = PendingIntent.getActivity(c, 31, Intent(c, TapTalk::class.java).setAction("talk").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    /**
+     * No screen opens, not even one that can't be seen: the phone shows that as an app opening and closing. Android lets a tap on a widget switch the microphone on
+     * straight away. Only the first question for the microphone needs the app.
+     */
+    private fun talk(c: Context, live: Boolean): PendingIntent {
+        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        return if (live) PendingIntent.getBroadcast(c, 31, Intent(c, TypeStop::class.java).setAction(TypeService.TAP).addFlags(Intent.FLAG_RECEIVER_FOREGROUND), flags)
+        else if (TypeService.allowed(c)) PendingIntent.getForegroundService(c, 31, Intent(c, TypeService::class.java).setAction(TypeService.TAP), flags)
+        else PendingIntent.getActivity(c, 34, OpenScreen.intent(c, OpenScreen.PAGES).setAction("open.pages.speak").putExtra(OpenScreen.SPEAK, true), flags)
+    }
 
     private fun midnight(c: Context, on: Boolean) = c.getSystemService(android.app.AlarmManager::class.java).run {
         val p = PendingIntent.getBroadcast(c, 19, Intent(c, TypeTick::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

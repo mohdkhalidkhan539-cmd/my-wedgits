@@ -212,7 +212,7 @@
             android:launchMode="singleTop"
             android:theme="@style/Theme.Tasks"
             android:windowSoftInputMode="adjustResize" />
-        <!-- Invisible: a tap on the widget's keys, which starts or stops listening -->
+        <!-- Invisible, and only if the phone refuses the microphone to a tap on the widget itself -->
         <activity
             android:name=".voice.TapTalk"
             android:exported="false"
@@ -223,7 +223,7 @@
         <service
             android:name=".voice.TypeService"
             android:exported="false"
-            android:foregroundServiceType="microphone" />
+            android:foregroundServiceType="microphone|shortService" />
         <receiver
             android:name=".voice.TypeWidget"
             android:exported="true"

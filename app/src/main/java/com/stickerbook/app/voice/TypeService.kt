@@ -30,7 +30,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -42,11 +41,19 @@ class TypeService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val ok = runCatching {
-            ServiceCompat.startForeground(this, NOTE, note(this, Desk.live.value?.id ?: com.stickerbook.app.work.wall()), if (Build.VERSION.SDK_INT >= 30) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)
-            Desk.live.value != null || Desk.start(applicationContext)
-        }.onFailure { Log.w("Voice", "Not allowed to listen", it) }.getOrDefault(false)
-        if (!ok) { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE); stopSelf(); return START_NOT_STICKY }
+        val tap = intent?.action == TAP; if (tap) widgetBuzz(this, firm = true)
+        val on = Desk.live.value != null; val note = note(this, Desk.live.value?.id ?: com.stickerbook.app.work.wall())
+        val allowed = runCatching { ServiceCompat.startForeground(this, NOTE, note, if (Build.VERSION.SDK_INT >= 30) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0) }.onFailure { Log.w("Voice", "Not allowed to listen", it) }.isSuccess
+        // the widget was out of date: it still offered to start
+        if (tap && on) { val c = applicationContext; Desk.scope.launch { Desk.stop(c) }; return START_NOT_STICKY }
+        if (!allowed || !on && !Desk.start(applicationContext)) {
+            if (!allowed) {
+                // Android closes an app whose service doesn't show itself, whatever the reason
+                if (Build.VERSION.SDK_INT >= 34) runCatching { ServiceCompat.startForeground(this, NOTE, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE) }
+                if (tap) runCatching { startActivity(Intent(this, TapTalk::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)) }
+            } else if (tap) Toast.makeText(applicationContext, "The microphone is in use", Toast.LENGTH_SHORT).show()
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE); stopSelf(); return START_NOT_STICKY
+        }
         if (!watching) {
             watching = true
             scope.launch { Typer.run(applicationContext) }
@@ -58,8 +65,10 @@ class TypeService : Service() {
 
     companion object {
         const val NOTE = 12
+        /** by the widget's keys */
+        const val TAP = "tap"
         fun allowed(c: Context) = ContextCompat.checkSelfPermission(c, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        /** Only from a screen of ours that is in front. */
+        /** From a screen of ours that is in front. */
         fun begin(c: Context) = runCatching { ContextCompat.startForegroundService(c, Intent(c, TypeService::class.java)) }.isSuccess
 
         fun note(c: Context, since: Long): Notification {
@@ -75,8 +84,7 @@ class TypeService : Service() {
 }
 
 /**
- * A tap on the widget: nothing to see, the home screen stays. It starts the talk and is gone, or ends it and stays until the page is written out, as
- * the phone's language model works only for an app that is on the screen. A touch anywhere sends it away; the page is then finished later.
+ * Only if this phone refuses the microphone to a tap on the widget itself: a screen that can't be seen, which may switch it on, and is gone at once.
  */
 class TapTalk : ComponentActivity() {
     private var begun = false
@@ -84,19 +92,14 @@ class TapTalk : ComponentActivity() {
 
     override fun onResume() {
         super.onResume(); if (begun || isFinishing) return
-        begun = true; val c = applicationContext; widgetBuzz(this, firm = true)
-        if (Desk.live.value != null) {
-            Desk.scope.launch { Desk.stop(c) }
-            lifecycleScope.launch { withTimeoutOrNull(45_000) { Desk.live.first { it == null }; delay(400); Desk.busy.first { it == null } }; leave() }
-        } else if (!TypeService.allowed(this)) { startActivity(OpenScreen.intent(this, OpenScreen.PAGES).setAction("open.pages.speak").putExtra(OpenScreen.SPEAK, true)); leave() }
-        else lifecycleScope.launch {
+        begun = true; val c = applicationContext
+        lifecycleScope.launch {
             TypeService.begin(c)
             if (withTimeoutOrNull(3000) { Desk.live.first { it != null } } == null) Toast.makeText(c, "The microphone is in use", Toast.LENGTH_SHORT).show()
             leave()
         }
     }
-    override fun onStart() { super.onStart(); Desk.front.incrementAndGet() }
-    override fun onStop() { Desk.front.decrementAndGet(); super.onStop(); leave() }
+    override fun onStop() { super.onStop(); leave() }
     override fun dispatchTouchEvent(e: MotionEvent): Boolean { if (e.action == MotionEvent.ACTION_DOWN) leave(); return true }
     private fun leave() { if (!isFinishing) finish(); @Suppress("DEPRECATION") if (Build.VERSION.SDK_INT >= 34) overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0) else overridePendingTransition(0, 0) }
 }

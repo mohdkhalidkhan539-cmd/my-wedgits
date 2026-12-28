@@ -80,9 +80,11 @@ class PagesPreviewTest {
 
     @Test
     fun theWidgetsTaps() {
+        shadowOf(app).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
         fun opened(): String? { shadowOf(Looper.getMainLooper()).idle(); return shadowOf(app).nextStartedActivity?.component?.shortClassName }
         fun press(v: View, x: Float, y: Float) { fun at(v: View, px: Float, py: Float): Boolean { if (v.visibility != View.VISIBLE || px < 0 || py < 0 || px >= v.width || py >= v.height) return false; if (v is android.view.ViewGroup) for (i in v.childCount - 1 downTo 0) { val c = v.getChildAt(i); if (at(c, px - c.left, py - c.top)) return true }; return v.hasOnClickListeners() && v.performClick() }; assertTrue(at(v, x * d, y * d)) }
-        for ((w, h) in listOf(356f to 178f, 356f to 270f, 178f to 178f)) { val (l, s) = Typer.look(ctx); val v = view(w, h, Typer.views(ctx, w, h, l, s, false)); press(v, w / 2, 50f); assertEquals(".OpenScreen", opened()); press(v, w / 2, h - 26f); assertEquals(".voice.TapTalk", opened()) }
+        for ((w, h) in listOf(356f to 178f, 356f to 270f, 178f to 178f)) { val (l, s) = Typer.look(ctx); val v = view(w, h, Typer.views(ctx, w, h, l, s, false)); press(v, w / 2, 50f); assertEquals(".OpenScreen", opened()); press(v, w / 2, h - 26f); assertEquals("no screen opens", null, opened()); assertEquals(TypeService::class.java.name, shadowOf(app).nextStartedService.component?.className)
+            val on = view(w, h, Typer.views(ctx, w, h, l.copy(live = true), "0:42", false)); press(on, w / 2, h - 26f); assertEquals("nor to stop", null, opened()); assertEquals(TypeStop::class.java.name, shadowOf(app).broadcastIntents.last().component?.className) }
         assertEquals("TODAY 9:14", Typer.look(ctx).first.head)
     }
 
@@ -116,17 +118,14 @@ class PagesPreviewTest {
 
     @Test
     fun aTapOnTheKeys() {
-        fun tap() = Robolectric.buildActivity(TapTalk::class.java).setup()
-        val no = tap(); val i = shadowOf(no.get()).nextStartedActivity ?: shadowOf(app).nextStartedActivity; assertTrue("asks for the microphone first", i.getBooleanExtra(OpenScreen.SPEAK, false)); assertTrue(no.get().isFinishing); no.closeScreen()
         shadowOf(app).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
         Desk.helpers = object : Helpers by Desk.helpers { override fun mic(f: File, level: (Float) -> Unit, ended: () -> Unit) = Still(f); override suspend fun live(c: Context, sound: android.os.ParcelFileDescriptor, good: Boolean, so: (String) -> Unit): Result { sound.close(); so("Buy milk"); while (!off) kotlinx.coroutines.delay(10); return Result("Buy milk", "", 1) } }
-        val a = tap(); assertEquals(TypeService::class.java.name, shadowOf(app).nextStartedService.component?.className)
-        val s = Robolectric.buildService(TypeService::class.java).create(); s.startCommand(0, 1); assertTrue(Desk.live.value != null)
+        val tap = android.content.Intent(ctx, TypeService::class.java).setAction(TypeService.TAP)
+        val s = Robolectric.buildService(TypeService::class.java, tap).create(); s.startCommand(0, 1); assertTrue(Desk.live.value != null); assertEquals(null, shadowOf(app).nextStartedActivity)
         val n = shadowOf(s.get()).lastForegroundNotification; assertEquals("Stop", n.actions.single().title.toString()); assertTrue(n.extras.getBoolean(com.stickerbook.app.work.WorkLive.LIVE))
         fun wait(what: String, ok: () -> Boolean) { var k = 0; while (!ok() && k++ < 500) { Thread.sleep(10); shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(10)) }; assertTrue(what, ok()) }
-        wait("gone by itself") { a.get().isFinishing }; a.closeScreen()
         wait("words") { Desk.live.value?.text == "Buy milk" }
-        val b = tap(); wait("stopped") { Desk.live.value == null }; wait("gone when the page is there") { b.get().isFinishing }; assertEquals("Buy milk", PageStore.load(ctx).first().said); b.closeScreen(); s.destroy()
+TypeStop().onReceive(ctx, android.content.Intent(TypeService.TAP)); wait("stopped") { Desk.live.value == null }; assertEquals("Buy milk", PageStore.load(ctx).first().said); assertEquals("no screen at any time", null, shadowOf(app).nextStartedActivity); s.destroy()
     }
 
     inner class Still(val f: File) : Mic { override val works = true; override fun feed(o: java.io.OutputStream?) { o?.close() }; override fun stop() { off = true; f.writeBytes(Wav.head(64_000) + ByteArray(64_000)) } }
