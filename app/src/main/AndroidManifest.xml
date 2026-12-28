@@ -423,6 +423,12 @@
             android:authorities="${applicationId}.tonight"
             android:exported="true" />
 
+        <!-- hands everything saved here to One Collection, the owner's new app; the door checks that it's that app, signed with the same key -->
+        <provider
+            android:name=".move.MoveDoor"
+            android:authorities="${applicationId}.move"
+            android:exported="true" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

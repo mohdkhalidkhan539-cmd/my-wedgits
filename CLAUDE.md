@@ -83,6 +83,8 @@ with circles on the right and no dial ("words first").
   sends shows, evenings, places and torn stubs; Tickets plays a title there (`TicketsActivity.play`)
   (`tickets/Tonight.kt`, tests in `TonightLogicTest`). Tonight asks through `TonightDoor`, which opens for no other app; we never ask it anything. A film thrown
   away stays away (`tonight.json` remembers it). Not seen in Tonight never takes a ticket away: its date would be lost.
+- One Collection (its own private repository, `one-collection`) is the owner's new app that joins all of this; it began as a copy of this code. `move/` hands it a copy of everything saved here:
+  `MoveDoor` opens only for `com.stickerbook.one` signed with the same key and only reads. `Crate.kt` is the same file in both apps: change both, and add every new saved file or folder to its lists.
 - Film roll (`film/`): the rules about days are in `Roll.kt` (tests in `FilmLogicTest`). One photo a day; today's can be swapped until midnight
   (ten minutes' grace), a missed day stays blank and is never pointed out. The app keeps its own copy in `files/film/`, which Google's backup
   leaves out (`xml/backup_rules.xml`): with its 25 MB limit, the photos would stop stickers, tasks and spending from being saved. Everything is drawn in
