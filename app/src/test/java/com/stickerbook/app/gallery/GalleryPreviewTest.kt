@@ -35,7 +35,7 @@ class GalleryPreviewTest {
     @Test
     fun oneIconAndEveryWidget() {
         val icons = ctx.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(ctx.packageName), 0)
-        assertEquals(listOf(com.stickerbook.app.OpenScreen::class.java.name), icons.map { it.activityInfo.name })
+        assertEquals(listOf(com.stickerbook.app.OpenScreen::class.java.name, com.stickerbook.app.listen.ListenTest::class.java.name), icons.map { it.activityInfo.name }) // the second goes with the listening test
         val widgets = ctx.packageManager.queryBroadcastReceivers(Intent("android.appwidget.action.APPWIDGET_UPDATE").setPackage(ctx.packageName), 0).map { it.activityInfo.name }.toSet()
         assertEquals(widgets, COLLECTION.map { ComponentName(ctx, it.widget).className }.toSet())
     }

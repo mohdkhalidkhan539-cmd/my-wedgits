@@ -94,6 +94,9 @@ dependencies {
     // Reads printed words on a shared photo, English and Hindi (bundled models, works offline)
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
+    // Listening, and a summary of what was said, both on the phone itself (not every phone has them)
+    implementation("com.google.mlkit:genai-speech-recognition:1.0.0-beta1")
+    implementation("com.google.mlkit:genai-prompt:1.0.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
 

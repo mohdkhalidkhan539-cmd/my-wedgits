@@ -113,5 +113,7 @@ with circles on the right and no dial ("words first").
   A task with a picture opens as a page (the picture large, the date's label on it), one without as a short sheet with a line for each thing (`TaskPage.kt`; the owner's pick, "A with B's
   lines"). There is no list to choose and no SAVE: the day decides the list (`Draft.kt`), and leaving in any way keeps what was changed.
   On the Tasks widget steps and notes are written out only when no other task has to make room for them.
+- `listen/` is only a test with an icon of its own (which listener on the phone understands the owner's Hindi and English best, and whether it can summarise). Once the listening widget
+  (the typewriter) is built, take out `ListenTest`, its icon in the manifest and its exception in `GalleryPreviewTest`: the app has one icon.
 - Notification numbers: 7 is the moodboard's unlock service, 8 is the Steps nudge, 9 is Work (the live card and its question), 10 Tickets, 11 a task's reminder (tagged with its id). Alarm numbers: 11 Spend, 12 and 13 Work, 14 and 15 TV, 16 Film roll, 17 Tickets, 18 task reminders.
 - The pictures in the phone's widget panel (`picker_*.webp`) are drawn by `PickerPreviewTest`; redo them when a widget's look changes.
